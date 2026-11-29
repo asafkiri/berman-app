@@ -332,6 +332,8 @@
       </div>
       <div class="relative flex-1 min-h-0 p-3 flex items-center justify-center overflow-hidden">
         <img id="aiOrientationImage" alt="תצוגה מקדימה של התעודה" class="w-full h-full object-contain bg-white shadow-2xl">
+        <!-- v177: תעודה ארוכה שחולקה — כל החלקים יחד, כתעודה אחת (aiSplitWholeSvg); התמונה הבודדת שמעל מוסתרת אז -->
+        <div id="aiOrientationParts" class="hidden w-full h-full"></div>
         <!-- v154: שכבת החיתוך הידני — נסתרת עד לחיצה על "חיתוך ידני" -->
         <canvas id="aiCropCanvas" class="hidden" style="position:absolute; touch-action:none;"></canvas>
         <div id="aiOrientationBusy" class="hidden absolute inset-0 bg-black/55 items-center justify-center text-white">
@@ -858,7 +860,7 @@ let sharedReceiptScanToken = null;
 
 let receivingDigitsMissTimer = null;
 let receivingDigitsMissNotified = '';
-const APP_VERSION = '176'; // "אשר וקלוט" עם ניסיון שמירה תלוי מגיע ל-confirmReceipt גם בלחיצה אמיתית (שומר הלחיצות עצר אותה — התיקון של 157 לא פעל בטלפון); הפס אומר מה קרה ומה לוחצים, ו"בודק ושומר…" בזמן הבדיקה
+const APP_VERSION = '177'; // תעודה ארוכה שחולקה מוצגת כתעודה אחת — במסך האישור ובכרטיס הצילום (עד 176 הוצג רק החלק הראשון, ונראה כאילו רק חצי תעודה עלה); "חתוך תמונה" על תעודה כזאת חותך מהצילום המלא
 // מאותחל לפני ההתחברות: גם נפילה מיידית לעבודה מקומית יכולה לצייר את המסך.
 let ledgerLoadingSources = null;
 let ledgerFailedSources = new Set();
@@ -10456,6 +10458,59 @@ function aiSplitSkipText(info) {
   if (reason === 'no_rows' || reason === 'no_profile') return 'לא חולקה: שורות הדפוס לא נמדדו' + pitch;
   return 'לא חולקה' + pitch;
 }
+// ===== v177: תעודה ארוכה שחולקה מוצגת כתעודה אחת =====
+// 29.11.2026, בעל העסק, בצילום הראשון של תעודת ברמן ארוכה (244867470, 15 שורות) מאז ש-175 התחיל לחלק: "אני מצלם, הוא
+// חותך לי ומעלה רק חצי אחד, וצילמתי תעודה שלמה". שני החלקים נשלחים (בקשה אחת, שני עמודים) — אבל מסך האישור הציג רק את
+// החלק הראשון ("חלק 1 מתוך 2", "אשר תמונה חתוכה"), וכך גם התמונה הממוזערת בכרטיס. מי שצילם תעודה שלמה ראה חצי תעודה,
+// ולא הייתה לו דרך לראות שהחצי השני קיים. מעכשיו כל החלקים מוצגים יחד, לפי סדרם, עם קו מקווקו בכל תפר.
+// הפריסה: לכל חלק מלבן ביחידות של הצילום המקורי (sourceRegion) — כך לכולם אותו רוחב, אף שכל חלק הוקטן בנפרד ל-1850.
+// החלקים מונחים זה אחרי זה ולא במקומם המקורי: אזורי המקור של שכנים חופפים בגובה הנטייה (aiRenderSplitPages), והמשולש
+// הלבן של האחד היה מכסה שורות של השני. מה שמוצג הוא התמונות שנשלחות עצמן (page.dataUrl), לא ציור נוסף של המקור.
+// הסדר על המסך: זקוף — מלמעלה למטה כסדר העמודים (אחרי 180° הוא כבר הפוך, aiOrderSplitGroup); רבע סיבוב ימינה — ראש
+// הצילום בצד ימין, ולכן מימין לשמאל; רבע סיבוב שמאלה — משמאל לימין. חלק בלי נתוני מקור (רשומה ישנה, בדיקות) — ריבוע.
+// מחזיר null כשאין מה לאחד (עמוד רגיל, או חלק שנשאר לבד).
+function aiSplitWholeLayout(doc, page) {
+  const group = aiSplitGroupPages(doc, page);
+  if (!page || !page.split || group.length < 2) return null;
+  const turns = aiNormalizeQuarterTurns((Number(page.rotation) || 0) / 90), side = turns % 2 === 1;
+  const size = item => {
+    const region = item && item.sourceRegion;
+    const w = region && region.width > 0 ? Number(region.width) : 1000, h = region && region.height > 0 ? Number(region.height) : 1000;
+    return side ? { w: h, h: w } : { w, h };
+  };
+  const ordered = turns === 1 ? group.slice().reverse() : group;
+  const sizes = ordered.map(size);
+  const across = Math.max(...sizes.map(s => side ? s.h : s.w));
+  let along = 0;
+  const tiles = ordered.map((item, i) => {
+    const s = sizes[i];
+    const tile = side ? { page: item, x: along, y: (across - s.h) / 2, w: s.w, h: s.h } : { page: item, x: (across - s.w) / 2, y: along, w: s.w, h: s.h };
+    along += side ? s.w : s.h;
+    return tile;
+  });
+  return { tiles, width: side ? along : across, height: side ? across : along, side, count: group.length };
+}
+// כל החלקים בציור אחד (SVG): viewBox עושה את ההתאמה למסגרת — כל התעודה תמיד בפנים, בכל גודל מסך, בלי מדידות ובלי קנבס.
+// thin — לתמונה הממוזערת שבכרטיס: קו דק, שלא יכסה שורה שלמה של תעודה ברוחב 64 פיקסל.
+function aiSplitWholeSvg(layout, label, thin) {
+  const n = value => Math.round(value * 100) / 100;
+  const images = layout.tiles.map(tile => '<image href="' + tile.page.dataUrl + '" x="' + n(tile.x) + '" y="' + n(tile.y) + '" width="' + n(tile.w) + '" height="' + n(tile.h) + '" preserveAspectRatio="xMidYMid meet"/>').join('');
+  const seams = layout.tiles.slice(1).map(tile => '<line ' + (layout.side ? 'x1="' + n(tile.x) + '" y1="0" x2="' + n(tile.x) + '" y2="' + n(layout.height) + '"' : 'x1="0" y1="' + n(tile.y) + '" x2="' + n(layout.width) + '" y2="' + n(tile.y) + '"') +
+    ' stroke="#f59e0b" stroke-width="' + (thin ? 1.5 : 3) + '" stroke-dasharray="' + (thin ? '4 3' : '9 6') + '" vector-effect="non-scaling-stroke"/>').join('');
+  return '<svg data-whole-note="' + layout.count + '" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + n(layout.width) + ' ' + n(layout.height) + '" preserveAspectRatio="xMidYMid meet" width="100%" height="100%" style="display:block" role="img" aria-label="' + htmlEscape(label) + '">' +
+    '<rect x="0" y="0" width="' + n(layout.width) + '" height="' + n(layout.height) + '" fill="#fff"/>' + images + seams + '</svg>';
+}
+// שורת הכותרת של מסך האישור כשהתעודה מוצגת כולה — בלי "חלק 1 מתוך 2": כל החלקים על המסך
+function aiSplitWholeInfoText(page, count) {
+  const info = (page && page.cropInfo) || {};
+  return 'v' + (info.v || 166) + ' · תעודה ארוכה ב-' + count + ' חלקים' + (info.value != null ? ' · הוסרו ' + info.value + '% מהשוליים' : '')
+    + (info.tilt != null && Math.abs(info.tilt) >= 1 ? ' · נטייה ' + Math.abs(info.tilt) + '° (החיתוך עוקב אחרי השורות)' : '');
+}
+// האם מסך האישור מציג עכשיו את כל חלקי התעודה יחד: לא בצפייה בלבד (שם פותחים חלק מסוים כדי להסתכל עליו), ולא במצב חיתוך
+function aiOrientationWhole(session, location) {
+  if (!session || !location || session.reviewOnly || session.cropMode) return null;
+  return aiSplitWholeLayout(location.doc, location.page);
+}
 // ===== v175: צילום שיצא שוכב מיושר לפני החיתוך =====
 // טלפון שמוחזק שטוח מעל נייר שמונח על משטח לא יודע איפה "למעלה", ואפליקציית המצלמה שומרת את הצילום לרוחב: התעודה
 // יוצאת שוכבת. הזיהוי (aiDetectPaperRegion) סורק שורות דפוס אופקיות, ולכן בצילום כזה הוא עונה "אין טקסט": הנייר לא
@@ -10942,10 +10997,15 @@ function aiCropInfoText(page) {
 // תרשים החיתוך: מסגרת כהה = הצילום כפי שיצא מהמצלמה, מלבן בהיר = מה
 // שנשלח למודל. זו התשובה ל"קשה לדעת אם שולי התעודה נשמרו" — ארבעה
 // מספרים מנורמלים מ-cropInfo.kept, בלי לאחסן תמונה נוספת בטיוטה.
-function aiDrawCropMap(page) {
+// v177: group — כשהתעודה מוצגת כולה (aiOrientationWhole): האזור הבהיר הוא כל חלקיה יחד, לא רק החלק הראשון.
+function aiDrawCropMap(page, group) {
   const canvas = $('aiOrientationCropMap');
   if (!canvas) return;
-  const kept = page && page.autoCropped && page.cropInfo && page.cropInfo.kept;
+  const boxes = (group && group.length ? group : [page]).map(item => item && item.autoCropped && item.cropInfo && item.cropInfo.kept).filter(Boolean);
+  const kept = boxes.length ? (() => {
+    const x0 = Math.min(...boxes.map(b => b.x)), y0 = Math.min(...boxes.map(b => b.y));
+    return { x: x0, y: y0, w: Math.max(...boxes.map(b => b.x + b.w)) - x0, h: Math.max(...boxes.map(b => b.y + b.h)) - y0 };
+  })() : null;
   canvas.classList.toggle('hidden', !kept);
   if (!kept) return;
   const ctx = canvas.getContext('2d');
@@ -10961,13 +11021,20 @@ function aiUpdateOrientationControls() {
   const session = aiOrientationSession; if (!session) return;
   const reviewOnly = !!session.reviewOnly, cropMode = !!session.cropMode;
   const title = $('aiOrientationTitle'), hint = $('aiOrientationHint'), crop = $('aiOrientationCrop'), restore = $('aiOrientationRestore'), confirm = $('aiOrientationConfirm');
+  // v177: תעודה ארוכה שחולקה מוצגת כולה (aiPaintOrientationReview) — וכך גם ההנחיה, התרשים וכפתור האישור
+  const whole = aiOrientationWhole(session, aiOrientationLocation(session.page));
   if (title) title.textContent = reviewOnly ? 'צילום העמוד' : cropMode ? 'חיתוך התמונה' : 'בדיקת התמונה';
-  if (hint) hint.textContent = reviewOnly ? 'צפייה בתמונה ששימשה לפענוח.' : cropMode ? 'גרור את הפינות רק אם צריך. השאר את כל הטקסט והסיכומים בתוך המסגרת.'
-    // v166: חלק של תעודה ארוכה — אישור אחד מאשר את כל החלקים; תעודה ארוכה שלא חולקה — הסיבה כאן, במקום בתווית שנחתכת.
+  if (hint) hint.textContent = reviewOnly ? 'צפייה בתמונה ששימשה לפענוח.'
+    // v177: חיתוך ידני של תעודה שחולקה נעשה על הצילום המלא (aiCropWholeNote), ומה שנחתך ביד נשלח כתמונה אחת
+    : cropMode ? (session.wasSplit ? 'גרור את הפינות כך שכל התעודה בתוך המסגרת, מהכותרת עד הסיכום. תמונה שנחתכת ביד נשלחת כתמונה אחת.' : 'גרור את הפינות רק אם צריך. השאר את כל הטקסט והסיכומים בתוך המסגרת.')
+    // v177: כל התעודה על המסך — אומרים זאת ראשון, ואז למה יש קו מקווקו, ומה לבדוק. (עד 176: "חולקה ל-2 חלקים… האזור
+    // הבהיר הוא החלק הזה" מעל תמונה של חצי תעודה — ונראה כאילו רק חצי נשלח.)
+    : whole ? 'זו כל התעודה שצילמת. היא ארוכה, ולכן תיקרא ב-' + whole.count + ' חלקים (הקו המקווקו) — ' + (whole.count === 2 ? 'שניהם' : 'כולם') + ' נשלחים יחד. ודא שהכול בפנים, מהכותרת עד הסיכום.'
+    // v166: חלק של תעודה ארוכה שנשאר לבד (אחיו ירדו) — כמו קודם; תעודה ארוכה שלא חולקה — הסיבה כאן, במקום בתווית שנחתכת.
     : session.page.split ? 'התעודה ארוכה, ולכן חולקה ל-' + session.page.split.count + ' חלקים לקריאה מדויקת יותר. אישור אחד מאשר את כולם. בתרשים: האזור הבהיר הוא החלק הזה.'
     : session.page.autoCropped ? 'השוליים נחתכו אוטומטית. בתרשים: האזור הבהיר הוא מה שנשלח — ודא שכל הטקסט והסיכומים בתוכו.' + (aiSplitSkipText(session.page.cropInfo) ? ' תעודה ארוכה ' + aiSplitSkipText(session.page.cropInfo) + '.' : '')
     : session.page.cropped ? 'מוצגת תמונה חתוכה. אפשר לחזור לתמונה המקורית.' : 'התמונה נשמרת בשלמותה. ודא שהכותרת למעלה ושהטקסט ישר.';
-  aiDrawCropMap(cropMode ? null : session.page);
+  aiDrawCropMap(cropMode ? null : session.page, whole ? whole.tiles.map(tile => tile.page) : null);
   // הערת האיכות מתווספת להנחיה ואינה מחליפה אותה, ואינה נוגעת בכפתור
   // האישור: היום זו מדידה בלבד.
   const advice = !reviewOnly && !cropMode && session.page.qualityAdvice;
@@ -10986,13 +11053,44 @@ function aiUpdateOrientationControls() {
     restore.textContent = session.page.autoCropped && !cropMode ? 'השאר תמונה מלאה' : 'חזור לתמונה המקורית';
   }
   if (crop) crop.classList.toggle('col-span-2', !canRestore);
-  if (confirm) confirm.innerHTML = '<i class="fa-solid ' + (reviewOnly ? 'fa-xmark' : 'fa-check') + ' ml-1"></i> ' + (reviewOnly ? 'סגור וחזור לתוצאות' : cropMode ? 'אשר חיתוך והמשך' : session.page.cropped ? 'אשר תמונה חתוכה' : 'אשר תמונה מלאה');
+  // v177: כל התעודה על המסך — "אשר את כל התעודה" (עד 176 "אשר תמונה חתוכה", מתחת לחצי תעודה)
+  if (confirm) confirm.innerHTML = '<i class="fa-solid ' + (reviewOnly ? 'fa-xmark' : 'fa-check') + ' ml-1"></i> ' + (reviewOnly ? 'סגור וחזור לתוצאות' : cropMode ? 'אשר חיתוך והמשך' : whole ? 'אשר את כל התעודה' : session.page.cropped ? 'אשר תמונה חתוכה' : 'אשר תמונה מלאה');
 }
 function aiToggleCropMode() {
   const session = aiOrientationSession;
   if (!session || session.reviewOnly || aiOrientationBusy) return;
+  // v177: תעודה ארוכה שחולקה — "חתוך תמונה" הוא חיתוך של כל התעודה, מהצילום המלא (aiCropWholeNote)
+  if (!session.cropMode && session.page.split) { aiCropWholeNote(); return; }
   session.cropMode = !session.cropMode;
+  // חלק של תעודה שחולקה (רק כשאין צילום מלא לחזור אליו, ראו aiCropWholeNote): המסך עובר בין כל התעודה לחלק שנחתך
+  if (session.page.split) { aiPaintOrientationReview(); return; }
   if (session.cropMode) aiCropInitFrame(); else aiCropResetOverlay();
+  aiUpdateOrientationControls();
+}
+// v177: חיתוך ידני של תעודה ארוכה שחולקה. עד 176 "חתוך תמונה" פתח מסגרת על החלק הראשון בלבד (לחלק השני לא הייתה דרך
+// להגיע בצילום של נייר), וזה כבר לא מתאים למסך שמציג את כל התעודה. מי שחותך ביד רוצה לקבוע בעצמו מה נכנס — מכל הצילום:
+// הצילום המלא מחליף את החלקים (אותו מסלול כמו "השאר תמונה מלאה"), והמסגרת נפתחת עליו. מה שנחתך ביד נשלח כתמונה אחת.
+// "בטל חיתוך" אחר כך משאיר את הצילום המלא — כמו אחרי "השאר תמונה מלאה".
+async function aiCropWholeNote() {
+  const session = aiOrientationSession;
+  if (!session || session.reviewOnly || aiOrientationBusy || !session.page.split) return;
+  await aiRestoreOriginalImage();
+  if (aiOrientationSession !== session || aiOrientationBusy) return; // המסך התחלף בינתיים
+  if (session.page.split) {
+    // החלקים נשארו. השחזור נכשל — ההודעה שלו כבר הוצגה. אין צילום מלא לחזור אליו (רשומה ישנה, בלי מקור) — כמו עד 176:
+    // מסגרת על החלק שבמסך, והתמונה שלו מוצגת במקום כל התעודה (המסגרת נפתחת כשהיא נטענת).
+    if (session.page.originalImage || session.page.sourceBlob) return;
+    session.cropMode = true;
+    aiPaintOrientationReview();
+    return;
+  }
+  if (session.page.cropped) return;
+  session.wasSplit = true;
+  session.cropMode = true;
+  // המסגרת נפתחת כשהצילום המלא נטען (המאזין ל-load של התמונה). עד אז naturalWidth הוא עוד של התמונה הקודמת — לכן רק
+  // כשהטעינה כבר הסתיימה (complete) פותחים אותה מכאן.
+  const image = $('aiOrientationImage');
+  if (image && image.complete) aiCropInitFrame();
   aiUpdateOrientationControls();
 }
 async function aiRestoreOriginalImage() {
@@ -11040,12 +11138,18 @@ function aiPaintOrientationReview() {
   aiCropResetOverlay();
   const location = aiOrientationSession && aiOrientationLocation(aiOrientationSession.page);
   if (!location) { aiCloseOrientationReview(true); return false; }
-  const img = $('aiOrientationImage'), label = $('aiOrientationLabel');
-  if (img) img.src = location.page.dataUrl;
+  const img = $('aiOrientationImage'), parts = $('aiOrientationParts'), label = $('aiOrientationLabel');
+  // v177: תעודה ארוכה שחולקה — כל החלקים יחד, כתעודה אחת (aiSplitWholeSvg), במקום החלק הראשון לבדו. התמונה הבודדת
+  // מוסתרת אבל נשארת מעודכנת: מצב החיתוך וצפייה בחלק מסוים משתמשים בה.
+  const whole = aiOrientationWhole(aiOrientationSession, location);
+  if (img) { img.src = location.page.dataUrl; img.classList[whole ? 'add' : 'remove']('hidden'); }
+  if (parts) { parts.innerHTML = whole ? aiSplitWholeSvg(whole, 'כל התעודה, ב-' + whole.count + ' חלקים') : ''; parts.classList[whole ? 'remove' : 'add']('hidden'); }
   // v175: צילום של נייר מהנהג — "נייר מהנהג", ו"חלק 1 מתוך 2" רק כשהתעודה חולקה (צילום אחד הוא עמוד אחד)
-  const head = location.paper ? 'נייר מהנהג' + (location.page.split ? ' · ' + aiPageLabel(location.page, location.pageIndex) : '')
+  // v177: כשכל החלקים על המסך — "כל התעודה", בלי מספר חלק
+  const head = whole ? (location.paper ? 'נייר מהנהג' : 'תעודה ' + (location.docIndex + 1)) + ' · כל התעודה'
+    : location.paper ? 'נייר מהנהג' + (location.page.split ? ' · ' + aiPageLabel(location.page, location.pageIndex) : '')
     : 'תעודה ' + (location.docIndex + 1) + ' · ' + aiPageLabel(location.page, location.pageIndex);
-  if (label) label.textContent = head + ((Number(location.page.rotation) || 0) ? ' · סיבוב ' + (Number(location.page.rotation) || 0) + '°' : '') + ' · ' + aiCropInfoText(location.page);
+  if (label) label.textContent = head + ((Number(location.page.rotation) || 0) ? ' · סיבוב ' + (Number(location.page.rotation) || 0) + '°' : '') + ' · ' + (whole ? aiSplitWholeInfoText(location.page, whole.count) : aiCropInfoText(location.page));
   aiUpdateOrientationControls();
   return true;
 }
@@ -11085,6 +11189,9 @@ function aiCloseOrientationReview(own) {
   if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
   const overlay = $('aiOrientationBusy');
   if (overlay) { overlay.classList.add('hidden'); overlay.classList.remove('flex'); }
+  // v177: התמונות של כל החלקים לא נשארות בדף אחרי שהמסך נסגר
+  const parts = $('aiOrientationParts');
+  if (parts) { parts.innerHTML = ''; parts.classList.add('hidden'); }
 }
 async function aiRotateOrientationReview(deltaTurns) {
   const session = aiOrientationSession, location = session && aiOrientationLocation(session.page);
@@ -19063,27 +19170,42 @@ function paperAttachShown(p, lg, self) {
 }
 function paperRowName(r) { const p = r && r.productId && products.find(x => x.id === r.productId); return (p ? p.name : (r && r.description) || ('קוד ' + (r && r.itemCode))) + ' ×' + mtxQty(r && r.qty); }
 function paperKindLabel(p) { return !p ? '' : p.kind === 'credit' ? 'זיכוי' : p.kind === 'delivery' ? 'תעודת משלוח' : p.kind === 'declared' ? 'תשובה' : p.kind === 'charge' ? 'חיוב' : 'נייר'; }
+// v177: התמונה הממוזערת של צילום במסך הניירות — כל הצילום, לא חלק ממנו. תעודה ארוכה שחולקה: כל החלקים יחד, כמו במסך
+// האישור (עד 176 הוצג רק החלק הראשון, ונראה כאילו רק חצי תעודה עלה); גובה המסגרת לפי התעודה, עד 144 פיקסל. צילום
+// רגיל: כל התמונה בתוך המסגרת (עד 176 object-cover הציג רק את אמצע התמונה, ותעודה גבוהה נראתה קטועה).
+function paperItemThumbHtml(item) {
+  const pages = paperItemPages(item);
+  const whole = aiSplitWholeLayout({ pages }, item.page);
+  if (whole) {
+    const height = Math.max(40, Math.min(144, Math.round(64 * whole.height / whole.width)));
+    return '<div data-thumb-parts="' + whole.count + '" class="w-16 shrink-0 rounded-lg border border-slate-200 bg-slate-100 overflow-hidden" style="height:' + height + 'px">' + aiSplitWholeSvg(whole, 'כל התעודה, ב-' + whole.count + ' חלקים', true) + '</div>';
+  }
+  return '<img src="' + item.page.dataUrl + '" alt="" class="w-16 h-20 object-contain bg-slate-100 rounded-lg border border-slate-200 shrink-0">';
+}
 function paperIntakeItemHtml(item) {
   const rec = paperLocalResults()[item.captureId] || null;
   const found = item.paperId ? paperFind(item.paperId, item.captureId) : null, p = found && found.paper;
-  const img = item.page ? '<img src="' + item.page.dataUrl + '" alt="" class="w-16 h-20 object-cover rounded-lg border border-slate-200 shrink-0">' : '<div class="w-16 h-20 rounded-lg bg-slate-100 flex items-center justify-center text-slate-400 shrink-0"><i class="fa-solid fa-receipt text-xl"></i></div>';
+  const img = item.page ? paperItemThumbHtml(item) : '<div class="w-16 h-20 rounded-lg bg-slate-100 flex items-center justify-center text-slate-400 shrink-0"><i class="fa-solid fa-receipt text-xl"></i></div>';
+  // v177: תעודה ארוכה שחולקה — בכל מצב שבו הצילום עוד כאן כתוב שכל התעודה נשלחת (עד 176 רק לפני הקריאה: "חולקה ל-2 חלקים")
+  const split = item.page ? paperItemPages(item).length : 0;
+  const wholeText = sent => split > 1 ? 'כל התעודה ' + (sent ? 'נשלחה' : 'כאן') + ' — ב-' + split + ' חלקים, כי היא ארוכה.' : '';
   const btn = (role, label, extra, aria) => '<button data-role="' + role + '"' + (extra || '') + (aria ? ' aria-label="' + aria + '"' : '') + ' class="btn-tap min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-black">' + label + '</button>';
   const capAttr = ' data-cap="' + htmlEscape(item.captureId) + '"';
   let body = '', tone = 'border-slate-200 bg-white', actions = '';
   if (item.status === 'photo') {
     // v175: צילום נקרא רק אחרי שהתמונה אושרה במסך האישור. מחכה לאישור — "בדוק ואשר"; אושר ועוד לא נקרא (בלי רשת) —
     // "מוכן לקריאה", ואפשר לפתוח אותו שוב ("בדוק שוב") לפני שנשלח.
-    const confirmed = paperItemConfirmed(item), parts = paperItemPages(item).length;
-    const partsText = parts > 1 ? ' התעודה ארוכה — חולקה ל-' + parts + ' חלקים.' : '';
+    const confirmed = paperItemConfirmed(item);
+    const partsText = wholeText(false) ? ' ' + wholeText(false) : '';
     body = confirmed ? '<div class="font-black text-slate-700 text-sm">מוכן לקריאה</div><div class="text-[11px] text-slate-400 font-bold">התמונה אושרה.' + partsText + '</div>'
       : '<div class="font-black text-amber-800 text-sm">מחכה לאישור התמונה</div><div class="text-[11px] text-amber-700 font-bold">לא נשלח לקריאה לפני שתאשר.' + partsText + '</div>';
     if (!confirmed) tone = 'border-amber-300 bg-amber-50';
     actions = btn('paper-photo-review', confirmed ? 'בדוק שוב' : '<i class="fa-solid fa-magnifying-glass"></i> בדוק ואשר', ' data-id="' + item.captureId + '"') +
       '<button data-role="paper-remove" data-id="' + item.captureId + '" aria-label="הסר את הצילום" class="btn-tap min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg bg-white border border-rose-200 text-rose-600 text-xs font-black"><i class="fa-solid fa-trash-can"></i></button>';
-  } else if (item.status === 'reading') { body = '<div class="font-black text-blue-700 text-sm"><i class="fa-solid fa-spinner fa-spin"></i> קורא…</div>'; tone = 'border-blue-200 bg-blue-50'; }
+  } else if (item.status === 'reading') { body = '<div class="font-black text-blue-700 text-sm"><i class="fa-solid fa-spinner fa-spin"></i> קורא…</div>' + (wholeText(true) ? '<div class="text-[11px] text-blue-700 font-bold">' + wholeText(true) + '</div>' : ''); tone = 'border-blue-200 bg-blue-50'; }
   else if (item.status === 'rejected') { body = '<div class="font-black text-slate-600 text-sm">זה לא נייר של הנהג — לא נשמר</div><div class="text-[11px] text-slate-400 font-bold">חשבונית חודשית ומכתבי מבצעים לא נכנסים למאזן.</div>'; tone = 'border-slate-200 bg-slate-50'; }
   else if (item.status === 'dup-batch') { body = '<div class="font-black text-slate-600 text-sm">התמונה הזו כבר ברשימה — לא תיקרא פעמיים</div>'; tone = 'border-slate-200 bg-slate-50'; }
-  else if (item.status === 'queued') { body = '<div class="font-black text-slate-600 text-sm"><i class="fa-regular fa-clock"></i> ממתין לקריאה</div>'; tone = 'border-slate-200 bg-slate-50'; }
+  else if (item.status === 'queued') { body = '<div class="font-black text-slate-600 text-sm"><i class="fa-regular fa-clock"></i> ממתין לקריאה</div>' + (wholeText(false) ? '<div class="text-[11px] text-slate-500 font-bold">' + wholeText(false) + '</div>' : ''); tone = 'border-slate-200 bg-slate-50'; }
   else if (item.status === 'dup' && !(p && p.kind === 'delivery')) { body = '<div class="font-black text-slate-600 text-sm">הצילום הזה כבר נקרא' + (p ? ' — ' + htmlEscape(paperLabel(p)) : '') + '</div><div class="text-[11px] text-slate-400 font-bold">לא נשלח שוב, ולא שולם שוב.</div>'; tone = 'border-slate-200 bg-slate-50'; }
   else if (item.status === 'error') { body = '<div class="font-black text-rose-700 text-sm">' + htmlEscape(item.message || 'הקריאה נכשלה') + '</div>'; tone = 'border-rose-200 bg-rose-50';
     if (item.page) actions = btn('paper-retry', 'קרא שוב (בתשלום)', ' data-id="' + item.captureId + '"') +

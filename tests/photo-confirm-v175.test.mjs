@@ -238,9 +238,10 @@ test('תעודה ארוכה במסלול הניירות: שני חלקים בצ�
   camera(r, 2);
   await shoot(r, 'a');
   assert.deepEqual(json(r, 'paperIntake.items.map(x => [x.status, x.pages.length, x.page === x.pages[0]])'), [['photo', 2, true]]);
-  assert.match(r.node('aiOrientationLabel').textContent, /^נייר מהנהג · חלק 1 מתוך 2 · v166 · תעודה ארוכה · חלק 1 מתוך 2/);
-  assert.match(r.node('aiOrientationHint').textContent, /התעודה ארוכה, ולכן חולקה ל-2 חלקים/);
-  assert.match(screen(r), /מחכה לאישור התמונה[\s\S]*התעודה ארוכה — חולקה ל-2 חלקים\./);
+  // v177: כל התעודה על המסך ובכרטיס, לא החלק הראשון לבדו (פירוט ב-whole-note-v177.test.mjs)
+  assert.match(r.node('aiOrientationLabel').textContent, /^נייר מהנהג · כל התעודה · v166 · תעודה ארוכה ב-2 חלקים/);
+  assert.match(r.node('aiOrientationHint').textContent, /^זו כל התעודה שצילמת\. היא ארוכה, ולכן תיקרא ב-2 חלקים/);
+  assert.match(screen(r), /מחכה לאישור התמונה[\s\S]*כל התעודה כאן — ב-2 חלקים, כי היא ארוכה\./);
   await r.run('aiConfirmOrientationReview()');
   assert.equal(r.run('aiOrientationSession'), null, 'אישור אחד מאשר את שני החלקים');
   await idle(r);
@@ -270,7 +271,7 @@ test('חלקי תעודה ארוכה במסך האישור של נייר: 180° 
   await r.run('aiRotateOrientationReview(1)');
   assert.deepEqual(json(r, 'paperIntake.items[0].pages.map(p => [p.split.index, p.rotation, p.dataUrl])'),
     [[1, 180, 'data:image/jpeg;base64,a2@2'], [0, 180, 'data:image/jpeg;base64,a1@2']], 'ראש התעודה נשאר העמוד הראשון שנשלח');
-  assert.equal(r.run('paperIntake.items[0].page === paperIntake.items[0].pages[0]'), true, 'התמונה הממוזערת — החלק הראשון');
+  assert.equal(r.run('paperIntake.items[0].page === paperIntake.items[0].pages[0]'), true, 'page — החלק הראשון שנשלח (v177: התמונה הממוזערת מציגה את כל החלקים)');
   await r.run('aiConfirmOrientationReview()');
   await idle(r);
   assert.deepEqual(sent(r, 0), ['data:image/jpeg;base64,a2@2', 'data:image/jpeg;base64,a1@2']);
@@ -368,7 +369,9 @@ function straightenContext({ sideways = true, encode = true, blank = false, size
   const rotations = [], blobs = [], canvases = [];
   let seq = 0;
   const names = ['aiCompressInvoiceImage', 'aiStraightenSideways', 'aiRotatedSourceCanvas', 'aiExifOrientation', 'aiExifOrientationFromBytes', 'aiRenderInvoiceRegion',
-    'aiDetectPaperRegion', 'aiMeasurePageQuality', 'aiQualityAdvice', 'aiNormalizeQuarterTurns', 'aiPlanLongReceiptSplit', 'aiUpdateOrientationControls', 'aiDrawCropMap', 'aiSplitSkipText'];
+    'aiDetectPaperRegion', 'aiMeasurePageQuality', 'aiQualityAdvice', 'aiNormalizeQuarterTurns', 'aiPlanLongReceiptSplit', 'aiUpdateOrientationControls', 'aiDrawCropMap', 'aiSplitSkipText',
+    // v177: ההנחיה שואלת אם התעודה חולקה ומוצגת כולה (כאן — עמוד אחד, שאינו בשום תעודה)
+    'aiOrientationWhole', 'aiOrientationLocation', 'aiSplitWholeLayout', 'aiSplitGroupPages', 'paperItemPages'];
   const frac = (b, pw, ph) => ({ x: Math.round(pw * b[0]), y: Math.round(ph * b[1]), width: Math.round(pw * b[2]), height: Math.round(ph * b[3]) });
   const nodes = new Map();
   const node = id => { if (!nodes.has(id)) nodes.set(id, { id, textContent: '', innerHTML: '', width: 84, height: 63, classList: { toggle() {}, add() {}, remove() {} }, getContext: () => null }); return nodes.get(id); };
@@ -378,7 +381,7 @@ function straightenContext({ sideways = true, encode = true, blank = false, size
     AI_INVOICE_MAX_SIDE: constant('AI_INVOICE_MAX_SIDE'), AI_CROP_PROXY_SIDE: constant('AI_CROP_PROXY_SIDE'), AI_STRAIGHTEN_MAX_SIDE: constant('AI_STRAIGHTEN_MAX_SIDE'), AI_STRAIGHTEN_MAX_PIXELS: constant('AI_STRAIGHTEN_MAX_PIXELS'),
     AI_STRAIGHTEN_MIN_ASPECT: constant('AI_STRAIGHTEN_MIN_ASPECT'),
     AI_SPLIT_MIN_PITCH: constant('AI_SPLIT_MIN_PITCH'), AI_SPLIT_MAX_PARTS: constant('AI_SPLIT_MAX_PARTS'), AI_SPLIT_MIN_SOURCE_GAIN: constant('AI_SPLIT_MIN_SOURCE_GAIN'),
-    aiOrientationSession: null, $: node,
+    aiOrientationSession: null, $: node, aiScanDocuments: [], paperIntake: null,
     aiReadFile: async file => file && file.rotated ? 'rotated' : 'source',
     aiLoadImage: async url => { assert.ok(images.has(url), url); return images.get(url); },
     aiEnhanceDocumentPixels: () => false,

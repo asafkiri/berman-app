@@ -30,7 +30,9 @@ const names = ['aiCompressInvoiceImage', 'aiRenderInvoiceRegion', 'aiRenderSplit
   'aiConfirmOrientationReview', 'aiCancelOrientationReview', 'aiRemoveInvoicePage', 'aiAddInvoiceFiles', 'aiOpenNextUnconfirmedOrientation',
   'aiAllPagesOrientationConfirmed', 'aiOrientationLocation', 'aiTotalPages',
   // v175: מסך האישור משרת גם צילום של נייר מהנהג (paperIntake) — כאן אין כזה
-  'aiOrientationEpoch', 'paperItemPages'];
+  'aiOrientationEpoch', 'paperItemPages',
+  // v177: מסך האישור מציג את כל חלקי התעודה יחד
+  'aiSplitWholeLayout', 'aiSplitWholeSvg', 'aiSplitWholeInfoText', 'aiOrientationWhole', 'aiToggleCropMode', 'aiCropWholeNote', 'htmlEscape'];
 const MIN_PITCH = constant('AI_SPLIT_MIN_PITCH'), MAX_SIDE = constant('AI_INVOICE_MAX_SIDE'), MAX_TILT = constant('AI_SPLIT_MAX_TILT');
 
 // הנייר המסונתז: מקור 3000×4000 (פורטרט), פרוקסי 1125×1500 (0.375). מסגרת הנייר בפרוקסי
@@ -260,8 +262,15 @@ test('the parts of one photo are confirmed together, rotated together (180° rev
   // אישור אחד — שני החלקים מאושרים.
   const confirm = await withGroup({ pitch: 24 });
   assert.ok(confirm.c.aiOpenOrientationReview(0, 0, false));
-  assert.match(confirm.node('aiOrientationLabel').textContent, /חלק 1 מתוך 2/);
-  assert.match(confirm.node('aiOrientationHint').textContent, /חולקה ל-2 חלקים/);
+  // v177: מסך האישור מציג את כל התעודה — שני החלקים יחד, לפי הסדר — ולא את החלק הראשון לבדו
+  assert.match(confirm.node('aiOrientationLabel').textContent, /^תעודה 1 · כל התעודה · v166 · תעודה ארוכה ב-2 חלקים/);
+  assert.match(confirm.node('aiOrientationHint').textContent, /^זו כל התעודה שצילמת\. היא ארוכה, ולכן תיקרא ב-2 חלקים \(הקו המקווקו\) — שניהם נשלחים יחד\./);
+  const shown = confirm.node('aiOrientationParts').innerHTML;
+  const made = confirm.c.aiScanDocuments[0].pages;
+  assert.ok(shown.indexOf('href="' + made[0].dataUrl + '"') !== -1 && shown.indexOf('href="' + made[0].dataUrl + '"') < shown.indexOf('href="' + made[1].dataUrl + '"'), 'שני החלקים בציור, הראשון למעלה');
+  assert.equal(confirm.node('aiOrientationParts').classList.contains('hidden'), false);
+  assert.equal(confirm.node('aiOrientationImage').classList.contains('hidden'), true, 'התמונה הבודדת מוסתרת');
+  assert.match(confirm.node('aiOrientationConfirm').innerHTML, /אשר את כל התעודה/);
   await confirm.c.aiConfirmOrientationReview();
   assert.deepEqual(plain(confirm.c.aiScanDocuments[0].pages.map(p => p.orientationConfirmed)), [true, true]);
   assert.equal(confirm.c.aiAllPagesOrientationConfirmed(), true);
