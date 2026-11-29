@@ -20,7 +20,9 @@ const names = ['aiCompressInvoiceImage', 'aiRenderInvoiceRegion', 'aiRenderSplit
   'aiCropInfoText', 'aiPaintOrientationReview', 'aiOrientationLocation', 'aiOpenOrientationReview',
   'aiCloseOrientationReview', 'aiRotateOrientationReview', 'aiConfirmOrientationReview', 'invalidateAiInvoiceResult',
   // v175: מסך האישור משרת גם צילום של נייר מהנהג (paperIntake) — כאן אין כזה, והמסך מתנהג כמו תמיד
-  'aiOrientationEpoch', 'paperItemPages'];
+  'aiOrientationEpoch', 'paperItemPages',
+  // v177: תעודה ארוכה שחולקה מוצגת כולה — כאן אין חלוקה, והמסך מציג את העמוד היחיד כמו תמיד
+  'aiSplitWholeLayout', 'aiSplitWholeSvg', 'aiSplitWholeInfoText', 'aiOrientationWhole', 'aiCropWholeNote', 'htmlEscape'];
 
 // Record real canvas source/destination rectangles; no model calls or external images.
 function context() {

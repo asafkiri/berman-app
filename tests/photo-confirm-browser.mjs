@@ -260,8 +260,10 @@ try {
   s = await state();
   waiting = s.items.find(x => x.status === 'photo');
   assert.deepEqual(waiting.pages.map(p => [p.autoRotated, p.reason, p.split]), [[90, 'split', [0, 2]], [90, 'split', [1, 2]]], 'יושרה, ואז חולקה לשני חלקים');
-  assert.match(await text('#aiOrientationLabel'), /^נייר מהנהג · חלק 1 מתוך 2 · v166 · תעודה ארוכה · חלק 1 מתוך 2/);
-  assert.match(await text('#aiOrientationHint'), /^הצילום יצא שוכב ויושר לבד[^.]*\. התעודה ארוכה, ולכן חולקה ל-2 חלקים/);
+  // v177: מסך האישור מציג את כל התעודה (שני החלקים יחד) ולא את החלק הראשון לבדו — פירוט ב-whole-note-browser.mjs
+  assert.match(await text('#aiOrientationLabel'), /^נייר מהנהג · כל התעודה · v166 · תעודה ארוכה ב-2 חלקים/);
+  assert.match(await text('#aiOrientationHint'), /^הצילום יצא שוכב ויושר לבד[^.]*\. זו כל התעודה שצילמת\. היא ארוכה, ולכן תיקרא ב-2 חלקים/);
+  assert.equal(await page.locator('#aiOrientationParts svg image').count(), 2);
   const parts = await page.evaluate(() => window.t.pending());
   const tones = [];
   for (const part of parts) tones.push(await page.evaluate(d => window.t.tone(d), part));
