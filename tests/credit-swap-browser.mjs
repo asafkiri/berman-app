@@ -42,6 +42,7 @@ const snapshot = value => ({exists:()=>value!==null,data:()=>structuredClone(val
 const getDoc = async path => snapshot(await window.__sharedRpc('read',{path}));
 const onSnapshot = () => () => {};
 const runTransaction = async(_db,body)=>{const writes=[];const value=await body({get:getDoc,set:(path,value)=>writes.push([path,value]),delete:path=>writes.push([path,null,'delete'])});await window.__sharedRpc('commit',{writes});return value;};
+const serverTimestamp=()=>({__serverTimestamp:true}); // v179: אישור המחיקה נושא את שעת השרת
 const writeBatch=()=>{const writes=[];return{set:(path,value)=>writes.push([path,value]),update:(path,value)=>writes.push([path,value]),delete:path=>writes.push([path,null,'delete']),commit:()=>window.__sharedRpc('batch',{writes})};};
 const setDoc=(path,value)=>window.__sharedRpc('batch',{writes:[[path,value]]});
 const deleteDoc=path=>window.__sharedRpc('batch',{writes:[[path,null,'delete']]});

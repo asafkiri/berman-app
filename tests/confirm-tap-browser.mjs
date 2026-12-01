@@ -46,6 +46,7 @@ const onSnapshot=()=>()=>{};
 const deleteField=()=>({__deleteField:true});
 // __txFail — הענן לא עונה לשמירה: הטרנזקציה נכשלת כמו נפילת רשת (unavailable), בזמן שהטלפון "מחובר"
 const runTransaction=async(_db,body)=>{if(window.__txFail)throw Object.assign(new Error('unavailable'),{code:'unavailable'});await window.__sharedRpc('begin');const writes=[];try{const result=await body({get:getDoc,set:(p,v)=>writes.push([p,v,'set']),update:(p,v)=>writes.push([p,v,'set']),delete:p=>writes.push([p,null,'delete'])});await window.__sharedRpc('commit',{writes});return result;}catch(e){await window.__sharedRpc('abort');throw e;}};
+const serverTimestamp=()=>({__serverTimestamp:true}); // v179: אישור המחיקה נושא את שעת השרת
 const writeBatch=()=>{const writes=[];return {set:(p,v)=>writes.push([p,v,'set']),update:(p,v)=>writes.push([p,v,'set']),delete:p=>writes.push([p,null,'delete']),commit:()=>window.__sharedRpc('batch',{writes})};};
 const setDoc=(p,v)=>window.__sharedRpc('batch',{writes:[[p,v,'set']]}),updateDoc=setDoc,deleteDoc=p=>window.__sharedRpc('batch',{writes:[[p,null,'delete']]});
 const addDoc=async(col,data)=>{const ref=col.collection+'/'+crypto.randomUUID();await setDoc(ref,data);return {id:ref.split('/').pop()};};

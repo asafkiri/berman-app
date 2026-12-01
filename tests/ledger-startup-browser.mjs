@@ -35,6 +35,7 @@ const emptySnapshot=()=>({exists:()=>false,data:()=>undefined,docs:[],empty:true
 const getDoc=async()=>emptySnapshot(),getDocFromServer=getDoc,getDocs=async()=>emptySnapshot(),getDocsFromServer=getDocs;
 const prohibitedWrite=()=>{throw new Error('כתיבה אינה מותרת בבדיקת תצוגה');};
 const setDoc=prohibitedWrite,updateDoc=prohibitedWrite,deleteDoc=prohibitedWrite,runTransaction=prohibitedWrite;
+const serverTimestamp=()=>({__serverTimestamp:true}); // v179: אישור המחיקה נושא את שעת השרת
 const deleteField=()=>({}),writeBatch=()=>({set:prohibitedWrite,update:prohibitedWrite,delete:prohibitedWrite,commit:prohibitedWrite});
 `;
 const replay = `
