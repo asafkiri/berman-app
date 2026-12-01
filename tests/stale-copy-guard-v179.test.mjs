@@ -278,17 +278,27 @@ test('דף ישן שהוחלף במכשיר: שורה אחת ביומן הפעו
 });
 
 // ===== ה-service worker והדף =====
-test('הדף עונה ל-service worker באיזו גרסה הוא; ה-worker טוען את הדף מהרשת ושואל את הדפים הפתוחים', () => {
+test('הדף עונה ל-service worker באיזו גרסה הוא; ה-worker שואל את השרת בכל טעינה, שומר רק עותק שהביא בעצמו, ושואל את הדפים הפתוחים', () => {
   const worker = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   assert.match(worker, /גרסת אפליקציה 179/);
   assert.match(worker, /const MIN_PAGE_VERSION = 179;/);
   assert.match(worker, /if \(event\.request\.mode !== 'navigate'\) return;/, 'רק ניווט; שום בקשה אחרת');
-  assert.match(worker, /new Request\(request, \{ cache: 'reload' \}\)/);
+  // הדף: תמיד שואלים את השרת ('no-cache' — תשובה קצרה כשלא השתנה), ואף פעם לא ממטמון הדפדפן בלי לשאול
+  assert.match(worker, /new Request\(request, \{ cache: 'no-cache' \}\)/);
+  assert.doesNotMatch(worker, /cache: '(reload|no-store|force-cache|only-if-cached|default)'/);
+  // העותק השמור: מטמון אחד ששמו כולל את הסף, רק הדף של האפליקציה, רק תשובה תקינה מהרשת, ורק עד שבוע
+  assert.match(worker, /const PAGE_CACHE = 'berman-page-from-' \+ MIN_PAGE_VERSION;/);
+  assert.match(worker, /const KEPT_MAX_AGE_MS = 7 \* 24 \* 60 \* 60 \* 1000;/);
+  assert.match(worker, /const NETWORK_WAIT_MS = 4000;/);
+  assert.match(worker, /if \(!response\.ok \|\| response\.type !== 'basic' \|\| response\.redirected\) return;/);
+  assert.match(worker, /if \(!\(age >= -300000 && age <= KEPT_MAX_AGE_MS\)\) return null;/);
+  assert.match(worker, /const kept = isAppPage\(request\) \? await keptPage\(\) : null;/);
+  assert.equal((worker.match(/cache\.put\(/g) || []).length, 2, 'נכתבים רק הדף והרישום שלו');
+  assert.equal((worker.match(/caches\.open\(PAGE_CACHE\)/g) || []).length, 2, 'מטמון אחד: בשמירה ובקריאה');
   // הדפים נשאלים אחרי ההפעלה ולא בתוכה (בזמן ההפעלה הבקשות של הדפים ממתינות), ודף שלא ענה נטען מחדש בלי ה-# שבכתובת
-  assert.match(worker, /event\.waitUntil\(self\.clients\.claim\(\)\.then\(\(\) => \{ pagesAsked = askPages\(\)\.then\(\(\) => \{ pagesAsked = null; \}\); \}\)\);/);
+  assert.match(worker, /event\.waitUntil\(self\.clients\.claim\(\)\.then\(\(\) => \{\s*afterActivation = Promise\.all\(\[askPages\(\), keepNow\(\), dropOtherCaches\(\)\]\)\.then\(\(\) => \{ afterActivation = null; \}\);\s*\}\)\);/);
   assert.match(worker, /const ASK_TIMEOUT_MS = 10000;/);
   assert.match(worker, /if \(await pageVersion\(page\) >= MIN_PAGE_VERSION\) return;\s*try \{\s*const fresh = await page\.navigate\(withoutHash\(page\.url\)\);/);
-  assert.doesNotMatch(worker, /caches\./, 'בלי מטמון של האפליקציה');
   assert.match(html, /navigator\.serviceWorker\.addEventListener\('message', e => \{\s*if \(e\.data && e\.data\.type === 'app-version\?' && e\.ports && e\.ports\[0\]\) e\.ports\[0\]\.postMessage\(\{ appVersion: Number\(APP_VERSION\) \|\| 0 \}\);/);
   assert.match(html, /const APP_VERSION = '179';/);
 });
