@@ -51,7 +51,8 @@ self.addEventListener('fetch', event => {
   // מחזיק את ה-worker חי עד שהעבודה שאחרי ההפעלה נגמרה (בלי להשפיע על הבקשה עצמה)
   if (afterActivation) event.waitUntil(afterActivation);
   if (event.request.mode !== 'navigate') return;
-  event.respondWith(freshPage(event));
+  // רשת ביטחון: תקלה לא צפויה כאן לא משאירה את האפליקציה סגורה — הדפדפן טוען את הדף כאילו אין worker
+  event.respondWith(freshPage(event).catch(() => fetch(event.request)));
 });
 
 const after = ms => new Promise(resolve => setTimeout(() => resolve(null), ms));
@@ -67,7 +68,7 @@ async function freshPage(event) {
   const kept = isAppPage(request) ? await keptPage() : null;
   if (kept) {
     // הבקשה שעוד בדרך ממשיכה ברקע, ומעדכנת את העותק השמור (ואת המטמון של הדפדפן) כשהיא חוזרת
-    if (!got) event.waitUntil(answer.then(late => { if (served(late.response)) return keep(late.response); }));
+    if (!got) { try { event.waitUntil(answer.then(late => { if (served(late.response)) return keep(late.response); })); } catch (e) {} }
     return kept;
   }
   if (!got) got = await answer; // אין עותק שמור: ממשיכים לחכות לרשת

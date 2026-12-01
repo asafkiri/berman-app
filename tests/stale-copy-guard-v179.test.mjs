@@ -283,6 +283,8 @@ test('הדף עונה ל-service worker באיזו גרסה הוא; ה-worker ש
   assert.match(worker, /גרסת אפליקציה 179/);
   assert.match(worker, /const MIN_PAGE_VERSION = 179;/);
   assert.match(worker, /if \(event\.request\.mode !== 'navigate'\) return;/, 'רק ניווט; שום בקשה אחרת');
+  // תקלה לא צפויה ב-worker לא משאירה את האפליקציה סגורה: הדפדפן טוען את הדף כאילו אין worker
+  assert.match(worker, /event\.respondWith\(freshPage\(event\)\.catch\(\(\) => fetch\(event\.request\)\)\);/);
   // הדף: תמיד שואלים את השרת ('no-cache' — תשובה קצרה כשלא השתנה), ואף פעם לא ממטמון הדפדפן בלי לשאול
   assert.match(worker, /new Request\(request, \{ cache: 'no-cache' \}\)/);
   assert.doesNotMatch(worker, /cache: '(reload|no-store|force-cache|only-if-cached|default)'/);
