@@ -30,8 +30,10 @@ const [host, port] = emulator.split(':');
 const appId = 'berman-app-classic', ROOT = 'artifacts/' + appId + '/public/data/';
 const DAY = 86400000, now = Date.now();
 const makeEnv = (rules, name) => initializeTestEnvironment({ projectId: 'demo-berman-' + name, firestore: { host, port: Number(port), rules } });
-const env = await makeEnv(RULES, 'rules'), openEnv = await makeEnv(OPEN_RULES, 'open');
-test.after(async () => { await env.cleanup(); await openEnv.cleanup(); });
+// "פורסם משהו אחר": כללים שלא מכירים את אישור המחיקה — החזרה לא נמחקת אצלם בשום דרך
+const NO_PERMIT_RULES = "rules_version = '2';\nservice cloud.firestore { match /databases/{database}/documents { match /artifacts/{appId}/public/data/{collection}/{docId} { allow read, create, update: if request.auth != null; allow delete: if request.auth != null && collection != 'returns'; } } }\n";
+const env = await makeEnv(RULES, 'rules'), openEnv = await makeEnv(OPEN_RULES, 'open'), noPermitEnv = await makeEnv(NO_PERMIT_RULES, 'nopermit');
+test.after(async () => { await env.cleanup(); await openEnv.cleanup(); await noPermitEnv.cleanup(); });
 
 const ret = (ageDays, extra = {}) => ({ timestamp: now - ageDays * DAY, date: '2026-10-01', docDate: '2026-10-01', credited: false, items: [{ productId: 'code_101', name: 'אחיד פרוס ברמן', barcode: '497112', qty: 2 }], ...extra });
 async function seed(e, docs) {
@@ -276,15 +278,21 @@ test('האפליקציה: "שחזור החזרות שנמחקו" (v178) כותב
   assert.deepEqual((await all(env, 'returns')).find(x => x.id === 'gone1').returnEventSend, { app: 'berman', slot: 'weekly', epoch: 0 });
 });
 
-test('האפליקציה: הבדיקה שבמסך "בדיקת תקינות" — "פעילה" מול הכללים, "לא פעילה" בלעדיהם', async () => {
-  await seed(env, {}); await seed(openEnv, {});
-  const on = appPhone(env), off = appPhone(openEnv);
+test('האפליקציה: הבדיקה שבמסך "בדיקת תקינות" — "פעילה" מול הכללים, "לא פעילה" בלעדיהם, ו"חוסמת" כשפורסם משהו אחר', async () => {
+  await seed(env, {}); await seed(openEnv, {}); await seed(noPermitEnv, {});
+  const on = appPhone(env), off = appPhone(openEnv), blocked = appPhone(noPermitEnv);
+  // מול הכללים: בלי אישור נדחית, ועם אישור עוברת — שני הצדדים נבדקים מול הענן
   assert.equal(await on.run('checkDeleteGuard()'), 'on');
   assert.equal(JSON.parse(on.run('JSON.stringify(deleteGuardHealthItem())')).status, 'ok');
+  assert.equal((await all(env, 'config')).some(x => x.id === 'deletePermit'), true, 'הבדיקה השנייה כתבה אישור מחיקה, כמו מחיקה רגילה');
   assert.equal(await off.run('checkDeleteGuard()'), 'off');
   const item = JSON.parse(off.run('JSON.stringify(deleteGuardHealthItem())'));
   assert.equal(item.status, 'bad'); assert.match(item.text, /כלל האבטחה בענן לא פעיל/);
-  assert.deepEqual(await ids(env, 'returns'), []); assert.deepEqual(await ids(openEnv, 'returns'), [], 'הבדיקה לא משאירה כלום');
+  assert.equal((await all(openEnv, 'config')).some(x => x.id === 'deletePermit'), false, 'כשהכלל לא פעיל לא נשלח שום דבר נוסף');
+  assert.equal(await blocked.run('checkDeleteGuard()'), 'blocked');
+  const bad = JSON.parse(blocked.run('JSON.stringify(deleteGuardHealthItem())'));
+  assert.equal(bad.status, 'bad'); assert.match(bad.text, /הענן דוחה גם מחיקה של החזרה עם אישור מחיקה/);
+  for (const e of [env, openEnv, noPermitEnv]) assert.deepEqual(await ids(e, 'returns'), [], 'הבדיקה לא משאירה החזרה');
 });
 
 test('האפליקציה: העותק רושם את הגרסה שלו (latestVersion), ועותק ישן יותר יודע שהוא לא העדכני ולא מנקה', async () => {

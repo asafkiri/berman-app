@@ -1457,7 +1457,7 @@ restoreReceiptDraft();
 app.innerHTML = '<div class="text-center text-slate-500 font-bold py-20 animate-pulse">טוען נתונים...</div>';
 if (auth) {
   signInAnonymously(auth).catch(err => { console.error("Auth:", err); fallbackLocal(); });
-  onAuthStateChanged(auth, (u) => { if (u) { startListeners(); startMaintenance(); setTimeout(paperFlushPending, 1500); } }); // v179: הניקוי — רק בעותק עדכני
+  onAuthStateChanged(auth, (u) => { if (u) { startListeners(); startMaintenance(); staleCopyLog(); setTimeout(paperFlushPending, 1500); } }); // v179: הניקוי — רק בעותק עדכני
 } else { fallbackLocal(); }
 
 function fallbackLocal() {
@@ -2954,27 +2954,44 @@ function buildSystemHealth() {
   return items;
 }
 // ===== v179: האם כלל האבטחה בענן שומר על ההחזרות =====
-// בדיקה בלי נזק: מחיקה "סתם" (בלי אישור מחיקה) של החזרה שלא קיימת. כשהכלל פעיל הענן דוחה אותה; כשאינו פעיל היא עוברת
-// (ואין מה למחוק). כך רואים במסך "בדיקת תקינות" אם עותק ישן של האפליקציה עוד יכול למחוק החזרות.
+// בדיקה בלי נזק, משני הצדדים, על החזרה שלא קיימת:
+// 1. מחיקה "סתם" (בלי אישור מחיקה). כשהכלל פעיל הענן דוחה אותה; כשאינו פעיל היא עוברת (ואין מה למחוק) — ואז עותק ישן
+//    של האפליקציה עוד יכול למחוק החזרות.
+// 2. כשהכלל פעיל: אותה מחיקה עם אישור מחיקה, כמו שהאפליקציה מוחקת. היא חייבת לעבור. אם גם היא נדחית, מה שפורסם בענן
+//    חוסם את "החזר לרשימה", מיזוג ומחיקת החזרה.
 // (מזהה בלי קו תחתון כפול בקצוות: __x__ שמור ל-Firestore, והבקשה נדחית עוד לפני הכללים.)
-let deleteGuardState = 'unknown'; // 'unknown' | 'checking' | 'on' | 'off'
+let deleteGuardState = 'unknown'; // 'unknown' | 'checking' | 'on' | 'off' | 'blocked'
 let deleteGuardCheckedAt = 0;
 async function checkDeleteGuard() {
   if (!db || !navigator.onLine || deleteGuardState === 'checking') return deleteGuardState;
   deleteGuardState = 'checking';
-  try {
-    await Promise.race([deleteDoc(doc(db, ...dataPath('returns', 'delete-guard-probe'))),
-      new Promise((resolve, reject) => setTimeout(() => reject(Object.assign(new Error('timeout'), { code: 'deadline-exceeded' })), 8000))]);
-    deleteGuardState = 'off';
-  } catch (e) { deleteGuardState = e && e.code === 'permission-denied' ? 'on' : 'unknown'; }
+  const probe = doc(db, ...dataPath('returns', 'delete-guard-probe'));
+  const answered = write => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(Object.assign(new Error('timeout'), { code: 'deadline-exceeded' })), 8000);
+    Promise.resolve(write).then(value => { clearTimeout(timer); resolve(value); }, error => { clearTimeout(timer); reject(error); });
+  });
+  const denied = e => !!e && e.code === 'permission-denied';
+  let state = 'unknown';
+  try { await answered(deleteDoc(probe)); state = 'off'; }
+  catch (e) { if (denied(e)) state = 'on'; }
+  if (state === 'on') {
+    try {
+      const batch = writeBatch(db);
+      batch.delete(probe); batch.set(deletePermitRef(), deletePermitData());
+      await answered(batch.commit());
+    } catch (e) { state = denied(e) ? 'blocked' : 'unknown'; }
+  }
+  deleteGuardState = state;
   if (currentView === 'health') renderHealth();
   return deleteGuardState;
 }
 function deleteGuardHealthItem() {
   const st = deleteGuardState;
-  if (st === 'on') return { status: 'ok', title: 'הגנת מחיקה בענן', text: 'הענן דוחה מחיקה של החזרה בלי אישור מחיקה. עותק ישן של האפליקציה לא יכול למחוק החזרות.' };
+  if (st === 'on') return { status: 'ok', title: 'הגנת מחיקה בענן', text: 'הענן דוחה מחיקה של החזרה בלי אישור מחיקה, ומקבל מחיקה עם אישור. עותק ישן של האפליקציה לא יכול למחוק החזרות.' };
   if (st === 'off') return { status: 'bad', title: 'הגנת מחיקה בענן', text: 'כלל האבטחה בענן לא פעיל: עותק ישן של האפליקציה שנפתח במכשיר כלשהו יכול למחוק החזרות, כמו שקרה ב-30.11.2026.',
     detail: 'מפרסמים את הכללים שבקובץ firestore.rules במסוף Firebase (Firestore Database ← Rules ← Publish). ההוראות המלאות ב-docs/firestore-rules.md.' };
+  if (st === 'blocked') return { status: 'bad', title: 'הגנת מחיקה בענן', text: 'הענן דוחה גם מחיקה של החזרה עם אישור מחיקה: "החזר לרשימה", מיזוג ומחיקת החזרה לא יעבדו.',
+    detail: 'מה שפורסם במסוף Firebase אינו הקובץ firestore.rules. להדביק שם את הקובץ כמו שהוא ולפרסם, או לחזור לכללים הקודמים (במסך Rules יש היסטוריה). ההוראות ב-docs/firestore-rules.md.' };
   return { status: 'warn', title: 'הגנת מחיקה בענן', text: st === 'checking' ? 'בודק מול הענן…' : 'לא נבדק — אין תשובה מהענן כרגע.' };
 }
 function renderHealth() {
@@ -4547,9 +4564,10 @@ async function pruneCollection(name, keep, minAgeDays) {
       return r.credited && r.creditStatus !== 'open' && !creditAllocationList(r).length && !returnCreditNotes(r).length && !returnCarriedNotes(r).length;
     });
     if (docs.length <= keep) return;
-    for (let i = keep; i < docs.length; i += 400) {
+    const step = deletesPerWrite(name, 400); // v179
+    for (let i = keep; i < docs.length; i += step) {
       const batch = writeBatch(db);
-      docs.slice(i, i + 400).forEach(dd => batch.delete(dd.ref));
+      docs.slice(i, i + step).forEach(dd => batch.delete(dd.ref));
       if (deleteNeedsPermit([name, ''])) batch.set(deletePermitRef(), deletePermitData()); // v179
       await batch.commit();
     }
@@ -4581,6 +4599,28 @@ async function confirmCurrentCopy() {
   return copyCurrent === true;
 }
 function startMaintenance() { return confirmCurrentCopy().then(ok => { if (ok) pruneOnLoad(); return ok; }); }
+// ===== v179: דף ישן שהוחלף במכשיר הזה =====
+// ה-service worker מחליף דף ישן שהיה פתוח במכשיר — עותק שהדפדפן שמר, או לשונית שנשארה פתוחה מגרסה קודמת — ומודיע על
+// כך לדף החדש ('stale-copy-replaced'). נרשמת שורה ביומן הפעולות עם שם המכשיר: כך יודעים באיזה מכשיר היה עותק ישן.
+// ההודעה יכולה להגיע לפני ההתחברות לענן, ולכן הרישום נעשה כשיש גם הודעה וגם התחברות — פעם אחת.
+let staleCopyReplacedAt = 0, staleCopyLogged = false;
+function deviceKindLabel() {
+  const ua = String(navigator.userAgent || '');
+  if (/iPhone/.test(ua)) return 'אייפון';
+  if (/iPad/.test(ua)) return 'אייפד';
+  if (/Android/.test(ua)) return /Mobile/.test(ua) ? 'טלפון אנדרואיד' : 'טאבלט אנדרואיד';
+  if (/Windows/.test(ua)) return 'מחשב Windows';
+  if (/Macintosh/.test(ua)) return 'מק או אייפד';
+  return 'מכשיר אחר';
+}
+function staleCopyReplaced() { if (!staleCopyReplacedAt) staleCopyReplacedAt = Date.now(); staleCopyLog(); }
+function staleCopyLog() {
+  if (!staleCopyReplacedAt || staleCopyLogged || !db || !(auth && auth.currentUser)) return;
+  staleCopyLogged = true;
+  logAction('system', 'דף ישן של האפליקציה הוחלף במכשיר הזה',
+    'במכשיר הזה (' + deviceKindLabel() + ') היה פתוח דף ישן של האפליקציה: עותק שהדפדפן שמר, או לשונית שנשארה פתוחה מגרסה קודמת. הוא הוחלף לבד בגרסה ' + APP_VERSION + '.',
+    { userAgent: String(navigator.userAgent || '').slice(0, 300), replacedAt: staleCopyReplacedAt });
+}
 window.addEventListener('online', () => { if (copyCurrent === null && auth && auth.currentUser) startMaintenance(); });
 let prunedOnce = false;
 function pruneOnLoad() {
@@ -5396,6 +5436,12 @@ function deleteNeedsPermit(path) {
   return DELETE_PERMIT_COLLECTIONS.indexOf(parts[parts.length - 2]) !== -1;
 }
 function deletePermitRef() { return doc(db, ...dataPath('config', 'deletePermit')); }
+// הכלל בודק את האישור בנפרד לכל החזרה שנמחקת (שתי "קריאות מסמך" בכללים), ולכתיבה מרוכזת אחת מותרות 20 קריאות כאלה.
+// באמולטור קריאות חוזרות של אותו מסמך נספרות פעם אחת, ולא ידוע אם כך גם בענן עצמו — לכן, כדי לא להיות תלויים בזה, לכל
+// היותר 8 מחיקות של החזרות בכתיבה אחת. מי שמרחיב את הכלל לאוסף נוסף מוסיף אותו כאן.
+const GUARDED_DELETE_COLLECTIONS = ['returns'];
+const GUARDED_DELETES_PER_WRITE = 8;
+function deletesPerWrite(name, usual) { return GUARDED_DELETE_COLLECTIONS.indexOf(name) !== -1 ? Math.min(usual, GUARDED_DELETES_PER_WRITE) : usual; }
 function deletePermitData() { return { at: serverTimestamp(), v: Number(APP_VERSION) || 0, by: (auth && auth.currentUser && auth.currentUser.uid) || '' }; }
 function makeOperationId(prefix) {
   const p = (prefix || 'op').replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -5774,10 +5820,11 @@ async function hardDeleteSnapshotDocsWithBackup(name, docs, reason) {
   let deleted = 0;
   showCloudBusy();
   try {
-    // 2 כתיבות לכל מסמך (גיבוי + מחיקה), לכן עד 200 בבאטצ׳ כדי לא להתקרב למגבלת Firestore.
-    for (let i = 0; i < docs.length; i += 200) {
+    // 2 כתיבות לכל מסמך (גיבוי + מחיקה), לכן עד 200 בבאטצ׳ כדי לא להתקרב למגבלת Firestore. החזרות — עד 8 (v179)
+    const step = deletesPerWrite(name, 200);
+    for (let i = 0; i < docs.length; i += step) {
       const batch = writeBatch(db);
-      docs.slice(i, i + 200).forEach(dd => {
+      docs.slice(i, i + step).forEach(dd => {
         const id = dd.id;
         batch.set(doc(db, 'artifacts', appId, 'public', 'data', 'trash', trashDocId(name, id)), {
           collectionName: name,
@@ -27532,10 +27579,11 @@ document.addEventListener('keydown', e => {
 
 // ===== Service Worker =====
 if ('serviceWorker' in navigator) {
-  // v179: ה-service worker שואל כל דף פתוח באיזו גרסה הוא (sw.js, takeOver). דף שלא עונה — עותק עד 178, אולי ישן מאוד
-  // שנטען מהמטמון של הדפדפן — נטען מחדש מהרשת.
+  // v179: ה-service worker שואל כל דף פתוח באיזו גרסה הוא (sw.js, askPages). דף שלא עונה — עותק עד 178, אולי ישן מאוד
+  // שנטען מהמטמון של הדפדפן — נטען מחדש מהרשת, והדף החדש מקבל הודעה שהחליף דף ישן.
   navigator.serviceWorker.addEventListener('message', e => {
     if (e.data && e.data.type === 'app-version?' && e.ports && e.ports[0]) e.ports[0].postMessage({ appVersion: Number(APP_VERSION) || 0 });
+    if (e.data && e.data.type === 'stale-copy-replaced') staleCopyReplaced();
   });
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js').then(reg => {
