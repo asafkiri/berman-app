@@ -1,0 +1,61 @@
+rules_version = '2';
+
+// כללי האבטחה של "קליטת ברמן" ב-Firestore.
+// הקובץ הזה הוא המקור: מה שמפורסם במסוף Firebase (Firestore Database ← Rules) צריך להיות זהה לו.
+// איך מפרסמים ואיך בודקים שזה פעיל: docs/firestore-rules.md.
+//
+// מה הכללים עושים: כל מי שמחובר (האפליקציה מתחברת כמשתמש אנונימי) קורא וכותב את נתוני האפליקציה, כמו עד היום —
+// חוץ מדבר אחד: **אי אפשר למחוק החזרה סתם כך.**
+//
+// למה: ב-30.11.2026 עותק ישן של האפליקציה (עד גרסה 86) נפתח במכשיר כלשהו. בקוד שלו, בכל פתיחה, כל החזרה מעבר ל-20
+// האחרונות נמחקת — בלי סל מחזור ובלי שורה ביומן. נמחקו עשר החזרות, וניירות הזיכוי שלהן נשארו בלי החזרה. קוד ישן שכבר
+// שמור בדפדפן של מישהו אי אפשר לתקן; אפשר רק שהענן לא יקבל ממנו את המחיקה.
+//
+// מחיקה של החזרה מתקבלת רק באחד משלושה מקרים:
+//   1. יחד איתה, באותה כתיבה, נכתב "אישור מחיקה" (config/deletePermit) עם שעת השרת. כך מוחקת האפליקציה מגרסה 179
+//      (החזר לרשימה, מיזוג, מחיקה לסל המחזור, ייבוא גיבוי). עותק ישן לא כותב אישור, ואישור ישן שנשאר במקומו לא עוזר לו:
+//      השעה שבו חייבת להיות השעה של הכתיבה הזאת עצמה.
+//   2. ההחזרה בת 400 יום ומעלה — הניקוי הרגיל של האפליקציה (מגרסה 118).
+//   3. "החזר לרשימה" מגרסאות 138–178: מנגנון ההחזרות רושם את המזהה (protectedRecords) באותה טרנזקציה.
+//      (כדי שטלפון שעוד לא התעדכן ל-179 ימשיך לעבוד. מיזוג ומחיקה של החזרה מטלפון כזה יידחו, עד שיתעדכן.)
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function dataDoc(appId, collection, docId) {
+      return /databases/$(database)/documents/artifacts/$(appId)/public/data/$(collection)/$(docId);
+    }
+
+    // (1) אישור מחיקה שנכתב בכתיבה הזאת עצמה
+    function permitNow(appId) {
+      let path = dataDoc(appId, 'config', 'deletePermit');
+      return existsAfter(path) && getAfter(path).data.at == request.time;
+    }
+
+    // (2) החזרה ישנה מאוד
+    function olderThanDays(days) {
+      return resource.data.get('timestamp', request.time.toMillis()) < request.time.toMillis() - days * 24 * 60 * 60 * 1000;
+    }
+
+    // (3) המזהה נרשם עכשיו (ולא היה רשום קודם) במנגנון ההחזרות
+    function movedToListNow(appId, docId) {
+      let path = dataDoc(appId, 'drafts', 'returns_events_berman_v1');
+      return existsAfter(path)
+        && docId in getAfter(path).data.get('protectedRecords', {})
+        && !(exists(path) && docId in get(path).data.get('protectedRecords', {}));
+    }
+
+    function returnDeleteAllowed(appId, docId) {
+      return permitNow(appId)
+        || (resource != null && (olderThanDays(400) || movedToListNow(appId, docId)));
+    }
+
+    match /artifacts/{appId}/public/data/{collection}/{docId} {
+      allow read, create, update: if signedIn();
+      allow delete: if signedIn() && (collection != 'returns' || returnDeleteAllowed(appId, docId));
+    }
+  }
+}

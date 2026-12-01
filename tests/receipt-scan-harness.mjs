@@ -81,6 +81,8 @@ export function runtime({ storage = new Map(), data = fixture(), realCloudTasks 
     initializeApp: () => ({}), getAuth: () => ({ currentUser }), initializeFirestore: () => ({}),
     getFirestore: () => ({}), persistentLocalCache: () => ({}), persistentMultipleTabManager: () => ({}),
     signInAnonymously: async () => ({}), onAuthStateChanged() {},
+    // v179: סימון "שעת השרת" (אישור המחיקה) — בבדיקות אובייקט רגיל
+    serverTimestamp: () => ({ __serverTimestamp: true }),
     fetch: async (url, options) => {
       requests.push({ url: String(url), body: options?.body });
       if (!String(url).endsWith('/scan')) throw new Error('Unexpected network request: ' + url);

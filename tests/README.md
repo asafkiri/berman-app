@@ -1,5 +1,12 @@
 # בדיקות
 
+## v179: שעותק ישן לא ימחק שוב — אישור מחיקה, עותק עדכני, והדף מהרשת
+
+- **`stale-copy-guard-v179.test.mjs`** — האפליקציה השלמה, עם "ענן שרק רושם" (`app()`): `writeBatch`, `runTransaction`, `deleteDoc` ו-`getDocs` מוחלפים בפונקציות שאוספות כל כתיבה אטומית כרשימה אחת (`__commits`), כך שנבדק מה נכתב **יחד** עם כל מחיקה. `__fail` מפיל את הכתיבה הבאה (בלי רשת / `permission-denied`). `realCloudTasks: true`, כדי ש-`executeCloudTask` האמיתי ירוץ. `serverTimestamp` הוא עכשיו חלק מה-harness (`{ __serverTimestamp: true }`), וגם מה-stubs של כל בדיקות הדפדפן.
+- **`returns-events.test.mjs`** — בדיקה אחת נוספה: "החזר לרשימה" ומיזוג, מול `shared-return-fake`, כותבים את `config/deletePermit` באותה טרנזקציה שמוחקת את ההחזרה.
+- **`stale-copy-browser.mjs`** — Chromium עם service workers אמיתיים (שאר בדיקות הדפדפן חוסמות אותם). שרת מקומי מגיש דפים קטנים עם `max-age=600`, כמו GitHub Pages; ה-worker (`sw.js`) והחלק של הדף שמדבר איתו (נחתך מ-`index.html`) אמיתיים. "לשונית משוחזרת" = ניווט אחורה בהיסטוריה, עם `--disable-features=BackForwardCache` — אחרת הדף חוזר קפוא מהזיכרון ולא נטען מהמטמון. "אין רשת" = השרת סוגר את החיבור בלי תשובה (`state.down`): מצב ה-offline של Playwright לא עובר דרך המטמון של הדפדפן כמו ניתוק אמיתי.
+- **`firestore-rules.integration.mjs`** — לא רץ ב-CI. צריך Java, את ה-jar של אמולטור Firestore, ותיקייה עם `firebase` ו-`@firebase/rules-unit-testing` (ההוראות בראש הקובץ). טוען את `firestore.rules` לאמולטור ובודק שלושה דברים: הכלל עצמו; `pruneCollection` של גרסה 86 (מועתק מילה במילה לקובץ) מול אותם נתונים, עם הכללים ובלעדיהם; והאפליקציה של היום (`appPhone` — המודול ב-vm, עם ה-SDK האמיתי). שני דברים שעלו בדרך: המודול רץ ב-vm, ואובייקטים ומערכים שלו אינם "רגילים" בעיני ה-SDK — `local()` מעתיק אותם בגבול (חוץ מסימוני ה-SDK: שעת השרת, מחיקת שדה); ומזהה מסמך בצורת `__x__` שמור ל-Firestore — לכן מזהה הבדיקה שבמסך התקינות הוא `delete-guard-probe`.
+
 ## v178: החזרות שנמחקו מהענן — שחזור ממוקד, ומשפט אחד במאזן
 
 - **`returns-restore-v178.test.mjs`** — האפליקציה השלמה (`receipt-scan-harness`). שני חלקים:

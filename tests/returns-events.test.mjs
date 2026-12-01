@@ -165,3 +165,21 @@ test('גיבוי ישן ו-set גנרי אינם מחיים מקור ללא תג
  a.context.restoreBatch={op:'batch',writes:[{...a.context.restore},{op:'delete',path:[...ROOT.split('/').filter(Boolean),'trash','copy']}]};await assert.rejects(a.run('executeCloudTask(restoreBatch)'),/שחזור ישן/);
  assert.equal(cloud.get(ROOT+'returns/legacy'),null);assert.equal(qty(a),3);
 });
+
+// ===== v179: אישור מחיקה (firestore.rules) =====
+test('v179: "החזר לרשימה" ומיזוג כותבים אישור מחיקה באותה טרנזקציה שמוחקת את ההחזרה', async () => {
+ const item=(id,qty)=>({productId:id,name:'מוצר בדיקה',barcode:id.slice(5),qty});
+ const sent={credited:false,date:'2026-11-30',docDate:'2026-11-30',timestamp:5,items:[item('code_101',3)]};
+ const target={credited:false,date:'2026-11-29',docDate:'2026-11-29',timestamp:4,items:[item('code_101',1)]},source={credited:false,date:'2026-11-28',docDate:'2026-11-28',timestamp:3,items:[item('code_238',2)]};
+ const cloud=createCloud();cloud.put(ROOT+'returns/saved',sent);cloud.put(ROOT+'returns/t',target);cloud.put(ROOT+'returns/s',source);
+ const a=phone(cloud,'א');await tick();a.context.rows=[{id:'saved',...sent},{id:'t',...target},{id:'s',...source}];
+ a.run('returns=structuredClone(rows);showToast=()=>{};logAction=async()=>{}');
+ const written=()=>cloud.writes.filter(w=>w.kind==='transaction').map(w=>w.op+' '+w.path.slice(ROOT.length).replace(/^trash\/.*/,'trash/…'));
+ cloud.writes.length=0;await a.run("saveReturnUnsend('saved')");await tick();
+ assert.deepEqual(written().sort(),['delete returns/saved','set config/deletePermit','set trash/…','update drafts/returns_events_berman_v1']);
+ const permit=cloud.get(ROOT+'config/deletePermit');assert.deepEqual(permit.at,{__serverTimestamp:true});assert.equal(permit.v,Number(a.run('APP_VERSION')));
+ assert.equal(cloud.get(ROOT+'returns/saved'),null);assert.equal(qty(a),3);
+ cloud.writes.length=0;await a.run("mergeReturnDocs('t','s')");await tick();
+ assert.deepEqual(written().sort(),['delete returns/s','set config/deletePermit','set trash/…','update returns/t']);
+ assert.equal(cloud.get(ROOT+'returns/s'),null);assert.equal(cloud.get(ROOT+'returns/t').items.length,2);
+});

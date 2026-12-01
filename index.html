@@ -564,7 +564,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebas
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 import {
   initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager,
-  collection, onSnapshot, doc, getDoc, getDocFromServer, deleteDoc, addDoc, updateDoc, setDoc, writeBatch, query, orderBy, limit, getDocs, where, runTransaction, deleteField
+  collection, onSnapshot, doc, getDoc, getDocFromServer, deleteDoc, addDoc, updateDoc, setDoc, writeBatch, query, orderBy, limit, getDocs, where, runTransaction, deleteField, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -860,7 +860,7 @@ let sharedReceiptScanToken = null;
 
 let receivingDigitsMissTimer = null;
 let receivingDigitsMissNotified = '';
-const APP_VERSION = '178'; // החזרות שנמחקו מהענן בלי עקבות: "שחזור החזרות שנמחקו" במסך הגיבוי מחזיר רק אותן מקובץ גיבוי, ונייר זיכוי שההחזרה שלו נמחקה מוצג כמשפט אחד (לא "עודף זיכוי" על כל שורה)
+const APP_VERSION = '179'; // שעותק ישן לא ימחק שוב: כל מחיקה של החזרה כותבת "אישור מחיקה" שכלל האבטחה בענן דורש (firestore.rules); הניקוי האוטומטי רץ רק בעותק שהשרת אישר שהוא העדכני; והדף נטען תמיד מהרשת (sw.js)
 // מאותחל לפני ההתחברות: גם נפילה מיידית לעבודה מקומית יכולה לצייר את המסך.
 let ledgerLoadingSources = null;
 let ledgerFailedSources = new Set();
@@ -1457,7 +1457,7 @@ restoreReceiptDraft();
 app.innerHTML = '<div class="text-center text-slate-500 font-bold py-20 animate-pulse">טוען נתונים...</div>';
 if (auth) {
   signInAnonymously(auth).catch(err => { console.error("Auth:", err); fallbackLocal(); });
-  onAuthStateChanged(auth, (u) => { if (u) { startListeners(); pruneOnLoad(); setTimeout(paperFlushPending, 1500); } });
+  onAuthStateChanged(auth, (u) => { if (u) { startListeners(); startMaintenance(); setTimeout(paperFlushPending, 1500); } }); // v179: הניקוי — רק בעותק עדכני
 } else { fallbackLocal(); }
 
 function fallbackLocal() {
@@ -1650,6 +1650,9 @@ function startListeners() {
     ledgerClosedThrough = dayOk(d.ledgerClosedThrough) ? d.ledgerClosedThrough : '';
     ledgerClosedHistory = (Array.isArray(d.ledgerClosedHistory) ? d.ledgerClosedHistory : []).filter(dayOk);
     minAppVersion = Number(d.minAppVersion) || 0;
+    // v179: גרסה חדשה יותר נפתחה במכשיר אחר בזמן שהדף הזה פתוח — הוא כבר לא העותק העדכני
+    latestVersion = Math.max(latestVersion, Number(d.latestVersion) || 0);
+    if (copyCurrent === true && latestVersion > (Number(APP_VERSION) || 0)) copyCurrent = false;
     ledgerSourceLoaded('config'); refreshMinVersionBanner(); refreshLedgerBar();
     // v128: סגירת חודש שהשתנתה (גם בטלפון אחר) — המרכזת שעל המסך מתעדכנת, בלי כפתור "סגור" ישן
     if (currentView === 'receiptsHistory' && lastRangeData && $('rcRangeResult') && !$('rcRangeResult').classList.contains('hidden')) renderRangeResult(lastRangeData.from, lastRangeData.to);
@@ -2685,16 +2688,17 @@ function handleBackupFile(file) {
   reader.readAsText(file);
 }
 async function commitBackupOpQueue(ops, busyText) {
-  let batch = writeBatch(db), n = 0, total = 0;
+  let batch = writeBatch(db), n = 0, total = 0, permit = false;
   async function flush() {
     if (!n) return;
+    if (permit) batch.set(deletePermitRef(), deletePermitData()); // v179: אישור אחד לכל המחיקות שבכתיבה
     await batch.commit();
     total += n;
-    batch = writeBatch(db); n = 0;
+    batch = writeBatch(db); n = 0; permit = false;
     if (busyText) showCloudBusy(busyText + ' (' + total + ')');
   }
   for (const op of ops) {
-    if (op.type === 'delete') batch.delete(op.ref);
+    if (op.type === 'delete') { batch.delete(op.ref); if (deleteNeedsPermit(typeof op.ref === 'string' ? op.ref : (op.ref && op.ref.path))) permit = true; }
     else if (op.type === 'set') batch.set(op.ref, op.data || {});
     n++;
     if (n >= 400) await flush();
@@ -2714,7 +2718,7 @@ async function restoreReturnsBackupDocs(docsObj, existing) {
       const ref = doc(db, ...dataPath('returns', id)), current = await tx.get(ref);
       if ((ledger.exists() && ledger.data().protectedRecords && ledger.data().protectedRecords[id]) || (current.exists() && current.data().returnEventSend)) return 0;
       if (Object.prototype.hasOwnProperty.call(docsObj, id)) tx.set(ref, cloneSafe(docsObj[id]));
-      else if (current.exists()) tx.delete(ref);
+      else if (current.exists()) { tx.delete(ref); tx.set(deletePermitRef(), deletePermitData()); } // v179
       else return 0;
       return 1;
     });
@@ -2734,12 +2738,12 @@ async function applyBackupToCloud(payload) {
       const ops = [];
       const protectedIds = new Set();
       existing.docs.forEach(dd => {
-        if ((c.name === 'drafts' && /^returns_events_/.test(dd.id)) || (c.name === 'returns' && dd.data().returnEventSend)) { protectedIds.add(dd.id); return; }
+        if ((c.name === 'drafts' && /^returns_events_/.test(dd.id)) || (c.name === 'returns' && dd.data().returnEventSend) || (c.name === 'config' && dd.id === 'deletePermit')) { protectedIds.add(dd.id); return; }
         ops.push({ type: 'delete', ref: dd.ref });
       });
       const docsObj = cloneSafe((payload.collections && payload.collections[c.name]) || {});
       Object.keys(docsObj).forEach(id => {
-        if (protectedIds.has(id) || (c.name === 'drafts' && /^returns_events_/.test(id)) || (c.name === 'returns' && docsObj[id].returnEventSend)) return;
+        if (protectedIds.has(id) || (c.name === 'drafts' && /^returns_events_/.test(id)) || (c.name === 'returns' && docsObj[id].returnEventSend) || (c.name === 'config' && id === 'deletePermit')) return;
         ops.push({ type: 'set', ref: doc(db, 'artifacts', appId, 'public', 'data', c.name, id), data: cloneSafe(docsObj[id]) });
       });
       restored += await commitBackupOpQueue(ops, 'משחזר: ' + c.label);
@@ -2852,6 +2856,7 @@ function buildSystemHealth() {
     text: cloudOk ? 'האפליקציה מחוברת ומזוהה מול Firebase.' : (navigator.onLine ? 'יש אינטרנט, אבל עדיין לא זוהה משתמש ענן מלא.' : 'המכשיר לא מחובר לאינטרנט כרגע.'),
     detail: auth && auth.currentUser ? ('UID פעיל: ' + auth.currentUser.uid.slice(0, 8) + '…') : 'אין משתמש Firebase פעיל עדיין.'
   });
+  items.push(deleteGuardHealthItem()); // v179
   items.push({
     status: cloudFailedWrites.length ? 'bad' : 'ok',
     title: 'פעולות שלא נשמרו',
@@ -2948,7 +2953,33 @@ function buildSystemHealth() {
   });
   return items;
 }
+// ===== v179: האם כלל האבטחה בענן שומר על ההחזרות =====
+// בדיקה בלי נזק: מחיקה "סתם" (בלי אישור מחיקה) של החזרה שלא קיימת. כשהכלל פעיל הענן דוחה אותה; כשאינו פעיל היא עוברת
+// (ואין מה למחוק). כך רואים במסך "בדיקת תקינות" אם עותק ישן של האפליקציה עוד יכול למחוק החזרות.
+// (מזהה בלי קו תחתון כפול בקצוות: __x__ שמור ל-Firestore, והבקשה נדחית עוד לפני הכללים.)
+let deleteGuardState = 'unknown'; // 'unknown' | 'checking' | 'on' | 'off'
+let deleteGuardCheckedAt = 0;
+async function checkDeleteGuard() {
+  if (!db || !navigator.onLine || deleteGuardState === 'checking') return deleteGuardState;
+  deleteGuardState = 'checking';
+  try {
+    await Promise.race([deleteDoc(doc(db, ...dataPath('returns', 'delete-guard-probe'))),
+      new Promise((resolve, reject) => setTimeout(() => reject(Object.assign(new Error('timeout'), { code: 'deadline-exceeded' })), 8000))]);
+    deleteGuardState = 'off';
+  } catch (e) { deleteGuardState = e && e.code === 'permission-denied' ? 'on' : 'unknown'; }
+  if (currentView === 'health') renderHealth();
+  return deleteGuardState;
+}
+function deleteGuardHealthItem() {
+  const st = deleteGuardState;
+  if (st === 'on') return { status: 'ok', title: 'הגנת מחיקה בענן', text: 'הענן דוחה מחיקה של החזרה בלי אישור מחיקה. עותק ישן של האפליקציה לא יכול למחוק החזרות.' };
+  if (st === 'off') return { status: 'bad', title: 'הגנת מחיקה בענן', text: 'כלל האבטחה בענן לא פעיל: עותק ישן של האפליקציה שנפתח במכשיר כלשהו יכול למחוק החזרות, כמו שקרה ב-30.11.2026.',
+    detail: 'מפרסמים את הכללים שבקובץ firestore.rules במסוף Firebase (Firestore Database ← Rules ← Publish). ההוראות המלאות ב-docs/firestore-rules.md.' };
+  return { status: 'warn', title: 'הגנת מחיקה בענן', text: st === 'checking' ? 'בודק מול הענן…' : 'לא נבדק — אין תשובה מהענן כרגע.' };
+}
 function renderHealth() {
+  // לכל היותר פעם בדקה, ולא מתוך הציור שאחרי התשובה
+  if (deleteGuardState !== 'checking' && Date.now() - deleteGuardCheckedAt > 60000) { deleteGuardCheckedAt = Date.now(); checkDeleteGuard(); }
   const items = buildSystemHealth();
   const bad = items.filter(x => x.status === 'bad').length;
   const warn = items.filter(x => x.status === 'warn').length;
@@ -3853,7 +3884,8 @@ async function saveReturnUnsend(id) {
       const current = cloneSafe(view.slots[slot]), applied = applyReturnUnsend(plan, current.items), backup = cloneSafe(fresh);
       return { changes: { [slot]: current }, writes: [
         { op: 'set', ref: trashRef, data: { collectionName: 'returns', originalId: id, reason: 'unsend-return', deletedAt: Date.now(), data: backup } },
-        { op: 'delete', ref }
+        { op: 'delete', ref },
+        { op: 'set', ref: deletePermitRef(), data: deletePermitData() } // v179
       ], result: { backup, applied, epoch: view.epochs[slot] } };
     }, { key: makeOperationId('unsend') });
     if (!result.ok || !result.result) throw new Error('ההחזרה לרשימה לא נשמרה — נסה שוב כשיש חיבור');
@@ -4518,10 +4550,38 @@ async function pruneCollection(name, keep, minAgeDays) {
     for (let i = keep; i < docs.length; i += 400) {
       const batch = writeBatch(db);
       docs.slice(i, i + 400).forEach(dd => batch.delete(dd.ref));
+      if (deleteNeedsPermit([name, ''])) batch.set(deletePermitRef(), deletePermitData()); // v179
       await batch.commit();
     }
   } catch (e) { console.error(e); }
 }
+// ===== v179: ניקוי אוטומטי רק בעותק עדכני =====
+// עותק ישן של האפליקציה שנפתח שוב (לשונית ישנה, מטמון של דפדפן) מריץ את הניקוי כפי שנכתב בזמנו — כך נמחקו עשר החזרות
+// ב-30.11.2026. מכאן והלאה הניקוי האוטומטי (pruneOnLoad) רץ רק אחרי שהשרת אישר שהעותק הזה הוא הגרסה הגבוהה ביותר שנפתחה
+// מול הענן (config/app.latestVersion). כל עותק רושם שם את עצמו אם הוא חדש יותר; עותק ישן יותר לא מנקה כלום ומציג "יש
+// גרסה חדשה — רענן עכשיו". בלי תשובה מהשרת (אין רשת) — לא מנקים, והבדיקה חוזרת כשהרשת חוזרת.
+// (עותקים עד 178 לא יודעים את זה; אותם עוצר כלל האבטחה בענן — ראו deletePermitData.)
+let latestVersion = 0;   // config/app.latestVersion
+let copyCurrent = null;  // null — השרת עוד לא ענה · true — העותק עדכני · false — כבר נפתחה גרסה חדשה יותר
+async function confirmCurrentCopy() {
+  if (!db) return false;
+  const mine = Number(APP_VERSION) || 0;
+  try {
+    const ref = doc(db, ...dataPath('config', 'app'));
+    const known = await runTransaction(db, async tx => {
+      const snap = await tx.get(ref);
+      const cur = Number(snap.exists() && snap.data().latestVersion) || 0;
+      if (mine > cur) { if (snap.exists()) tx.update(ref, { latestVersion: mine }); else tx.set(ref, { latestVersion: mine }); }
+      return cur;
+    });
+    latestVersion = Math.max(known, mine, latestVersion);
+    copyCurrent = mine >= latestVersion;
+  } catch (e) { console.warn('version check failed', e); copyCurrent = null; }
+  refreshMinVersionBanner();
+  return copyCurrent === true;
+}
+function startMaintenance() { return confirmCurrentCopy().then(ok => { if (ok) pruneOnLoad(); return ok; }); }
+window.addEventListener('online', () => { if (copyCurrent === null && auth && auth.currentUser) startMaintenance(); });
 let prunedOnce = false;
 function pruneOnLoad() {
   if (prunedOnce) return; prunedOnce = true;
@@ -5324,6 +5384,19 @@ const CLOUD_FAILED_MAX = 500;
 let cloudBusyEl = null, cloudSlowTimer = null, cloudWriteInFlight = false, cloudFailedWrites = [];
 
 function dataPath(name, id) { return ['artifacts', appId, 'public', 'data', name, id]; }
+// ===== v179: אישור מחיקה =====
+// כלל האבטחה בענן (firestore.rules) לא מתיר למחוק החזרה סתם כך: רק כשיחד עם המחיקה, באותה כתיבה, נכתב "אישור מחיקה"
+// (config/deletePermit) עם שעת השרת — או כשההחזרה בת 400 יום. עותק ישן של האפליקציה לא כותב אישור (עד 86 הוא מחק בכל
+// פתיחה כל החזרה מעבר ל-20 האחרונות, בלי גיבוי — כך נמחקו עשר החזרות ב-30.11.2026), ולכן המחיקה שלו נדחית בענן, בלי
+// תלות בקוד שרץ אצלו. כל מחיקה של מסמך שיש מה לאבד בו כותבת את האישור — גם באוספים שהכלל עוד לא שומר עליהם, כדי
+// שאפשר יהיה להרחיב אותו בלי גרסה נוספת. טיוטות, סל המחזור, היומן והיסטוריית ההזמנות נמחקים כל הזמן — בלי אישור.
+const DELETE_PERMIT_COLLECTIONS = ['returns', 'receipts', 'papers', 'paperScans', 'products', 'promos', 'contacts', 'invoices', 'notes', 'settings', 'config'];
+function deleteNeedsPermit(path) {
+  const parts = Array.isArray(path) ? path : String(path || '').split('/');
+  return DELETE_PERMIT_COLLECTIONS.indexOf(parts[parts.length - 2]) !== -1;
+}
+function deletePermitRef() { return doc(db, ...dataPath('config', 'deletePermit')); }
+function deletePermitData() { return { at: serverTimestamp(), v: Number(APP_VERSION) || 0, by: (auth && auth.currentUser && auth.currentUser.uid) || '' }; }
 function makeOperationId(prefix) {
   const p = (prefix || 'op').replace(/[^a-zA-Z0-9_-]/g, '_');
   try { if (crypto && crypto.randomUUID) return p + '_' + crypto.randomUUID(); } catch (e) {}
@@ -5454,6 +5527,7 @@ async function executeReturnsSetWrites(writes) {
       else if (write.merge) tx.set(ref, write.data || {}, { merge: true });
       else tx.set(ref, write.data || {});
     });
+    if (writes.some(write => write.op === 'delete' && deleteNeedsPermit(write.path))) tx.set(deletePermitRef(), deletePermitData()); // v179
   });
 }
 async function executeCloudTask(task) {
@@ -5474,6 +5548,7 @@ async function executeCloudTask(task) {
       else if (w.op === 'update') batch.update(ref, w.data || {});
       else if (w.op === 'delete') batch.delete(ref);
     });
+    if ((task.writes || []).some(w => w.op === 'delete' && deleteNeedsPermit(w.path))) batch.set(deletePermitRef(), deletePermitData()); // v179
     await batch.commit();
     return;
   }
@@ -5492,7 +5567,13 @@ async function executeCloudTask(task) {
   }
   if (task.op === 'set') return task.merge ? setDoc(ref, task.data || {}, { merge: true }) : setDoc(ref, task.data || {});
   if (task.op === 'update') return updateDoc(ref, task.data || {});
-  if (task.op === 'delete') return deleteDoc(ref);
+  if (task.op === 'delete') {
+    if (!deleteNeedsPermit(task.path)) return deleteDoc(ref);
+    // v179: מחיקה של מסמך שיש מה לאבד בו — יחד עם אישור המחיקה, בכתיבה אחת
+    const batch = writeBatch(db);
+    batch.delete(ref); batch.set(deletePermitRef(), deletePermitData());
+    return batch.commit();
+  }
   throw new Error('פעולת ענן לא מוכרת: ' + task.op);
 }
 // v124: רשומת מחיר מתוארכת (priceEntry) נכתבת כטרנזקציה שקוראת את המוצר מהענן
@@ -5674,6 +5755,7 @@ async function hardDeleteDocWithBackup(name, id, data, reason) {
       data: backup
     });
     batch.delete(doc(db, 'artifacts', appId, 'public', 'data', name, id));
+    if (deleteNeedsPermit([name, id])) batch.set(deletePermitRef(), deletePermitData()); // v179
     await batch.commit();
     logAction('delete', 'מחיקה לסל מחזור', trashLabel(name) + ' · ' + (backup.name || backup.title || backup.originalId || id), { collectionName: name, originalId: id, reason: reason || 'delete' });
     return true;
@@ -5707,6 +5789,7 @@ async function hardDeleteSnapshotDocsWithBackup(name, docs, reason) {
         batch.delete(dd.ref);
         deleted++;
       });
+      if (deleteNeedsPermit([name, ''])) batch.set(deletePermitRef(), deletePermitData()); // v179
       await batch.commit();
     }
     return deleted;
@@ -15598,6 +15681,7 @@ async function mergeReturnDocs(targetId, sourceId) {
         data: sourceBackup, mergeTargetId: targetId, mergeTargetBackup: targetBackup
       });
       transaction.delete(sRef);
+      transaction.set(deletePermitRef(), deletePermitData()); // v179
       return { targetBackup, sourceBackup };
     });
     logAction('update', 'מיזוג תעודות חזרה', 'התעודה מ־' + dDisp(done.sourceBackup.docDate || done.sourceBackup.date) + ' מוזגה לתוך התעודה מ־' + dDisp(done.targetBackup.docDate || done.targetBackup.date), { targetId, sourceId });
@@ -17850,6 +17934,7 @@ async function executePaperDropTask(id, cap) {
     const cur = snap.data() || {};
     if (cur.captureId !== cap || cur.deleted) return 'other';
     tx.delete(ref); tx.delete(doc(db, ...dataPath('paperScans', id)));
+    tx.set(deletePermitRef(), deletePermitData()); // v179
     return 'dropped';
   });
 }
@@ -18080,7 +18165,8 @@ async function undoLedgerDeclaration(id) {
 // "יש גרסה חדשה" — בראש הדף, בזרימה הרגילה (לא מעל הכפתורים של הכותרת)
 function refreshMinVersionBanner() {
   let el = document.getElementById('minVersionBanner');
-  const old = Number(minAppVersion) > Number(APP_VERSION);
+  // v179: גם כשגרסה חדשה יותר כבר נפתחה מול הענן (latestVersion) — בלי להגדיר minAppVersion ביד
+  const old = Math.max(Number(minAppVersion) || 0, Number(latestVersion) || 0) > Number(APP_VERSION);
   if (!old) { if (el) el.remove(); return; }
   if (!el) {
     el = document.createElement('div'); el.id = 'minVersionBanner';
@@ -27446,6 +27532,11 @@ document.addEventListener('keydown', e => {
 
 // ===== Service Worker =====
 if ('serviceWorker' in navigator) {
+  // v179: ה-service worker שואל כל דף פתוח באיזו גרסה הוא (sw.js, takeOver). דף שלא עונה — עותק עד 178, אולי ישן מאוד
+  // שנטען מהמטמון של הדפדפן — נטען מחדש מהרשת.
+  navigator.serviceWorker.addEventListener('message', e => {
+    if (e.data && e.data.type === 'app-version?' && e.ports && e.ports[0]) e.ports[0].postMessage({ appVersion: Number(APP_VERSION) || 0 });
+  });
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js').then(reg => {
       reg.addEventListener('updatefound', () => {
