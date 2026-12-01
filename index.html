@@ -860,7 +860,7 @@ let sharedReceiptScanToken = null;
 
 let receivingDigitsMissTimer = null;
 let receivingDigitsMissNotified = '';
-const APP_VERSION = '177'; // תעודה ארוכה שחולקה מוצגת כתעודה אחת — במסך האישור ובכרטיס הצילום (עד 176 הוצג רק החלק הראשון, ונראה כאילו רק חצי תעודה עלה); "חתוך תמונה" על תעודה כזאת חותך מהצילום המלא
+const APP_VERSION = '178'; // החזרות שנמחקו מהענן בלי עקבות: "שחזור החזרות שנמחקו" במסך הגיבוי מחזיר רק אותן מקובץ גיבוי, ונייר זיכוי שההחזרה שלו נמחקה מוצג כמשפט אחד (לא "עודף זיכוי" על כל שורה)
 // מאותחל לפני ההתחברות: גם נפילה מיידית לעבודה מקומית יכולה לצייר את המסך.
 let ledgerLoadingSources = null;
 let ledgerFailedSources = new Set();
@@ -889,6 +889,8 @@ const BACKUP_COLLECTIONS = [
   { name: 'paperScans', label: 'סריקות הניירות', optional: true }
 ];
 let pendingBackupImport = null, pendingBackupFileName = '';
+// v178: מה שנמצא בקובץ הגיבוי שנבחר ואינו בענן — { state: 'checking' | 'ready' | 'old' | 'error', payload, list, skipped }
+let backupReturnsCheck = null;
 const DEVICE_NAME_KEY = 'bm_device_name_v1';
 let deviceName = (() => {
   try { return localStorage.getItem(DEVICE_NAME_KEY) || ''; } catch (e) { return ''; }
@@ -1613,6 +1615,7 @@ function startListeners() {
   const trashQ = query(trashRef, orderBy('deletedAt', 'desc'), limit(100));
   onSnapshot(trashQ, (snap) => {
     trash = snap.docs.map(d => ({ trashId: d.id, ...d.data() }));
+    refreshOpenIssuesBanner(); refreshBackupReturnsCard(); // v178: החזרה שבסל המחזור הוסרה בכוונה — לא "נמחקה מהענן" (ledgerVanishedReturns)
     if (currentView === 'trash' || currentView === 'settings') rerender();
   }, console.error);
 
@@ -2467,10 +2470,12 @@ function renderBackup() {
       '<div class="text-sm text-slate-500 font-bold leading-relaxed mb-3">מוריד קובץ JSON עם מוצרים, מחירים, אנשי קשר, היסטוריות, תעודות, חזרות, מבצעים, הגדרות וסל מחזור.</div>' +
       '<button data-role="backup-export" class="btn-tap w-full py-3.5 rounded-xl font-black bg-green-600 text-white flex items-center justify-center gap-2"><i class="fa-solid fa-file-arrow-down"></i> ייצא גיבוי מלא</button>' +
     '</div>' +
+    // v178: קובץ אחד נבחר לשני הכרטיסים — השחזור הממוקד של החזרות (בטוח), והייבוא המלא (מחליף הכול)
+    '<input id="backupImportFile" type="file" accept="application/json,.json" class="hidden">' +
+    backupReturnsRestoreHtml() +
     '<div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 mb-3">' +
       '<div class="flex items-center gap-2 mb-1"><i class="fa-solid fa-upload text-amber-600"></i><h3 class="font-black text-lg text-slate-800">ייבוא גיבוי</h3></div>' +
       '<div class="text-sm text-slate-500 font-bold leading-relaxed mb-3">מיועד למקרה של תקלה או חזרה אחורה. הייבוא מחליף את נתוני הענן לפי הקובץ.</div>' +
-      '<input id="backupImportFile" type="file" accept="application/json,.json" class="hidden">' +
       '<button data-role="backup-pick" class="btn-tap w-full py-3 rounded-xl font-black bg-amber-50 text-amber-800 border border-amber-100 flex items-center justify-center gap-2"><i class="fa-solid fa-folder-open"></i> בחר קובץ גיבוי</button>' +
       (pending ? '<div class="mt-3 text-xs font-black text-slate-500">קובץ נבחר: ' + htmlEscape(pendingBackupFileName || 'גיבוי') + '</div>' + backupSummaryHtml(pending) +
         '<div class="flex gap-2 mt-3"><button data-role="backup-cancel-import" class="btn-tap flex-1 py-3 rounded-xl font-black bg-slate-100 text-slate-600">בטל בחירה</button><button data-role="backup-import-confirm" class="btn-tap flex-1 py-3 rounded-xl font-black bg-red-600 text-white">ייבא ושחזר</button></div>' : '') +
@@ -2478,6 +2483,133 @@ function renderBackup() {
     '<div class="bg-slate-100 border border-slate-200 rounded-2xl p-3 text-xs text-slate-500 font-bold leading-relaxed pb-4">' +
       '<i class="fa-solid fa-lightbulb text-amber-500"></i> המלצה: לפני כל העלאת גרסה חדשה, לחץ ייצוא גיבוי מלא ושמור את הקובץ במקום שתזהה לפי התאריך.' +
     '</div>';
+}
+// ===== v178: שחזור ממוקד של החזרות שנמחקו מהענן =====
+// 1.12.2026: עשר החזרות (19.9–10.10) נמחקו מהענן בלי עקבות — לא החזרה לרשימה, לא מיזוג, לא סל מחזור. נשארו בדיוק 20
+// האחרונות ועוד זו שנשלחה אחר כך: כך עבד הניקוי של הגרסאות עד 86 (pruneCollection('returns', 20) — בכל פתיחה, בלי
+// גיבוי), ועותק ישן כזה נפתח במכשיר כלשהו. ניירות הזיכוי של שתיים מהן נשארו בלי החזרה, והמאזן הציג 14 "דברים לטיפול".
+// ייבוא גיבוי מלא לא מתאים לזה: הוא מחזיר את כל הענן לאחור, ומדלג על החזרה שנשלחה מהמנגנון (returnEventSend).
+// כאן: רק החזרות שיש בקובץ הגיבוי ואין בענן נכתבות חזרה, כפי שהן בקובץ. שום מסמך אחר לא משתנה.
+// לא משוחזרת החזרה שהוסרה בכוונה: שנמצאת בסל המחזור (הועברה לרשימה, מוזגה או נמחקה), או שמנגנון ההחזרות רשם אותה
+// (protectedRecords). כדי שהסל יכסה את כל מה שהוסר מאז הגיבוי, הקובץ לא ישן מהסל עצמו (90 יום, pruneTrash). החזרה בת
+// 400 יום ומעלה — הניקוי של היום מוחק אותה כדין (pruneCollection), ולא מחזירים אותה.
+const RETURNS_RESTORE_MAX_BACKUP_DAYS = 90;
+const RETURNS_RESTORE_MAX_AGE_DAYS = 400;
+function backupExportedAt(payload) {
+  const n = Number(payload && payload.exportedAt);
+  if (n > 0) return n;
+  const t = Date.parse(String((payload && payload.exportedAtIso) || ''));
+  return Number.isFinite(t) ? t : 0;
+}
+// ההחזרות שבקובץ ואינן בענן. cloud: { ids, trashed, protectedIds } — מזהים שנקראו עכשיו מהענן (Set)
+function backupMissingReturns(payload, cloud, now) {
+  const src = (payload && payload.collections && payload.collections.returns) || {};
+  const list = [], skipped = { trashed: 0, moved: 0, old: 0 };
+  Object.keys(src).forEach(id => {
+    const d = src[id];
+    if (!d || typeof d !== 'object' || cloud.ids.has(id)) return;
+    if (cloud.trashed.has(id)) { skipped.trashed++; return; }
+    if (cloud.protectedIds.has(id)) { skipped.moved++; return; }
+    if (!(Number(d.timestamp) > 0) || now - Number(d.timestamp) >= RETURNS_RESTORE_MAX_AGE_DAYS * 86400000) { skipped.old++; return; }
+    const items = (Array.isArray(d.items) ? d.items : []).filter(l => l && !(l.isDeposit || String(l.productId || '').indexOf('deposit-') === 0));
+    list.push({ id, data: d, day: ledgerReturnDay(d), kinds: items.length, units: Math.round(items.reduce((a, l) => a + (Number(l.qty) || 0), 0) * 1000) / 1000 });
+  });
+  list.sort((a, b) => String(a.day).localeCompare(String(b.day)) || (Number(a.data.timestamp) || 0) - (Number(b.data.timestamp) || 0));
+  return { list, skipped };
+}
+// הבדיקה מול הענן — מיד כשקובץ נבחר. רק תשובה מהשרת: רשימה מהמטמון של הטלפון עלולה להיות ישנה
+async function backupReturnsCheckRun() {
+  const payload = pendingBackupImport;
+  const show = () => { if (currentView === 'backup') renderBackup(); };
+  if (!payload) { backupReturnsCheck = null; return; }
+  const at = backupExportedAt(payload);
+  if (!at || Date.now() - at > RETURNS_RESTORE_MAX_BACKUP_DAYS * 86400000) { backupReturnsCheck = { state: 'old', payload }; show(); return; }
+  if (!db) { backupReturnsCheck = { state: 'error', payload }; show(); return; }
+  backupReturnsCheck = { state: 'checking', payload }; show();
+  try {
+    const col = name => collection(db, 'artifacts', appId, 'public', 'data', name);
+    const [retSnap, trashSnap, ledgerSnap] = await Promise.all([getDocs(col('returns')), getDocs(col('trash')), getDocFromServer(doc(db, ...dataPath('drafts', 'returns_events_berman_v1')))]);
+    if (pendingBackupImport !== payload) return; // הקובץ הוחלף או בוטל בינתיים
+    if ((retSnap.metadata && retSnap.metadata.fromCache) || (trashSnap.metadata && trashSnap.metadata.fromCache)) throw new Error('offline');
+    const cloud = { ids: new Set(retSnap.docs.map(dd => dd.id)),
+      trashed: new Set(trashSnap.docs.map(dd => dd.data()).filter(t => t && t.collectionName === 'returns' && t.originalId).map(t => t.originalId)),
+      protectedIds: new Set(Object.keys((ledgerSnap.exists() && ledgerSnap.data().protectedRecords) || {})) };
+    backupReturnsCheck = { state: 'ready', payload, ...backupMissingReturns(payload, cloud, Date.now()) };
+  } catch (e) {
+    console.error('returns restore check failed', e);
+    if (pendingBackupImport !== payload) return;
+    backupReturnsCheck = { state: 'error', payload };
+  }
+  show();
+}
+function backupReturnsRestoreHtml() {
+  const c = pendingBackupImport && backupReturnsCheck && backupReturnsCheck.payload === pendingBackupImport ? backupReturnsCheck : null;
+  let vanished = 0;
+  try { vanished = ledgerSourcesReady() ? ledgerVanishedReturns(currentLedger()).length : 0; } catch (e) {}
+  const pick = label => '<button data-role="backup-pick" class="btn-tap w-full py-3 rounded-xl font-black bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center justify-center gap-2"><i class="fa-solid fa-folder-open"></i> ' + label + '</button>';
+  const msg = (cls, html) => '<div class="rounded-xl border ' + cls + ' text-xs font-bold p-2.5 mb-3 leading-relaxed">' + html + '</div>';
+  let body;
+  if (!pendingBackupImport) body = pick('בחר קובץ גיבוי');
+  else if (!c || c.state === 'checking') body = '<div role="status" class="text-sm font-bold text-slate-500 py-2">בודק מול הענן…</div>';
+  else if (c.state === 'old') body = msg('border-amber-200 bg-amber-50 text-amber-900', 'הקובץ שנבחר ישן מ-' + RETURNS_RESTORE_MAX_BACKUP_DAYS + ' יום (או שאין בו תאריך), ואי אפשר לדעת אילו החזרות הוסרו בכוונה מאז. בחר גיבוי חדש יותר.') + pick('בחר קובץ אחר');
+  else if (c.state === 'error') body = msg('border-rose-200 bg-rose-50 text-rose-800', 'לא הצלחתי לבדוק מול הענן. בדוק שיש חיבור ונסה שוב.') +
+    '<button data-role="backup-returns-check" class="btn-tap w-full py-3 rounded-xl font-black bg-slate-100 text-slate-700">נסה שוב</button>';
+  else {
+    const n = c.list.length, out = c.skipped.trashed + c.skipped.moved;
+    const outNote = out ? '<div data-returns-skipped class="text-[11px] font-bold text-slate-500 mt-2">' + (out === 1 ? 'החזרה אחת שבקובץ הוסרה בכוונה מאז (הועברה לרשימה, מוזגה או נמחקה) — לא תשוחזר' : out + ' החזרות שבקובץ הוסרו בכוונה מאז (הועברו לרשימה, מוזגו או נמחקו) — לא ישוחזרו') + '.</div>' : '';
+    if (!n) body = msg('border-emerald-200 bg-emerald-50 text-emerald-800', '<i class="fa-solid fa-circle-check"></i> כל ההחזרות שבקובץ נמצאות בענן — אין מה לשחזר.') + outNote;
+    else body = '<div class="text-sm font-black text-slate-800 mb-1">' + (n === 1 ? 'החזרה אחת שבקובץ לא נמצאת בענן:' : n + ' החזרות שבקובץ לא נמצאות בענן:') + '</div>' +
+      '<div class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1">' + c.list.map(x =>
+        '<div data-returns-missing class="flex items-center justify-between gap-2 py-1.5 border-b border-slate-100 last:border-0"><span class="text-sm font-black text-slate-700">ההחזרה מ-' + htmlEscape(ledgerDayShort(x.day)) + '</span>' +
+        '<span class="text-xs font-bold text-slate-500">' + (x.kinds === 1 ? 'סוג אחד' : x.kinds + ' סוגים') + ' · ' + mtxQty(x.units) + ' יח׳</span></div>').join('') + '</div>' + outNote +
+      '<button data-role="backup-returns-restore" class="btn-tap w-full mt-3 py-3.5 rounded-xl font-black bg-emerald-600 text-white flex items-center justify-center gap-2"><i class="fa-solid fa-rotate-left"></i> ' + (n === 1 ? 'שחזר אותה' : 'שחזר את ' + n + ' ההחזרות') + '</button>';
+  }
+  return '<div id="backupReturnsRestore" class="bg-white rounded-2xl shadow-sm border ' + (vanished ? 'border-rose-300' : 'border-slate-200') + ' p-4 mb-3">' +
+    '<div class="flex items-center gap-2 mb-1"><i class="fa-solid fa-rotate-left text-emerald-600"></i><h3 class="font-black text-lg text-slate-800">שחזור החזרות שנמחקו</h3></div>' +
+    '<div class="text-sm text-slate-500 font-bold leading-relaxed mb-3">מחזיר לענן רק תעודות חזרה שנמצאות בקובץ גיבוי ונעלמו מהענן, כפי שהן בקובץ. שום דבר אחר לא משתנה.</div>' +
+    (vanished ? msg('border-rose-200 bg-rose-50 text-rose-800', '<span data-returns-vanished><i class="fa-solid fa-triangle-exclamation"></i> ' + (vanished === 1 ? 'החזרה אחת שנייר זיכוי שייך אליה נמחקה מהענן.' + (pendingBackupImport ? '' : ' בחר קובץ גיבוי מלפני המחיקה, והיא תחזור.') : vanished + ' החזרות שניירות זיכוי שייכים אליהן נמחקו מהענן.' + (pendingBackupImport ? '' : ' בחר קובץ גיבוי מלפני המחיקה, והן יחזרו.')) + '</span>') : '') +
+    (pendingBackupImport ? '<div class="text-xs font-black text-slate-500 mb-2">קובץ נבחר: ' + htmlEscape(pendingBackupFileName || 'גיבוי') + '</div>' : '') +
+    body + '</div>';
+}
+// הכרטיס מתעדכן במקום כשמקור של המאזן משתנה (ההחזרות ששוחזרו מגיעות מהמאזין רגע אחרי הכתיבה) — בלי לצייר את המסך
+// מחדש: שדה הקובץ יושב מחוץ לכרטיס, וציור מחדש באמצע בחירת קובץ היה מאבד אותה
+function refreshBackupReturnsCard() {
+  if (currentView !== 'backup') return;
+  const el = document.getElementById('backupReturnsRestore');
+  if (el) el.outerHTML = backupReturnsRestoreHtml();
+}
+function confirmBackupReturnsRestore() {
+  const c = backupReturnsCheck;
+  if (!c || c.state !== 'ready' || !c.list.length || c.payload !== pendingBackupImport) return;
+  const n = c.list.length;
+  showConfirm('שחזור החזרות שנמחקו', (n === 1 ? 'ההחזרה מ-' + ledgerDayShort(c.list[0].day) + ' תחזור לענן כפי שהיא' : n + ' החזרות (' + ledgerDayShort(c.list[0].day) + ' עד ' + ledgerDayShort(c.list[n - 1].day) + ') יחזרו לענן כפי שהן') +
+    ' בקובץ הגיבוי. שום דבר אחר לא ישתנה. לשחזר?', 'שחזר', () => backupReturnsRestoreRun());
+}
+// כל החזרה בטרנזקציה משלה, שקוראת מהענן: אם בינתיים חזרה (מכשיר אחר שחזר) או הועברה לרשימה — לא נוגעים בה
+async function backupReturnsRestoreRun() {
+  const c = backupReturnsCheck;
+  if (!db || !c || c.state !== 'ready' || !c.list.length || c.payload !== pendingBackupImport) return;
+  const done = [];
+  let failed = false;
+  showCloudBusy('משחזר החזרות...');
+  try {
+    for (const x of c.list) {
+      const ok = await runTransaction(db, async tx => {
+        const ledger = await tx.get(doc(db, ...dataPath('drafts', 'returns_events_berman_v1')));
+        const ref = doc(db, ...dataPath('returns', x.id)), current = await tx.get(ref);
+        if (current.exists() || (ledger.exists() && ledger.data().protectedRecords && ledger.data().protectedRecords[x.id])) return false;
+        tx.set(ref, cloneSafe(x.data));
+        return true;
+      });
+      if (ok) done.push(x);
+    }
+  } catch (e) { console.error('returns restore failed', e); failed = true; }
+  finally { hideCloudBusy(); }
+  if (done.length) logAction('restore', 'שחזור החזרות שנמחקו', (done.length === 1 ? 'שוחזרה החזרה אחת' : 'שוחזרו ' + done.length + ' החזרות') + ' מקובץ הגיבוי' + (pendingBackupFileName ? ' ' + pendingBackupFileName : '') + ': ' + done.map(x => ledgerDayShort(x.day)).join(', '),
+    { returnIds: done.map(x => x.id), fileName: pendingBackupFileName || '' });
+  if (failed) showToast('השחזור נעצר באמצע — ' + (done.length ? 'שוחזרו ' + done.length + ' מתוך ' + c.list.length : 'לא שוחזר דבר') + '. בדוק חיבור ונסה שוב', null, null, 5000);
+  else showToast(done.length ? (done.length === 1 ? 'ההחזרה שוחזרה ✓' : done.length + ' ההחזרות שוחזרו ✓') : 'אין מה לשחזר — ההחזרות כבר בענן', null, null, 4000);
+  await backupReturnsCheckRun();
 }
 async function exportFullBackup() {
   if (!db) { showToast('אין חיבור לענן — אי אפשר להכין גיבוי מלא כרגע', null, null, 3500); return; }
@@ -2538,11 +2670,13 @@ function handleBackupFile(file) {
       if (!validBackupPayload(payload)) throw new Error('קובץ לא מזוהה כגיבוי תקין');
       pendingBackupImport = payload;
       pendingBackupFileName = file.name || '';
+      backupReturnsCheck = null;
       renderBackup();
       showToast('קובץ הגיבוי נטען — בדוק את הסיכום לפני ייבוא', null, null, 3500);
+      backupReturnsCheckRun(); // v178: אילו החזרות שבקובץ חסרות בענן — בלי לחיצה נוספת
     } catch (e) {
       console.error('backup parse failed', e);
-      pendingBackupImport = null; pendingBackupFileName = '';
+      pendingBackupImport = null; pendingBackupFileName = ''; backupReturnsCheck = null;
       showToast('הקובץ לא נראה כמו גיבוי תקין', null, null, 4000);
       if (currentView === 'backup') renderBackup();
     }
@@ -2612,7 +2746,7 @@ async function applyBackupToCloud(payload) {
     }
     showToast('השחזור הסתיים ✓ הנתונים יתעדכנו מהענן בעוד רגע', null, null, 4500);
     logAction('import', 'ייבוא גיבוי מלא', 'שוחזרו/נמחקו ' + restored + ' פעולות כתיבה מהגיבוי', { restoredOps: restored });
-    pendingBackupImport = null; pendingBackupFileName = '';
+    pendingBackupImport = null; pendingBackupFileName = ''; backupReturnsCheck = null;
     setView('health');
   } finally { hideCloudBusy(); }
   return restored;
@@ -17586,6 +17720,7 @@ function ledgerSourceLoaded(name) {
   ledgerInvalidate();
   refreshOpenIssuesBanner();
   refreshPendingReturnsBanner(); // v152
+  refreshBackupReturnsCard(); // v178
   if (currentView === 'ledger') rerender();
 }
 function ledgerSourceFailed(name, error) {
@@ -19754,8 +19889,10 @@ function renderLedger() {
   const conflicts = paperLocalConflicts();
   const live = papers.filter(p => p && !p.deleted);
   const all = live.concat(local.map(r => r.paper).filter(p => !live.some(x => x.id === p.id)));
+  // v178: נייר זיכוי שההחזרה שלו נמחקה מהענן — כרטיס אחד לכל החזרה (למעלה), במקום "עודף זיכוי" על כל שורה בנייר
+  let vanished = []; try { vanished = ledgerVanishedReturns(lg); } catch (e) {}
   // v130: נייר שלא נספר עד שבוחרים — למעלה (לא "הכל מאוזן" כשיש כזה)
-  const main = lg.items.filter(i => i.state === 'problem' || i.state === 'question' || i.kind === 'needsAttach');
+  const main = lg.items.filter(i => (i.state === 'problem' || i.state === 'question' || i.kind === 'needsAttach') && !ledgerVanishedHides(i, vanished));
   const pending = lg.items.filter(i => i.state === 'pending' && i.kind !== 'needsAttach'), info = lg.items.filter(i => i.state === 'info');
   const recent = all.filter(p => p.kind !== 'declared').slice().sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0)).slice(0, ledgerShowAll ? 200 : 12);
   const answers = all.filter(p => p.kind === 'declared' && lg.states[p.id] !== 'superseded');
@@ -19778,7 +19915,7 @@ function renderLedger() {
       '<div class="text-xs text-slate-500 font-bold mt-0.5">מה שחויב וזוכה בניירות, מול מה שנקלט והוחזר — מ-' + htmlEscape(ledgerDayShort(lg.start)) + (ledgerClosedThrough && lg.start === closedStart ? ' · עד ' + htmlEscape(ledgerDayShort(ledgerClosedThrough)) + ' נסגר מול החשבונית' : '') + '</div>' +
       (limited ? '<div class="text-[11px] text-amber-700 font-bold mt-0.5">מוצגות 100 הקליטות האחרונות, ולכן המאזן מתחיל ב-' + htmlEscape(ledgerDayShort(lg.start)) + '.</div>' : '') + '</div>' +
       '</div>' + // v126: צילום — בכפתור שבפס העליון, כמו בכל מסך
-    (main.length || conflicts.length ? '<div class="space-y-2 mb-4">' + conflicts.map(ledgerConflictCardHtml).join('') + main.map(it => ledgerItemCardHtml(it, lg, all)).join('') + '</div>'
+    (main.length || conflicts.length || vanished.length ? '<div class="space-y-2 mb-4">' + vanished.map(ledgerVanishedCardHtml).join('') + conflicts.map(ledgerConflictCardHtml).join('') + main.map(it => ledgerItemCardHtml(it, lg, all)).join('') + '</div>'
       : '<div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-center mb-4"><div class="text-emerald-800 font-black"><i class="fa-solid fa-circle-check"></i> הכל מאוזן</div><div class="text-xs text-emerald-700 font-bold mt-1">כל מה שחויב וזוכה תואם למה שנקלט והוחזר.</div></div>') +
     (pending.length ? '<details class="mb-3"><summary class="font-black text-sm text-slate-600 cursor-pointer px-1 py-3">ממתין (' + pending.length + ')</summary><div class="space-y-2 mt-2">' + pending.map(it => ledgerItemCardHtml(it, lg, all)).join('') + '</div></details>' : '') +
     (info.length ? '<details class="mb-3"><summary class="font-black text-sm text-slate-600 cursor-pointer px-1 py-3">לידיעה (' + info.length + ')</summary><div class="space-y-2 mt-2">' + info.map(it => ledgerItemCardHtml(it, lg, all)).join('') + '</div></details>' : '') +
@@ -20257,6 +20394,46 @@ function receiptGapSentence(rc, di) {
   if (g) parts.push(g > 0 ? mtxQty(g) + ' יח׳ בנייר שלא שויכו לשורות' : mtxQty(-g) + ' יח׳ נספרו מעבר לנייר');
   return 'בקליטה של ' + ledgerDayShort(storedReceiptDate(rc)) + ': ' + (parts.join(' · ') || 'הפרש פתוח');
 }
+// ===== v178: נייר זיכוי שההחזרה שלו נמחקה מהענן =====
+// נייר זיכוי נשמר עם ההחזרה שאליה שויך כשצולם (attach). המאזן משבץ כל נייר מחדש בכל חישוב; כשההחזרה כבר לא בענן הוא
+// לא מוצא אותה, וכל שורה בנייר נספרת כ"ברמן זיכתה … שלא החזרת" — 1.12.2026: 13 שורות כאלה בבת אחת, אחרי שעותק ישן של
+// האפליקציה מחק את ההחזרות הישנות (ראו backupMissingReturns). כשיש בטווח החזרה אחרת עם אותם מוצרים, השורות נצמדות
+// אליה — ואז "עודף זיכוי" או "חסר זיכוי" על החזרה שלא קשורה לנייר. כאן מזהים את המקרה: נייר זיכוי שנספר, שהשיוך השמור
+// שלו מצביע על החזרה שאינה ברשימה — ולא הוסרה בכוונה (לא בסל המחזור, ומנגנון ההחזרות לא רשם אותה: החזרה שהועברה
+// לרשימה ונשלחה שוב מקבלת מזהה חדש, והישן רשום שם).
+// מחזיר לכל החזרה כזו את הניירות שלה: [{ returnId, papers }]. המאזן עצמו לא משתנה — רק מה שמוצג.
+function ledgerVanishedReturns(lg) {
+  if (!lg || !Array.isArray(lg.placed)) return [];
+  const have = new Set(returns.filter(Boolean).map(r => r.id));
+  const known = new Set(trash.filter(t => t && t.collectionName === 'returns' && t.originalId).map(t => t.originalId));
+  const ev = readLocalJson('bm_return_events_v1', null);
+  Object.keys((ev && ev.cache && ev.cache.protectedRecords) || {}).forEach(id => known.add(id));
+  const groups = new Map();
+  lg.placed.forEach(pl => {
+    if (!pl || pl.kind !== 'credit') return;
+    const src = papers.find(p => p && p.id === pl.id && !p.deleted) || pl, at = src.attach || {};
+    const ids = [at.type === 'return' ? at.id : null].concat((Array.isArray(at.rowTargets) ? at.rowTargets : []).map(t => t && t.type === 'return' ? t.id : null), (Array.isArray(at.also) ? at.also : []).map(x => x && x.id));
+    ids.filter((id, i) => id && ids.indexOf(id) === i && !have.has(id) && !known.has(id)).forEach(id => {
+      if (!groups.has(id)) groups.set(id, { returnId: id, papers: [] });
+      groups.get(id).papers.push(src);
+    });
+  });
+  return [...groups.values()];
+}
+// הפריט שהמשפט הזה מחליף: "ברמן זיכתה … שלא החזרת" על שורה של אחד מהניירות האלה (שורה שלא נצמדה לשום תעודה)
+function ledgerVanishedHides(it, vanished) {
+  return !!(it && it.kind === 'creditedNotReturned' && it.part && it.part.type === 'paper' && vanished.some(v => v.papers.some(p => p.id === it.part.id)));
+}
+function ledgerVanishedText(v) {
+  const names = v.papers.map(paperLabel);
+  return (names.length === 1 ? names[0] + ' שייך להחזרה שנמחקה' : names.slice(0, -1).join(', ') + ' ו' + names[names.length - 1] + ' שייכים להחזרה שנמחקה') + ' מהענן — לשחזר אותה מגיבוי. עד אז הרשימה כאן לא מדויקת';
+}
+function ledgerVanishedCardHtml(v) {
+  return '<div data-ledger-vanished class="rounded-2xl border border-rose-300 bg-rose-50 p-3"><div class="flex gap-2"><i class="fa-solid fa-circle-exclamation text-rose-600 mt-1" aria-hidden="true"></i><div class="flex-1 min-w-0">' +
+    '<div class="font-black text-slate-800 text-sm leading-snug">' + htmlEscape(ledgerVanishedText(v)) + '</div>' +
+    '<div class="text-[11px] text-slate-600 font-bold mt-1">בלי ההחזרה, השורות של הנייר נספרות כזיכוי על מוצר שלא הוחזר או נצמדות להחזרה אחרת, ולכן גם שורות אחרות כאן יכולות להיות שגויות. במסך "גיבוי ושחזור" בוחרים קובץ גיבוי מלפני המחיקה, וההחזרה חוזרת.</div>' +
+    '<div class="flex gap-1.5 mt-2 flex-wrap"><button data-role="go-backup" class="btn-tap min-h-[44px] px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-800 text-xs font-black">לגיבוי ושחזור</button></div></div></div></div>';
+}
 function openIssuesList() {
   const out = [];
   let lg = null;
@@ -20273,8 +20450,11 @@ function openIssuesList() {
       const pl = p.type === 'paper' && it.kind === 'creditedNotReturned' ? (lg.placed || []).find(x => x.id === p.id) : null;
       return pl && pl.attach && pl.attach.type === 'return' ? pl.attach.id : null;
     };
+    // v178: נייר זיכוי שההחזרה שלו נמחקה מהענן — משפט אחד לכל החזרה (ראשון ברשימה), במקום "עודף זיכוי" על כל שורה בנייר
+    let vanished = []; try { vanished = ledgerVanishedReturns(lg); } catch (e) {}
+    vanished.forEach(v => out.push({ state: 'problem', text: ledgerVanishedText(v), role: 'go-backup' }));
     // v130 (סבב 5): נייר זיכוי שלא נספר עד שבוחרים — בשורה האדומה כמשפט (לא שאלה): הוא יכול להיות הראיה היחידה לזיכוי חסר
-    lg.items.filter(it => it.state === 'problem' || it.state === 'question' || it.kind === 'needsAttach').forEach(it => {
+    lg.items.filter(it => (it.state === 'problem' || it.state === 'question' || it.kind === 'needsAttach') && !ledgerVanishedHides(it, vanished)).forEach(it => {
       let t = null; try { t = ledgerItemText(it, lg, all); } catch (e) {}
       const rid = retOf(it), toCard = !!rid && returns.some(x => x && x.id === rid);
       // v130: בלי שאלות — בקליטה רק מה שצריך לעשות: לבדוק נייר שלא נקרא עד הסוף, או להכניס תעודה לקליטה
@@ -20314,7 +20494,7 @@ function openIssuesBannerContentHtml(opts) {
   // v144: משפט על החזרה — לכרטיס שלה (data-id); כמה דברים בשורה אחת — למאזן, שבו כולם
   const to = x => x.role === 'ret-card' ? 'data-role="ret-card" data-id="' + htmlEscape(x.returnId) + '"' : 'data-role="' + x.role + '"';
   // בזמן ספירה — שורה אחת, כדי לא לדחוף את הספירה למטה
-  if (opts.compact) return '<button ' + (list.length > 1 && list[0].role === 'ret-card' ? 'data-role="ledger-open"' : to(list[0])) + ' class="btn-tap w-full ' + tone + ' border rounded-xl py-2.5 px-3 font-bold text-sm flex items-center justify-between gap-2 mb-3"><span class="min-w-0 truncate"><i class="fa-solid fa-triangle-exclamation"></i> ' + head + '</span><span class="text-xs font-black shrink-0">←</span></button>';
+  if (opts.compact) return '<button ' + (list.length > 1 && (list[0].role === 'ret-card' || list[0].role === 'go-backup') ? 'data-role="ledger-open"' : to(list[0])) + ' class="btn-tap w-full ' + tone + ' border rounded-xl py-2.5 px-3 font-bold text-sm flex items-center justify-between gap-2 mb-3"><span class="min-w-0 truncate"><i class="fa-solid fa-triangle-exclamation"></i> ' + head + '</span><span class="text-xs font-black shrink-0">←</span></button>';
   const max = 3;
   const act = (x, a) => '<button data-role="' + a.role + '"' + (x.itemId ? ' data-item="' + htmlEscape(x.itemId) + '"' : '') + (a.returnId != null ? ' data-return="' + htmlEscape(a.returnId) + '"' : '') +
     (a.paperId ? ' data-paper="' + htmlEscape(a.paperId) + '" data-id="' + htmlEscape(a.paperId) + '"' : '') +
@@ -25960,8 +26140,10 @@ app.addEventListener('click', (e) => {
   else if (role === 'action-log-refresh') renderActionLog();
   else if (role === 'backup-export') exportFullBackup();
   else if (role === 'backup-pick') pickBackupFile();
-  else if (role === 'backup-cancel-import') { pendingBackupImport = null; pendingBackupFileName = ''; renderBackup(); }
+  else if (role === 'backup-cancel-import') { pendingBackupImport = null; pendingBackupFileName = ''; backupReturnsCheck = null; renderBackup(); }
   else if (role === 'backup-import-confirm') confirmRestoreBackup();
+  else if (role === 'backup-returns-check') backupReturnsCheckRun();           // v178
+  else if (role === 'backup-returns-restore') confirmBackupReturnsRestore();   // v178
   else if (role === 'go-settings') setView('settings');
   else if (role === 'add-product') addProduct();
   else if (role === 'pos-import-pick') posImportPick();
