@@ -158,8 +158,10 @@ try {
     assert.equal(await page.evaluate(() => window.marker), 'אותו דף', 'הדף החדש ענה ל-worker ולא נטען מחדש');
     assert.equal(await page.evaluate(() => window.replacedNotes), undefined, 'ולא קיבל הודעה על דף ישן');
     assert.equal(await page.evaluate(() => window.loads), 2, 'שתי טעינות בלבד: 178, ואחריה 179');
-    // גרסה 180 עולה בזמן שהדף פתוח: worker חדש (תוכן אחר), אותו סף — הדף ממשיך
-    state.worker = worker2.replace('גרסת אפליקציה 179', 'גרסת אפליקציה 180'); state.page = pageOf(180, registration);
+    // גרסה חדשה עולה בזמן שהדף פתוח: worker חדש (תוכן אחר — רק מספר הגרסה שבשורה הראשונה), אותו סף — הדף ממשיך.
+    // (המספר נקרא מהקובץ: כשהיה כתוב כאן 179 ביד, מ-v180 ההחלפה לא שינתה כלום וה-worker ה"חדש" היה אותו worker)
+    state.worker = worker2.replace(/(גרסת אפליקציה )(\d+)/, (_, text, n) => text + (Number(n) + 1)); state.page = pageOf(180, registration);
+    assert.notEqual(state.worker, worker2, 'ה-worker של הגרסה הבאה שונה בתוכן');
     await page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); await r.update(); });
     await page.waitForFunction(async () => { const r = await navigator.serviceWorker.getRegistration(); return !!(r && r.active && !r.installing && !r.waiting); }, null, { timeout: 15000 });
     await page.waitForTimeout(pastTheWait);

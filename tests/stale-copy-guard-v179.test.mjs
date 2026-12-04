@@ -18,6 +18,9 @@ const ROOT = 'artifacts/berman-app-classic/public/data/';
 const PERMIT = ROOT + 'config/deletePermit';
 const plain = (r, s) => JSON.parse(r.run('JSON.stringify(' + s + ')'));
 const DAY = 86400000;
+// הגרסה של הדף שנבדק: האישור, הרישום בענן וההודעה ביומן נושאים את המספר שלו, ולכן הבדיקה קוראת אותו ולא מניחה 179
+// (עד v180 המספר היה כתוב כאן ביד, והבדיקה נשברה בכל העלאת גרסה). הסף של ה-service worker נשאר 179.
+const V = Number((html.match(/const APP_VERSION = '(\d+)';/) || [])[1]);
 
 // ענן שרק רושם: כל כתיבה אטומית (batch / טרנזקציה / מחיקה בודדת) היא רשימה אחת של פעולות
 function app({ store = {}, realCloudTasks = true } = {}) {
@@ -45,7 +48,7 @@ const path = p => (ROOT + p).split('/');
 
 test('אישור המחיקה: שעת השרת, הגרסה, ומי — והאוספים שהוא נדרש בהם', () => {
   const r = app();
-  assert.deepEqual(plain(r, 'deletePermitData()'), { at: { __serverTimestamp: true }, v: 179, by: '' });
+  assert.deepEqual(plain(r, 'deletePermitData()'), { at: { __serverTimestamp: true }, v: V, by: '' });
   assert.equal(r.run('deletePermitRef().path'), PERMIT);
   for (const c of ['returns', 'receipts', 'papers', 'paperScans', 'products', 'promos', 'contacts', 'invoices', 'notes', 'settings', 'config'])
     assert.equal(r.run(`deleteNeedsPermit(dataPath('${c}', 'x'))`), true, c);
@@ -62,7 +65,7 @@ test('תור המשימות: מחיקה בודדת ומחיקה בתוך קבו�
     quiet: { op: 'batch', writes: [{ op: 'set', path: path('returns/r1'), data: { items: [] } }, { op: 'delete', path: path('trash/t2') }, { op: 'delete', path: path('drafts/d1') }] } };
   for (const k of ['single', 'trash', 'batch']) await r.run('executeCloudTask(t.' + k + ')');
   assert.deepEqual(r.commits(), [['delete papers/decl_1', 'set config/deletePermit'], ['delete trash/t1'], ['set papers/paper_1', 'delete paperScans/paper_1', 'set config/deletePermit']]);
-  assert.deepEqual(r.permitOf(0)[2], { at: { __serverTimestamp: true }, v: 179, by: '' });
+  assert.deepEqual(r.permitOf(0)[2], { at: { __serverTimestamp: true }, v: V, by: '' });
   // קבוצה שכותבת החזרה (עוברת בטרנזקציה של ההחזרות) ומוחקת רק מהסל ומהטיוטות — בלי אישור
   r.run('__commits.length = 0'); await r.run('executeCloudTask(t.quiet)');
   assert.deepEqual(r.commits(), [['set returns/r1', 'delete trash/t2', 'delete drafts/d1']]);
@@ -159,17 +162,17 @@ test('עותק עדכני: רושם את הגרסה שלו בענן, ורק אז
   r.run('globalThis.pruned = 0; pruneOnLoad = () => { pruned++; };');
   assert.equal(r.run('copyCurrent'), null);
   assert.equal(await r.run('startMaintenance()'), true);
-  assert.deepEqual(plain(r, '__commits'), [[['update', ROOT + 'config/app', { latestVersion: 179 }]]]);
-  assert.deepEqual(plain(r, '[copyCurrent, latestVersion, pruned]'), [true, 179, 1]);
+  assert.deepEqual(plain(r, '__commits'), [[['update', ROOT + 'config/app', { latestVersion: V }]]]);
+  assert.deepEqual(plain(r, '[copyCurrent, latestVersion, pruned]'), [true, V, 1]);
   // אותה גרסה כבר רשומה — אין כתיבה
-  const again = app({ store: { [ROOT + 'config/app']: { latestVersion: 179 } } });
+  const again = app({ store: { [ROOT + 'config/app']: { latestVersion: V } } });
   again.run('globalThis.pruned = 0; pruneOnLoad = () => { pruned++; };');
   assert.equal(await again.run('startMaintenance()'), true);
   assert.deepEqual(plain(again, '[__commits.length, pruned]'), [0, 1]);
   // ענן בלי config/app (התקנה חדשה)
   const first = app();
   assert.equal(await first.run('confirmCurrentCopy()'), true);
-  assert.deepEqual(plain(first, '__commits'), [[['set', ROOT + 'config/app', { latestVersion: 179 }]]]);
+  assert.deepEqual(plain(first, '__commits'), [[['set', ROOT + 'config/app', { latestVersion: V }]]]);
 });
 
 test('עותק ישן יותר מהגרסה שכבר נפתחה מול הענן: לא מנקה, לא מוריד את המספר, ומציג "יש גרסה חדשה"', async () => {
@@ -211,7 +214,7 @@ test('"הגנת מחיקה בענן": בלי אישור המחיקה נדחית 
   r.run(`__failOnce = ${DENIED};`);
   assert.equal(await r.run('checkDeleteGuard()'), 'on');
   assert.deepEqual(r.commits(), [['delete returns/delete-guard-probe', 'set config/deletePermit']], 'הכתיבה השנייה: המחיקה והאישור יחד');
-  assert.deepEqual(r.permitOf(0)[2], { at: { __serverTimestamp: true }, v: 179, by: '' });
+  assert.deepEqual(r.permitOf(0)[2], { at: { __serverTimestamp: true }, v: V, by: '' });
   assert.deepEqual(plain(r, 'deleteGuardHealthItem()'), { status: 'ok', title: 'הגנת מחיקה בענן', text: 'הענן דוחה מחיקה של החזרה בלי אישור מחיקה, ומקבל מחיקה עם אישור. עותק ישן של האפליקציה לא יכול למחוק החזרות.' });
   // הכלל לא פעיל: המחיקה עוברת (ואין מה למחוק), ולא נשלח שום דבר נוסף
   r.run('__commits.length = 0;');
@@ -257,7 +260,7 @@ test('דף ישן שהוחלף במכשיר: שורה אחת ביומן הפעו
   const logged = plain(r, 'logged');
   assert.equal(logged.length, 1);
   assert.deepEqual(logged[0].slice(0, 2), ['system', 'דף ישן של האפליקציה הוחלף במכשיר הזה']);
-  assert.equal(logged[0][2], 'במכשיר הזה (טאבלט אנדרואיד) היה פתוח דף ישן של האפליקציה: עותק שהדפדפן שמר, או לשונית שנשארה פתוחה מגרסה קודמת. הוא הוחלף לבד בגרסה 179.');
+  assert.equal(logged[0][2], 'במכשיר הזה (טאבלט אנדרואיד) היה פתוח דף ישן של האפליקציה: עותק שהדפדפן שמר, או לשונית שנשארה פתוחה מגרסה קודמת. הוא הוחלף לבד בגרסה ' + V + '.');
   assert.match(logged[0][3].userAgent, /Android 10; SM-T510/); assert.equal(typeof logged[0][3].replacedAt, 'number');
   // פעם אחת בלבד, גם אם ההודעה או ההתחברות חוזרות
   r.run('staleCopyReplaced(); staleCopyLog(); staleCopyReplaced();');
@@ -280,7 +283,7 @@ test('דף ישן שהוחלף במכשיר: שורה אחת ביומן הפעו
 // ===== ה-service worker והדף =====
 test('הדף עונה ל-service worker באיזו גרסה הוא; ה-worker שואל את השרת בכל טעינה, שומר רק עותק שהביא בעצמו, ושואל את הדפים הפתוחים', () => {
   const worker = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(worker, /גרסת אפליקציה 179/);
+  assert.match(worker, new RegExp('גרסת אפליקציה ' + V + '\\n'), 'השורה הראשונה של sw.js נושאת את הגרסה של הדף');
   assert.match(worker, /const MIN_PAGE_VERSION = 179;/);
   assert.match(worker, /if \(event\.request\.mode !== 'navigate'\) return;/, 'רק ניווט; שום בקשה אחרת');
   // תקלה לא צפויה ב-worker לא משאירה את האפליקציה סגורה: הדפדפן טוען את הדף כאילו אין worker
@@ -302,5 +305,5 @@ test('הדף עונה ל-service worker באיזו גרסה הוא; ה-worker ש
   assert.match(worker, /const ASK_TIMEOUT_MS = 10000;/);
   assert.match(worker, /if \(await pageVersion\(page\) >= MIN_PAGE_VERSION\) return;\s*try \{\s*const fresh = await page\.navigate\(withoutHash\(page\.url\)\);/);
   assert.match(html, /navigator\.serviceWorker\.addEventListener\('message', e => \{\s*if \(e\.data && e\.data\.type === 'app-version\?' && e\.ports && e\.ports\[0\]\) e\.ports\[0\]\.postMessage\(\{ appVersion: Number\(APP_VERSION\) \|\| 0 \}\);/);
-  assert.match(html, /const APP_VERSION = '179';/);
+  assert.ok(V >= 179, 'הדף שנבדק הוא לפחות בגרסה שבה ההגנה נכנסה (' + V + ')');
 });
