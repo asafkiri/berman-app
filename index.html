@@ -860,7 +860,7 @@ let sharedReceiptScanToken = null;
 
 let receivingDigitsMissTimer = null;
 let receivingDigitsMissNotified = '';
-const APP_VERSION = '179'; // שעותק ישן לא ימחק שוב: כל מחיקה של החזרה כותבת "אישור מחיקה" שכלל האבטחה בענן דורש (firestore.rules); הניקוי האוטומטי רץ רק בעותק שהשרת אישר שהוא העדכני; והדף נטען תמיד מהרשת (sw.js)
+const APP_VERSION = '180'; // מוצר שזוכה כרגיל מוצג בשמו: בכרטיס ההחזרה — שורה בטבלת "הוחזרו / זוכו" עם "זוכה במלואו" (עד שלושה כאלה; ארבעה ומעלה — מקופלים כמו קודם), ובכרטיס של צילום נייר זיכוי שיש בו פער — "הנייר זיכה: …" לפני מה שחסר
 // מאותחל לפני ההתחברות: גם נפילה מיידית לעבודה מקומית יכולה לצייר את המסך.
 let ledgerLoadingSources = null;
 let ledgerFailedSources = new Set();
@@ -15786,7 +15786,7 @@ function returnCardInReceipts(r, isOpenCard) {
   const live = (r.items || []).filter(l => !isDep(l) && (Number(l.qty) || 0) > 0);
   const units = live.reduce((a, l) => a + (Number(l.qty) || 0), 0);
   // v141: נייר נגע בתעודה — לכל מוצר מה זוכה, וכמה חסר או עודף (מהמאזן); בלי נייר — "זוכה N" מהאימות, כמו קודם.
-  // v144: עם נייר — טבלת "הוחזרו / זוכו" (retCreditTableHtml), ומה שזוכה במלואו מקופל
+  // v144: עם נייר — טבלת "הוחזרו / זוכו" (retCreditTableHtml); מה שזוכה במלואו מקופל רק מארבעה מוצרים כאלה (v180)
   const cv = returnCreditView(r, ls);
   const rows = cv ? retCreditTableHtml(r, cv, !!ls.closedMonth) : '<div class="bg-slate-50 rounded-xl p-3 border border-slate-100">' + (r.items || []).map(it => {
     const dep = isDep(it);
@@ -19437,6 +19437,15 @@ function paperAttachShown(p, lg, self) {
   return placed ? paperAttachText(placed, fixed, self) : '';
 }
 function paperRowName(r) { const p = r && r.productId && products.find(x => x.id === r.productId); return (p ? p.name : (r && r.description) || ('קוד ' + (r && r.itemCode))) + ' ×' + mtxQty(r && r.qty); }
+// v180: מה שנייר הזיכוי זיכה, בשמות המוצרים — "הנייר זיכה: ברמן אסלי 5 פיתות ×3, פיתות עננים 8 ×1". לכרטיס של הצילום כשיש
+// פער מול ההחזרה: המשפט על הפער מדבר רק על מה שחסר, ובלי השורה הזו מוצר שזוכה כרגיל לא מוזכר שם בכלל. רק השורות
+// שנספרות (שורה במחיר אפסי — בהערה משלה, paperNominalNote), בסדר שבנייר; עד PAPER_CREDITED_MAX שורות, והשאר "ועוד N שורות".
+const PAPER_CREDITED_MAX = 6;
+function paperCreditedText(p) {
+  const rows = ((p && p.rows) || []).filter(r => r && (Number(r.qty) || 0) > 0);
+  if (!rows.length) return '';
+  return 'הנייר זיכה: ' + rows.slice(0, PAPER_CREDITED_MAX).map(paperRowName).join(', ') + (rows.length > PAPER_CREDITED_MAX ? ' ועוד ' + ledgerRowsText(rows.length - PAPER_CREDITED_MAX) : '');
+}
 function paperKindLabel(p) { return !p ? '' : p.kind === 'credit' ? 'זיכוי' : p.kind === 'delivery' ? 'תעודת משלוח' : p.kind === 'declared' ? 'תשובה' : p.kind === 'charge' ? 'חיוב' : 'נייר'; }
 // v177: התמונה הממוזערת של צילום במסך הניירות — כל הצילום, לא חלק ממנו. תעודה ארוכה שחולקה: כל החלקים יחד, כמו במסך
 // האישור (עד 176 הוצג רק החלק הראשון, ונראה כאילו רק חצי תעודה עלה); גובה המסגרת לפי התעודה, עד 144 פיקסל. צילום
@@ -19520,6 +19529,9 @@ function paperIntakeItemHtml(item) {
       const gap = gapItems.length > 0;
       body = '<div class="font-black text-sm ' + (gap ? 'text-rose-800' : good ? 'text-emerald-800' : ok ? 'text-slate-700' : 'text-amber-800') + '">' + (good && !gap ? '✓ ' : '') + head + (gap ? ' — נקרא, ויש פער מול ההחזרה' : good ? ' — תואם לנייר' : '') + '</div>' +
         '<div class="text-[11px] ' + (ok ? 'text-slate-600' : 'text-amber-800') + ' font-bold mt-0.5">' + htmlEscape(sub) + '</div>' +
+        // v180: יש פער — לפני המשפט על מה שחסר, מה שהנייר כן זיכה, בשמות (4.12.2026: נייר שזיכה ברמן אסלי ×3 ופיתות עננים ×1,
+        // והכרטיס אמר רק "חסר זיכוי על ברמן אסלי ×1, פיתות כוסמין ×6" — נראה כאילו הפיתות עננים לא נקראו)
+        (gap && p.kind === 'credit' && paperCreditedText(p) ? '<div data-paper-credited class="text-[11px] text-emerald-700 font-black mt-0.5"><i class="fa-solid fa-check" aria-hidden="true"></i> ' + htmlEscape(paperCreditedText(p)) + '</div>' : '') +
         // v173: שורה במחיר אפסי שלא נספרה — כאן, כשהנייר ביד והנהג אולי עוד כאן
         (paperNominalRows(p).length ? '<div data-nominal-note class="text-[11px] text-slate-600 font-bold mt-0.5"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> ' + htmlEscape(paperNominalNote(p)) + '</div>' : '') +
         (gap ? ledgerSentencesHtml(gapItems, lgNow, ledgerAllPapers(lgNow)) : '') +
@@ -20217,7 +20229,7 @@ function returnCreditView(r, ls) {
 // v144: כרטיס אחד להחזרה. עד v143 נייר הזיכוי וההחזרה היו שני כרטיסים נפרדים ברשימה (עם תעודות אחרות ביניהם ואותו
 // משפט בשניהם), ובתוך ההחזרה — 12 שורות בלי לדעת מה זוכה, "לטיפול במאזן", "ראה במאזן" ו"בדיקה ידנית" גם כשיש נייר.
 // עכשיו, כשנייר מהנהג נוגע בהחזרה: בכותרת מה בדיוק ("חסר זיכוי על 7 יח׳"); בשורת הסיכום "הוחזרו · זוכו"; בפנים
-// "מה לעשות" עם הכפתורים של המאזן, טבלת הוחזרו/זוכו (מה שזוכה במלואו — מקופל), והניירות עצמם עם "פתח".
+// "מה לעשות" עם הכפתורים של המאזן, טבלת הוחזרו/זוכו (מה שזוכה במלואו — בשמו, ומארבעה מוצרים — מקופל; v180), והניירות עצמם עם "פתח".
 // הכל מאותו מאזן מלא (ledgerDocStatus, returnCreditView) — תצוגה בלבד.
 function retTone(t) { return { rose: 'text-rose-600', amber: 'text-amber-700', emerald: 'text-emerald-700', slate: 'text-slate-500' }[t]; }
 // הכותרת: חסר → החלפה פתוחה → עודף; זוכתה עם זיכוי על מוצר שלא הוחזר — "זוכתה · עודף"; אחרת כמו קודם
@@ -20271,7 +20283,13 @@ function retCreditNoteHtml(v, sent, closedMonth, carried) {
   if (rest) out.push(['slate', 'fa-scale-balanced', closedMonth ? 'החודש נסגר מול החשבונית' : q(Math.abs(rest)) + ' התקזזו מול תעודה אחרת']);
   return out.map(([tone, icon, text]) => '<div class="text-[11px] font-black mt-0.5 leading-snug ' + retTone(tone) + '"><i class="fa-solid ' + icon + '" aria-hidden="true"></i> ' + htmlEscape(text) + '</div>').join('');
 }
-// טבלת "הוחזרו / זוכו" — שורה לכל מוצר (כמה שורות של אותו מוצר — יחד), ומה שזוכה במלואו מקופל ב"עוד N מוצרים"
+// טבלת "הוחזרו / זוכו" — שורה לכל מוצר (כמה שורות של אותו מוצר — יחד); קודם מה שקרה בו משהו, ואחריו מה שזוכה במלואו
+// v180: מוצר שזוכה במלואו מוצג בשמו. 4.12.2026: בהחזרה של שלושה מוצרים הטבלה הראתה שניים (חסר בהם), והשלישי — "פיתות
+// עננים ×1", שנייר הזיכוי זיכה — היה מאחורי "עוד מוצר אחד — זוכה במלואו · הצג": נראה כאילו האפליקציה התעלמה ממנו.
+// קיפול של שורה אחת תופס אותו מקום כמו השורה עצמה, ורק מסתיר איזה מוצר זה. לכן פחות מ-RET_FOLD_MIN מוצרים שזוכו במלואם
+// — שורות רגילות בטבלה, אחרי מה שקרה בו משהו, כל אחת עם "זוכה במלואו"; מ-RET_FOLD_MIN ומעלה — מקופלים כמו קודם, כדי
+// שבהחזרה ארוכה מה שחסר יישאר מול העיניים. תצוגה בלבד.
+const RET_FOLD_MIN = 4;
 function retCreditTableHtml(r, cv, closedMonth) {
   const isDep = l => !!(l && (l.isDeposit || String(l.productId || '').indexOf('deposit-') === 0));
   const byKey = {}, order = [], deps = [];
@@ -20290,20 +20308,24 @@ function retCreditTableHtml(r, cv, closedMonth) {
   // v145: שורה שנשארה בכמות 0 (זוכתה ואחר כך נערכה) — עדיין בטבלה כשהמאזן אומר עליה משהו
   Object.keys(cv.lines).forEach(k => { const v = cv.lines[k]; if (!byKey[k] && (Number(v.credit) || v.short || v.over || v.swaps.length)) { byKey[k] = { name: v.name, sent: 0, carried: 0 }; order.push(k); } });
   const credTone = v => v.short || v.over || v.swaps.some(s => s.how === 'open') ? retTone(v.state === 'pending' ? 'amber' : 'rose') : retTone('emerald');
+  // fine — מה שזוכה במלואו (אין מה לומר עליו): כל שורה מצוירת עם ההערה שנותנים לה — "זוכה במלואו" בטבלה, כלום בקיפול
   const issues = [], fine = [];
   order.forEach(k => {
     const x = byKey[k], v = cv.lines[k] || { credit: 0, short: 0, over: 0, state: '', swaps: [] };
     const note = retCreditNoteHtml(v, x.sent, closedMonth, x.carried);
-    (note ? issues : fine).push(row(x.name, x.carried ? ' <span class="text-[10px] font-black text-blue-600"><i class="fa-solid fa-forward"></i> מפער קודם</span>' : '', x.sent, Number(v.credit) || 0, credTone(v), note));
+    const html = under => row(x.name, x.carried ? ' <span class="text-[10px] font-black text-blue-600"><i class="fa-solid fa-forward"></i> מפער קודם</span>' : '', x.sent, Number(v.credit) || 0, credTone(v), under);
+    if (note) issues.push(html(note)); else fine.push(html);
   });
   Object.values(cv.extras).forEach(v => issues.push(row(v.name, ' <span class="text-[10px] font-black text-slate-500">לא הוחזר</span>', 0, Number(v.credit) || 0, credTone(v), retCreditNoteHtml(v, 0, closedMonth))));
-  const n = fine.length;
-  const foldText = n === 1 ? (issues.length ? 'עוד מוצר אחד — זוכה במלואו' : 'המוצר זוכה במלואו') : (issues.length ? 'עוד ' + n + ' מוצרים — זוכו במלואם' : 'כל ' + n + ' המוצרים זוכו במלואם');
+  const n = fine.length, fold = n >= RET_FOLD_MIN;
+  const foldText = issues.length ? 'עוד ' + n + ' מוצרים — זוכו במלואם' : 'כל ' + n + ' המוצרים זוכו במלואם';
+  const fullNote = '<div class="text-[11px] font-black mt-0.5 leading-snug ' + retTone('emerald') + '"><i class="fa-solid fa-check" aria-hidden="true"></i> זוכה במלואו</div>';
   return '<div class="bg-slate-50 rounded-xl px-3 py-2 border border-slate-100">' +
     '<div class="flex items-center justify-between text-[11px] text-slate-400 font-black pb-1 border-b border-slate-100"><span>מוצר</span><span class="flex gap-2"><span class="w-12 text-center">הוחזרו</span><span class="w-12 text-center">זוכו</span></span></div>' +
     issues.join('') +
-    (n ? '<details class="ret-fold"><summary class="py-2 flex items-center justify-between gap-2"><span class="text-sm font-black text-emerald-700"><i class="fa-solid fa-circle-check"></i> ' + foldText + '</span>' +
-      '<span class="text-xs font-black text-blue-700 underline shrink-0"><span class="ret-fold-show">הצג</span><span class="ret-fold-hide">הסתר</span></span></summary>' + fine.join('') + '</details>' : '') +
+    (fold ? '<details class="ret-fold"><summary class="py-2 flex items-center justify-between gap-2"><span class="text-sm font-black text-emerald-700"><i class="fa-solid fa-circle-check"></i> ' + foldText + '</span>' +
+      '<span class="text-xs font-black text-blue-700 underline shrink-0"><span class="ret-fold-show">הצג</span><span class="ret-fold-hide">הסתר</span></span></summary>' + fine.map(f => f('')).join('') + '</details>'
+      : fine.map(f => f(fullNote)).join('')) +
     (deps.length ? '<div class="text-[11px] text-slate-400 font-bold pt-2">' + htmlEscape(deps.map(x => x.name + ' ×' + mtxQty(x.qty)).join(' · ')) + ' — פיקדון, לא נבדק בזיכוי</div>' : '') +
   '</div>';
 }

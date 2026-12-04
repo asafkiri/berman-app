@@ -22,7 +22,9 @@ if (!emulator || !/^127\.0\.0\.1:\d+$/.test(emulator)) throw Error('Only a local
 const { initializeTestEnvironment } = require('@firebase/rules-unit-testing');
 const sdk = require('firebase/firestore');
 const { doc, setDoc, getDoc, getDocs, deleteDoc, updateDoc, writeBatch, runTransaction, serverTimestamp, collection, query, orderBy } = sdk;
-const { runtime } = await import('./receipt-scan-harness.mjs');
+const { runtime, html } = await import('./receipt-scan-harness.mjs');
+// הגרסה של הדף שנבדק — האישור והרישום בענן נושאים את המספר שלו (עד v180 היה כתוב כאן 179 ביד)
+const V = Number((html.match(/const APP_VERSION = '(\d+)';/) || [])[1]);
 
 const RULES = fs.readFileSync(path.join(here, '..', 'firestore.rules'), 'utf8');
 const OPEN_RULES = "rules_version = '2';\nservice cloud.firestore { match /databases/{database}/documents { match /{document=**} { allow read, write: if request.auth != null; } } }\n";
@@ -205,7 +207,7 @@ test('האפליקציה: מחיקת החזרה לסל המחזור, ו"מחק �
   assert.deepEqual(await ids(env, 'returns'), ['b', 'c']);
   assert.deepEqual((await all(env, 'trash')).map(t => [t.collectionName, t.originalId, t.reason]), [['returns', 'a', 'delete-return']]);
   const pd = (await all(env, 'config')).find(x => x.id === 'deletePermit');
-  assert.equal(pd.v, 179); assert.ok(pd.at && typeof pd.at.toMillis === 'function', 'שעת השרת');
+  assert.equal(pd.v, V); assert.ok(pd.at && typeof pd.at.toMillis === 'function', 'שעת השרת');
   await p.run(`clearAllDocs('returns')`);
   assert.deepEqual(await ids(env, 'returns'), []);
   assert.equal((await all(env, 'trash')).length, 3);
@@ -299,7 +301,7 @@ test('האפליקציה: העותק רושם את הגרסה שלו (latestVers
   await seed(env, { 'config/app': { ledgerClosedThrough: '2026-09-30' } });
   const p = appPhone(env);
   assert.equal(await p.run('confirmCurrentCopy()'), true);
-  assert.deepEqual((await all(env, 'config')).find(x => x.id === 'app'), { id: 'app', ledgerClosedThrough: '2026-09-30', latestVersion: 179 });
+  assert.deepEqual((await all(env, 'config')).find(x => x.id === 'app'), { id: 'app', ledgerClosedThrough: '2026-09-30', latestVersion: V });
   // גרסה חדשה יותר כבר נפתחה מול הענן
   await env.withSecurityRulesDisabled(async ctx => { await updateDoc(doc(ctx.firestore(), ROOT + 'config/app'), { latestVersion: 185 }); });
   const stale = appPhone(env, { uid: 'phone-2' });
