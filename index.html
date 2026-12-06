@@ -99,6 +99,8 @@
       html.dark [data-paper-gate] .text-emerald-800, html.dark #gatePickModal .text-emerald-800 { color:#6ee7b7 !important; }
       html.dark [data-paper-gate] .text-blue-800 { color:#bfdbfe !important; }
       html.dark #gatePickModal .text-amber-700 { color:#fcd34d !important; }
+      /* v183: התיבה הירוקה שבראש מסך המאזן ("הכל מאוזן" / "אין מה לבקש מברמן", והיתרה לטובתך) — הכותרת והשורה במצב כהה */
+      html.dark [data-ledger-top] .text-emerald-800 { color:#6ee7b7 !important; }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-800 pb-28">
@@ -860,7 +862,7 @@ let sharedReceiptScanToken = null;
 
 let receivingDigitsMissTimer = null;
 let receivingDigitsMissNotified = '';
-const APP_VERSION = '182'; // עודף זיכוי שאין מה לבדוק בו ואין מה לבקש עליו הוא "לידיעה", לא "לטיפול": נייר זיכוי של החזרה שנקרא נכון (בלוק הסיכום וה"ביקורת" תואמים, או שעובד אישר), ואין לידו חוסר שהעודף יכול להיות במקומו — ההחזרה "זוכתה · עודף זיכוי", בירוק, בלי "לבדוק שהנייר נקרא נכון" ובלי שורה ב"לטיפול מול ברמן"
+const APP_VERSION = '184'; // סגירת חודש מול החשבונית אינה משנה לאיזו תעודה נייר שייך: המאזן החי יודע מה הניירות שמלפני תחילתו כבר זיכו (מהמאזן המלא), שני הכללים של 181 מכירים גם החזרות מחודש שנסגר, והכרעה בשוויון (128) נשארת גם אחרי סגירה נוספת. עד 183 סגירת נובמבר שלחה נייר של דצמבר להחזרה שכבר זוכתה, ו"יתרה לטובתך" ירדה
 // מאותחל לפני ההתחברות: גם נפילה מיידית לעבודה מקומית יכולה לצייר את המסך.
 let ledgerLoadingSources = null;
 let ledgerFailedSources = new Set();
@@ -3589,15 +3591,26 @@ function returnsBalance() {
   });
   return { shortUnits, overUnits, openDocs, n };
 }
+// v183: הבאנר מתעדכן במקום (כמו ההתראה העליונה): סגירת חודש נעשית מהמסך הזה בלי לצייר אותו מחדש, והיתרה לטובתך
+// שייכת למאזן החי — היא יורדת עם הסגירה, ולא נשארת כתובה למעלה עד הכניסה הבאה למסך.
+function refreshReturnsBalanceBanner() {
+  const el = document.getElementById('returnsBalanceBanner'); if (!el) return;
+  try { el.innerHTML = returnsBalanceBannerHtml(); } catch (e) { console.error('returns balance banner failed', e); }
+}
 function returnsBalanceBannerHtml() {
   const b = returnsBalance();
-  if (!(b.n > 0)) return '';
+  // v183: היתרה לטובתך (ledgerFavorBalanceText) — שורה בכל מצב של הבאנר, מתחת למה שלטיפול. כשאין באנר (שום החזרה לא
+  // אומתה ואין בה דבר פתוח) — באנר משלה. בירוק היא במקום "אין יחידות פתוחות בזיכוי", עם מה שהיא אומרת.
+  const fav = ledgerFavorBalanceText();
+  const favLine = fav ? '<div data-favor-balance class="text-sm font-black mt-1.5">' + htmlEscape(fav) + '</div>' : '';
+  const favNote = '<div class="text-xs text-white/90 mt-1">' + LEDGER_FAVOR_BALANCE_NOTE + '</div>';
+  if (!(b.n > 0)) return fav ? '<div class="bg-emerald-500 text-white rounded-2xl p-4 mb-3 shadow-md"><div data-favor-balance class="font-black text-lg flex items-center gap-2"><i class="fa-solid fa-scale-balanced"></i> ' + htmlEscape(fav) + '</div>' + favNote + '</div>' : '';
   const docs = b.openDocs === 1 ? 'בתעודה אחת' : 'ב-' + b.openDocs + ' תעודות';
   // v141: חוסר שרק הניירות מראים (המאזן מחזיק את התעודה) — אין "העבר להחזרה הבאה": מבקשים מהנהג
   const carry = returns.some(r => r && r.credited && !((ledgerDocStatus(r.id) || {}).byPapers) && returnsDiscrepancyInfo(r).open && returnsDiscrepancyInfo(r).shortUnits > 0);
-  if (b.shortUnits > 0) return '<div class="bg-rose-600 text-white rounded-2xl p-4 mb-3 shadow-md"><div class="font-black text-lg flex items-center gap-2"><i class="fa-solid fa-scale-unbalanced"></i> חסר זיכוי על ' + b.shortUnits + ' יח׳ ' + docs + '</div><div class="text-xs text-white/90 mt-1">יחידות שהחזרת והספק טרם זיכה' + (b.overUnits > 0 ? ' · ועוד ' + b.overUnits + ' יח׳ שזוכו בעודף' : '') + (carry ? ' — פתח את התעודה כדי להעביר אותן להחזרה הבאה' : ' — לבקש זיכוי מהנהג; הפירוט בכרטיס ההחזרה') + '</div></div>';
-  if (b.overUnits > 0) return '<div class="bg-blue-600 text-white rounded-2xl p-4 mb-3 shadow-md"><div class="font-black text-lg flex items-center gap-2"><i class="fa-solid fa-scale-unbalanced-flip"></i> זוכו ' + b.overUnits + ' יח׳ יותר ממה שהחזרת</div><div class="text-xs text-white/90 mt-1">הספק זיכה על יחידות שלא הוחזרו ' + docs + ' — בדוק את התעודה</div></div>';
-  return '<div class="bg-emerald-500 text-white rounded-2xl p-4 mb-3 shadow-md"><div class="font-black text-lg flex items-center gap-2"><i class="fa-solid fa-scale-balanced"></i> כל מה שהחזרת זוכה ✓</div><div class="text-xs text-white/90 mt-1">אין יחידות פתוחות בזיכוי</div></div>';
+  if (b.shortUnits > 0) return '<div class="bg-rose-600 text-white rounded-2xl p-4 mb-3 shadow-md"><div class="font-black text-lg flex items-center gap-2"><i class="fa-solid fa-scale-unbalanced"></i> חסר זיכוי על ' + b.shortUnits + ' יח׳ ' + docs + '</div><div class="text-xs text-white/90 mt-1">יחידות שהחזרת והספק טרם זיכה' + (b.overUnits > 0 ? ' · ועוד ' + b.overUnits + ' יח׳ שזוכו בעודף' : '') + (carry ? ' — פתח את התעודה כדי להעביר אותן להחזרה הבאה' : ' — לבקש זיכוי מהנהג; הפירוט בכרטיס ההחזרה') + '</div>' + favLine + '</div>';
+  if (b.overUnits > 0) return '<div class="bg-blue-600 text-white rounded-2xl p-4 mb-3 shadow-md"><div class="font-black text-lg flex items-center gap-2"><i class="fa-solid fa-scale-unbalanced-flip"></i> זוכו ' + b.overUnits + ' יח׳ יותר ממה שהחזרת</div><div class="text-xs text-white/90 mt-1">הספק זיכה על יחידות שלא הוחזרו ' + docs + ' — בדוק את התעודה</div>' + favLine + '</div>';
+  return '<div class="bg-emerald-500 text-white rounded-2xl p-4 mb-3 shadow-md"><div class="font-black text-lg flex items-center gap-2"><i class="fa-solid fa-scale-balanced"></i> כל מה שהחזרת זוכה ✓</div>' + (fav ? favLine + favNote : '<div class="text-xs text-white/90 mt-1">אין יחידות פתוחות בזיכוי</div>') + '</div>';
 }
 // ===== v78: החזרת פריטים מתעודת חזרות לרשימת החזרות הפתוחה =====
 // הספק זיכה פחות יחידות ממה שהוחזר והבטיח להשלים בהחזרה הבאה: אותם מוצרים
@@ -16744,8 +16757,12 @@ function ledgerDeliveriesSince(recs, day, asOf) {
 // והחדשה). שורה שהמוצר שלה לא בהחזרה — לחוסר באותו מוצר בקליטה. חיוב — כל שורה לעודף
 // באותו מוצר בקליטה. נייר קטן שכל שורותיו הן בדיוק חוסר שעוד לא זוכה בקליטה — לקליטה.
 // base: ledgerDocBase; others: ניירות שכבר שויכו (קיבולת ותפקיד "ראשי"); all: כל הניירות הנספרים.
-function paperAttach(p, base, others, all, start) {
+// start — תחילת המאזן החי (בשוויון, החזרה מתוך התקופה קודמת). known (v184) — מאיזה יום הניירות של כל החזרה ידועים
+// (ב-others): החזרה מלפניו נראית "בלי נייר" גם כשזוכתה. בלעדיו — start, כמו עד 183.
+function paperAttach(p, base, others, all, start, known) {
   const day = String(p.docDay || '');
+  const knownFrom = known || start;
+  const isKnown = d => !knownFrom || !!(d && d.day >= knownFrom);
   const rows = (Array.isArray(p.rows) ? p.rows : []).map((r, i) => ({ i, k: paperRowKey(r).key, q: Number(r && r.qty) || 0 }));
   const rets = base.filter(d => d.type === 'return'), recs = base.filter(d => d.type === 'receipt');
   const r3 = n => Math.round((Number(n) || 0) * 1000) / 1000;
@@ -16951,15 +16968,17 @@ function paperAttach(p, base, others, all, start) {
     // שתי שורות שלמות כשנשאר משהו בלי הסבר — אז הנייר נזקף ל-2.12 לבדה ("עודף … (החזרת 1, זוכו 3)"), וההחזרה מ-30.11
     // נשארה "ממתינה לאימות זיכוי" בכרטיס שלה, אף שהמאזן כבר קיזז אותה מול העודף (הקיזוז לפי מוצר, מהישנה לחדשה).
     // עכשיו (spill), כשאין more: לראשית לא חסר כלום (אז העודף אינו החלפה בה), כל מה שבנייר מעבר למה שנשלח בה הוא במוצרים
-    // שלה, וכל החזרה מהשבועיים שעוד ממתינה (בלי נייר ובלי זיכוי רשום, בתקופת המאזן, לא late) ופתוחה במוצר כזה נכנסת כולה
-    // בעודף, כולן יחד — הנייר זיכה גם אותן, ומה שנשאר מהעודף נשאר על הראשית כמו קודם ("החזרת 1, זוכו 2"). החזרה כזו
-    // שלא נכנסת כולה (יש בה מוצר אחר, או יותר ממה שבעודף) — לא מנחשים, כמו עד 180: רק הקיזוז של המאזן.
+    // שלה, וכל החזרה מהשבועיים שעוד ממתינה (בלי נייר ובלי זיכוי רשום, לא late, ומהימים שהניירות שלהם ידועים — isKnown)
+    // ופתוחה במוצר כזה נכנסת כולה בעודף, כולן יחד — הנייר זיכה גם אותן, ומה שנשאר מהעודף נשאר על הראשית כמו קודם
+    // ("החזרת 1, זוכו 2"). החזרה כזו שלא נכנסת כולה (יש בה מוצר אחר, או יותר ממה שבעודף) — לא מנחשים, כמו עד 180: רק
+    // הקיזוז של המאזן. v184: "ידועים" — מתחילת המאזן כולו, גם בחודש שנסגר מול החשבונית (עד 183: רק בתקופת המאזן החי, ואז
+    // סגירת נובמבר החזירה את ההחזרה מ-30.11 ל"ממתינה" והעודף בכרטיס של 2.12 חזר ל-2).
     let spill = null;
     if (!more && !Object.keys(holes).length && Object.keys(extra).length && Object.keys(extra).every(k => covered.has(k))) {
       const cs = coverCands(R).filter(c => Object.keys(c.open).some(k => extra[k] > 0));
       const sum = {};
       cs.forEach(c => Object.keys(c.open).forEach(k => { sum[k] = r3((sum[k] || 0) + c.open[k]); }));
-      const waiting = c => !c.noShared && !!inRange(c.d) && !onRet[c.id];
+      const waiting = c => !c.noShared && isKnown(c.d) && !onRet[c.id];
       if (cs.length && cs.every(waiting) && Object.keys(sum).every(k => sum[k] <= (extra[k] || 0))) spill = { members: cs.map(c => ({ id: c.id, alloc: c.open })), loose: {} };
     }
     // שורה שהולכת להחזרה אחרת, או שנשארת בשביל החלפה באחת מהן — אינה החלפה בראשית
@@ -17026,8 +17045,10 @@ function paperAttach(p, base, others, all, start) {
       // - כמות מעבר למה שפתוח (או מוצר שלא פתוח באף אחת) — רק כשאחרי הנייר לא נשאר שום דבר פתוח באף החזרה מהשבועיים:
       //   אז זה עודף ולא יכול להיות החלפה של מוצר אחר, והוא נשאר כשורה בלי שיוך (לחוסר בקליטה, או "עודף זיכוי").
       // - לא החזרה שהזיכוי שלה כבר רשום (אומתה ידנית, קישור זיכוי, שורה שהועברה) — בשבילה השאלה קיימת (v130: לא לספור
-      //   פעמיים); לא החזרה מלפני תחילת המאזן (שם התשובה מוציאה את הנייר מהמאזן); ולא החזרה שנייר שלה זיכה מוצר שלא נשלח
-      //   בה או יותר ממה שנשלח — מה ש"פתוח" בה הוא אולי מוצר שהוחלף, ולא חוסר.
+      //   פעמיים); לא החזרה מלפני הימים שהניירות שלהם ידועים (isKnown: לפני תחילת המאזן כולו אי אפשר לדעת מה כבר זוכה
+      //   בה. v184: חודש שנסגר מול החשבונית ידוע — עד 183 כל החזרה מלפני תחילת המאזן החי נחשבה כזו, וסגירת חודש הפכה
+      //   נייר שכבר שויך לשאלה); ולא החזרה שנייר שלה זיכה מוצר שלא נשלח בה או יותר ממה שנשלח — מה ש"פתוח" בה הוא אולי
+      //   מוצר שהוחלף, ולא חוסר.
       // - לא החזרה מאותו יום שנשלחה אחרי שהנהג כבר היה (late) — היא לא על הנייר, ולא נספרת כאן כ"פתוחה".
       // "ראשי" — כמו תמיד: בהחזרה שעוד אין לה תעודת זיכוי, כשהנייר מזכה לפחות חצי מהמוצרים שלה.
       if (ask) {
@@ -17035,7 +17056,7 @@ function paperAttach(p, base, others, all, start) {
           .sort((a, b) => a.day.localeCompare(b.day) || tsOf(a) - tsOf(b));
         const need = needOf(rows.filter(r => !findRec(r, -1))), keys = Object.keys(need);
         const gapOf = (d, k) => { const x = d.rows[k]; return x && x.sent > 0 ? Math.max(0, r3(x.sent - x.cred - onPaper(d, k))) : 0; };
-        const settled = d => d.credited || Object.keys(d.links || {}).length > 0 || carried(d) || (!!start && d.day < start);
+        const settled = d => d.credited || Object.keys(d.links || {}).length > 0 || carried(d) || !isKnown(d);
         // נייר של ההחזרה שיש בו שורה (או חלק ממנה) בלי שיוך, או שזיכה בה מוצר ביותר ממה שנשלח
         const swapMaybe = d => Object.keys(onRet[d.id] || {}).some(k => r3(onRet[d.id][k] - ((d.rows[k] && d.rows[k].sent) || 0)) > 0)
           || (others || []).some(o => paperReturnsOf(o).some(x => x.id === d.id) && (Array.isArray(o.rows) ? o.rows : []).some((r, i) => r && paperRowSplit(o, i).some(t => !t.type)));
@@ -17116,6 +17137,31 @@ function paperLedger(opts) {
   const smallIn = papers.filter(p => states[p.id] === 'in-receipt' && p.kind === 'delivery' && p.small === true && p.docDay && Array.isArray(p.rows))
     .map(p => { const n = paperNumbers(p).find(x => recOfNum.has(x)); return n ? { ...p, recId: recOfNum.get(n) } : null; }).filter(Boolean);
   const placed = [], orphans = [], asks = {}, askWhy = {}, askRecs = {};
+  // ===== v184: המאזן החי יודע מה הניירות שמלפני תחילתו כבר זיכו =====
+  // אחרי חודש שנסגר מול החשבונית המאזן החי מתחיל ב-1 לחודש, והניירות של החודש הסגור אינם נספרים בו. אבל לשיוך הוא רואה גם
+  // את ההחזרות של שלושת השבועות שלפני (baseWide) — ובלי הניירות שלהן כל אחת מהן נראתה "עוד לא זוכתה": נייר של החודש החדש
+  // נמשך להחזרה שכבר זוכתה בחודש הסגור ויצא מהמאזן, וההחזרה שהוא באמת זיכה חזרה ל"ממתינה לתעודת זיכוי" (6.12.2026, על
+  // הגיבוי של בעל העסק: סגירת נובמבר שולחת את הנייר 97836 מ-3.12 להחזרה מ-28.11, שזוכתה בנייר 97623).
+  // opts.pre — הניירות כפי שהמאזן המלא שיבץ אותם (ledgerPre); כאן משמשים רק אלה שמלפני start. הם לא נספרים; הם רק תופסים
+  // את המקום שלהם (others של paperAttach: קיבולת בהחזרות ובקליטות, ומי כבר "ראשי"), כך שהשיוך של ניירות התקופה זהה לזה
+  // של המאזן המלא. known — מאיזה יום הניירות של כל החזרה ידועים: תחילת המאזן המלא (opts.knownFrom); בלעדיו — start.
+  const pre = (opts.pre || []).filter(p => String(p.docDay || '') < start);
+  const known = opts.knownFrom || start;
+  // beyond — נייר של התקופה שכולו שייך לתעודות שמלפניה (על הגיבוי: 97696 מ-1.12, השורה האחרונה של ההחזרה מ-28.11): יוצא
+  // מהמאזן ("outside") ואינו נספר, אבל המקום שתפס בתעודות ההן תפוס — אחרת הנייר הבא רואה אותן פתוחות ונמשך אליהן
+  const beyond = [];
+  const others = () => pre.length || beyond.length ? pre.concat(beyond, placed) : placed;
+  // ===== v184: בשוויון — התחילה שהייתה בתוקף בתקופה של הנייר עצמו =====
+  // "בשוויון, החזרה מתוך תקופת המאזן קודמת להחזרה מלפניה" (128) נמדד מול תחילת המאזן החי, והמאזן המלא שיבץ כך את כל
+  // הניירות לפי התחילה של עכשיו (tieStart). לכן סגירה של חודש נוסף ביטלה הכרעה כזו בנייר ישן — שתי ההחזרות כבר "מלפני" —
+  // והוא חזר ל"מתאים לכמה החזרות", גם בסיכום של חודש שכבר נסגר. opts.tieStarts — כל הימים שבהם המאזן החי התחיל (אחרי כל
+  // סגירה שנרשמה, ועכשיו: ledgerTieStarts); לכל נייר — האחרון שאינו אחרי היום שלו, ולנייר שמלפני כולם — תחילת המאזן הזה.
+  // בלי רשימה (המאזן החי: כל הניירות שלו מאותה תקופה) — start, כמו תמיד. (opts.tieStart, תחילת המאזן החי, נשאר למה
+  // שנחשב "חודש שנסגר" בהחלטה על עודף "לידיעה" — למטה.)
+  const ties = (opts.tieStarts || []).slice().sort();
+  const tieOf = p => ties.filter(b => b <= String(p.docDay || '')).pop() || start;
+  // השיוך של נייר, מול כל מה שכבר שובץ (גם מה שמחוץ למאזן הזה: pre, beyond)
+  const attach = q => paperAttach(q, baseWide, others(), real, tieOf(q), known);
   const outside = t => t && t.type && !byId.has(t.type + ':' + t.id) && byIdWide.has(t.type + ':' + t.id);
   const exists = t => !t || !t.type || byIdWide.has(t.type + ':' + t.id);
   // v181: נייר שנעצר על "לאיזו החזרה?" נבדק שוב בסוף, אחרי שכל שאר הניירות שויכו (asked): נייר שסוגר בדיוק את מה שנשאר
@@ -17128,7 +17174,7 @@ function paperLedger(opts) {
     // v130: המשתמש בחר את ההחזרה; התפקיד (ראשי/משלים) מחושב מחדש לפי הכיסוי — שיוך שנשמר בגרסה קודמת
     // יכול לשאת "משלים" בגלל נייר חיוב סמוך (כלל שהוסר), ואז היה מסתיר שורה חסרה או מאפשר תיקון שגוי
     if (!again && at && at.type === 'return') {
-      const re = paperAttach({ ...p, forReturnId: at.id, userPick: true }, baseWide, placed, real, opts.tieStart || start);
+      const re = attach({ ...p, forReturnId: at.id, userPick: true });
       if (re.type === 'return' && re.id === at.id && re.role !== at.role) at = { ...at, role: re.role };
       // v150: וגם התפקיד בכל החזרה נוספת שהנייר זיכה
       if (re.type === 'return' && re.id === at.id && Array.isArray(at.also) && at.also.length) {
@@ -17136,8 +17182,8 @@ function paperLedger(opts) {
         if (also.some((x, i) => x !== at.also[i])) at = { ...at, also };
       }
     }
-    // tieStart: מאזן מלא (סטטוס תעודות, מרכזת) משבץ בדיוק כמו המאזן החי, גם כשהוא מתחיל לפניו
-    if (!at) at = paperAttach(p, baseWide, placed, real, opts.tieStart || start);
+    // tieOf: מאזן מלא (סטטוס תעודות, מרכזת) משבץ בדיוק כמו המאזן החי, גם כשהוא מתחיל לפניו
+    if (!at) at = attach(p);
     if (at.ask) {
       const all = (Array.isArray(at.ask) ? at.ask : []).filter(id => byIdWide.has('return:' + id));
       // כל המועמדות מלפני תחילת המאזן — הנייר שייך לשם; לא נספר כאן כזיכוי בלי שיוך.
@@ -17156,7 +17202,7 @@ function paperLedger(opts) {
       at = { ...at, ask: undefined };
     }
     // v150: נייר שזיכה גם החזרה מתוך התקופה — נספר בה (רק החלק של ההחזרה שמלפני התקופה בחוץ)
-    if (outside(at) && !paperReturnsOf({ attach: at }).some(x => byId.has('return:' + x.id))) { states[p.id] = 'outside'; return; }
+    if (outside(at) && !paperReturnsOf({ attach: at }).some(x => byId.has('return:' + x.id))) { states[p.id] = 'outside'; beyond.push({ ...p, attach: at }); return; }
     // v130 (סבב 5): נייר זיכוי שנצמד לחוסר שמקורו בנייר "ת.משלוח" קטן, כשלאותו מוצר ובאותה כמות כבר רשום זיכוי
     // במקום אחר (חוסר שסומן "התקבל בזיכוי", או החזרה שזוכתה) — לא ברור על מה הוא: לא נספר עד שבוחרים
     if (p.kind === 'credit' && !(p.attach && p.attach.by === 'user')) {
@@ -17178,11 +17224,11 @@ function paperLedger(opts) {
     }
     // שורה של חוסר בקליטה מלפני תחילת המאזן — לא נספרת כאן; שאר הנייר כן
     const rowTargets = (Array.isArray(at.rowTargets) ? at.rowTargets : []).map(t => t && outside(t) ? { ...t, outside: true } : t);
-    if (rowTargets.length && rowTargets.every(t => t && t.outside)) { states[p.id] = 'outside'; return; }
+    if (rowTargets.length && rowTargets.every(t => t && t.outside)) { states[p.id] = 'outside'; beyond.push({ ...p, attach: { ...at, rowTargets } }); return; }
     placed.push({ ...p, attach: { ...at, rowTargets } });
   };
   real.forEach(p => place(p, null));
-  asked.forEach(h => { const re = paperAttach(h.p, baseWide, placed, real, opts.tieStart || start); place(h.p, re && re.fill && !re.ask ? re : h.at); });
+  asked.forEach(h => { const re = attach(h.p); place(h.p, re && re.fill && !re.ask ? re : h.at); });
   // נייר ששויך במעבר השני חוזר למקומו: placed נשאר בסדר של real (יום, מספר, שעת צילום), כמו תמיד
   if (asked.length) { const ord = new Map(real.map((p, i) => [p.id, i])); placed.sort((a, b) => ord.get(a.id) - ord.get(b.id)); }
   const declared = papers.filter(p => states[p.id] === 'counted' && p.kind === 'declared');
@@ -18046,6 +18092,7 @@ function ledgerSourceLoaded(name) {
   refreshOpenIssuesBanner();
   refreshPendingReturnsBanner(); // v152
   refreshBackupReturnsCard(); // v178
+  refreshReturnsBalanceBanner(); // v183
   if (currentView === 'ledger') rerender();
 }
 function ledgerSourceFailed(name, error) {
@@ -18053,6 +18100,7 @@ function ledgerSourceFailed(name, error) {
   ledgerFailedSources.add(name);
   refreshOpenIssuesBanner();
   refreshPendingReturnsBanner(); // v152
+  refreshReturnsBalanceBanner(); // v183: בלי מקור — אין מסקנה על היתרה לטובתך, והיא יורדת מהבאנר
   if (currentView === 'ledger') rerender();
 }
 const PAPER_RESULTS_KEY = 'bm_paper_results_v1';   // תוצאות ששולמו ועוד לא אושרו בענן (וחודש אחרי)
@@ -18067,18 +18115,64 @@ function currentLedgerStart() {
 }
 function currentLedger() {
   // מצבת מחיקה (נייר שנמחק לסל) אינה נייר — לא נספרת ולא מסתירה צילום חדש באותו מספר
-  if (!ledgerCache) ledgerCache = paperLedger({ recs: receipts, rets: returns, papers: papers.filter(p => p && !p.deleted).concat(paperPendingLocal()), from: currentLedgerStart(), closedThrough: ledgerClosedThrough, asOf: todayStr() });
+  if (!ledgerCache) ledgerCache = paperLedger({ recs: receipts, rets: returns, papers: papers.filter(p => p && !p.deleted).concat(paperPendingLocal()), from: currentLedgerStart(), closedThrough: ledgerClosedThrough, asOf: todayStr(), ...ledgerPre(ledgerLiveStart()) });
   return ledgerCache;
+}
+// v184: מה שהמאזן החי צריך לדעת על מה שלפניו (paperLedger, opts.pre ו-opts.knownFrom): הניירות כפי שהמאזן המלא שיבץ
+// אותם (fullLedger, שמור — אותו חישוב משמש גם את הכרטיסים), ומאיזה יום הם ידועים (תחילת המאזן המלא). גם ל"מה תעשה
+// סגירה" (ledgerOpenRemovedBy): השיוך של נייר במאזן המלא אינו תלוי בסגירה שאחריו. כשהמאזן החי מתחיל בתחילת המאזן — כלום.
+// וכשאין אף נייר מלפניו — המאזן המלא לא מחושב בשביל זה, אבל היום ידוע: גם "להחזרה הזו לא הגיע נייר" הוא ידיעה.
+function ledgerPre(liveStart) {
+  if (!liveStart || !(liveStart > ledgerFrom)) return {};
+  const any = papers.filter(p => p && !p.deleted).concat(paperPendingLocal()).some(p => String(p.docDay || '') < liveStart);
+  return { pre: any ? fullLedger().placed : [], knownFrom: ledgerFrom };
+}
+// v184: הימים שבהם המאזן החי התחיל — אחרי כל סגירה שנרשמה (ledgerClosedHistory), אחרי הסגירה של עכשיו, והתחילה של עכשיו.
+// למאזן המלא (paperLedger, opts.tieStarts): כל נייר מוכרע בשוויון לפי התחילה שהייתה בתוקף בתקופה שלו.
+function ledgerTieStarts() {
+  return ledgerClosedHistory.concat(ledgerClosedThrough ? [ledgerClosedThrough] : []).map(d => ledgerAddDays(d, 1)).concat([ledgerLiveStart()]);
 }
 // v128: היום שבו המאזן החי מתחיל — אחרי חודש שנסגר, או מהקליטה הישנה ביותר שנטענה (100)
 function ledgerLiveStart() { const from = currentLedgerStart(); return ledgerClosedThrough && ledgerClosedThrough >= from ? ledgerAddDays(ledgerClosedThrough, 1) : from; }
-// v128: מאזן מלא — מתחילת המאזן, בלי חודש סגור, ומשבץ ניירות בדיוק כמו המאזן החי (tieStart). ממנו הסטטוס
-// של כל תעודה ונייר בהיסטוריה: תעודה שנייר סגר נשארת סגורה גם אחרי שהחודש שלה נסגר, וגם כשחלון 100
-// הקליטות זז. המאזן החי (currentLedger) — למה שעוד לטיפול.
+// v128: מאזן מלא — מתחילת המאזן, בלי חודש סגור, ומשבץ ניירות בדיוק כמו המאזן החי (tieStart; v184: tieStarts — כל נייר
+// לפי התחילה שהייתה בתוקף בתקופה שלו). ממנו הסטטוס של כל תעודה ונייר בהיסטוריה: תעודה שנייר סגר נשארת סגורה גם אחרי
+// שהחודש שלה נסגר, וגם כשחלון 100 הקליטות זז. המאזן החי (currentLedger) — למה שעוד לטיפול.
 function fullLedger() {
-  if (!ledgerFullCache) ledgerFullCache = paperLedger({ recs: receipts, rets: returns, papers: papers.filter(p => p && !p.deleted).concat(paperPendingLocal()), from: ledgerFrom, asOf: todayStr(), tieStart: ledgerLiveStart() });
+  if (!ledgerFullCache) ledgerFullCache = paperLedger({ recs: receipts, rets: returns, papers: papers.filter(p => p && !p.deleted).concat(paperPendingLocal()), from: ledgerFrom, asOf: todayStr(), tieStart: ledgerLiveStart(), tieStarts: ledgerTieStarts() });
   return ledgerFullCache;
 }
+// ===== v183: "יתרה לטובתך" — מה שזוכה מעבר למה שהוחזר, כתוב במפורש בראש ההיסטוריה ובראש מסך המאזן =====
+// 6.12.2026, בעל העסק, אחרי 182: "במאזן למעלה אמור להיות רשום לי שאני במאזן חיובי של 1 פיתה חמשייה … זה כן אמור להיות
+// רשום". ב-182 העודף שהוא "לידיעה" (favor) ירד מהשורות העליונות: בראש ההיסטוריה נשאר "כל מה שהחזרת זוכה ✓ · אין יחידות
+// פתוחות בזיכוי", ובמסך המאזן "הכל מאוזן … יש עודף זיכוי לטובתך — הפירוט ב'לידיעה' למטה" — בלי המוצר ובלי הכמות.
+// מעכשיו כתוב: "יתרה לטובתך: ברמן אסלי 5 פיתות ×1". תצוגה בלבד — שום חישוב לא השתנה, ושום דבר לא נכתב:
+//   · רק עודפים שהם "לידיעה" (favor, paperLedger). עודף שעוד צריך לבדוק נשאר במשפט האדום שלו, ולא נקרא "יתרה".
+//   · מהמאזן החי, אחרי הקיזוז שלו: עודף שהתקזז מול חוסר באותו מוצר כבר איננו, וממה שהתקזז בחלקו — רק מה שנשאר.
+//   · המאזן החי מתחיל אחרי החודש שנסגר מול החשבונית, ולכן היתרה לא עוברת לחודש הבא (כך ביקש בעל העסק).
+// lg — מאזן שכבר חושב (מסך המאזן). בלעדיו — המאזן החי, ורק כשכל המקורות נטענו (v139: בלי מסקנה על חצי מהנתונים).
+// מחזיר [{ key, name, units }] — שורה לכל מוצר, בסדר של המאזן.
+function ledgerFavorBalance(lg) {
+  if (!lg) { if (!ledgerSourcesReady()) return []; try { lg = currentLedger(); } catch (e) { return []; } }
+  const out = [], at = {};
+  (lg.items || []).forEach(it => {
+    const u = Number(it.units) || 0;
+    if (!it.favor || !(u > 0)) return;
+    if (at[it.key] == null) { at[it.key] = out.length; out.push({ key: it.key, name: (lg.products[it.key] && lg.products[it.key].name) || String(it.key || '').replace(/^code_/, ''), units: 0 }); }
+    const row = out[at[it.key]];
+    row.units = Math.round((row.units + u) * 1000) / 1000;
+  });
+  return out;
+}
+// "יתרה לטובתך: ברמן אסלי 5 פיתות ×1" — עד ארבעה מוצרים בשמם; יותר מזה — שלושה, ו"ועוד N מוצרים (M יח׳)". בלי יתרה — ריק.
+function ledgerFavorBalanceText(lg) {
+  const list = ledgerFavorBalance(lg);
+  if (!list.length) return '';
+  const shown = list.length > 4 ? list.slice(0, 3) : list, rest = list.slice(shown.length);
+  return 'יתרה לטובתך: ' + shown.map(x => x.name + ' ×' + mtxQty(x.units)).join(', ') +
+    (rest.length ? ' ועוד ' + rest.length + ' מוצרים (' + mtxQty(rest.reduce((a, x) => a + x.units, 0)) + ' יח׳)' : '');
+}
+// מה היתרה אומרת — מתחת לשורה, כשאין שום דבר לטיפול
+const LEDGER_FAVOR_BALANCE_NOTE = 'ברמן זיכתה יותר ממה שהחזרת. אם יחסר זיכוי על אותו מוצר, זה יתקזז לבד.';
 function paperDocId(number, captureId) { const n = receiptPaperNumber(number); return n ? 'paper_' + n : 'paper_cap_' + String(captureId || '').replace(/[^a-zA-Z0-9_-]/g, '_'); }
 // התור המקומי. כל שינוי הוא קריאה-שינוי-כתיבה של רשומה אחת בלי המתנה באמצע (paperPatchLocal),
 // כך שסנכרון שרץ ברקע אינו דורס תוצאה חדשה, תיקון או מחיקה שנשמרו בזמן שחיכה לענן.
@@ -20239,7 +20333,9 @@ function renderLedger() {
   const main = lg.items.filter(i => (i.state === 'problem' || i.state === 'question' || i.kind === 'needsAttach') && !ledgerVanishedHides(i, vanished));
   const pending = lg.items.filter(i => i.state === 'pending' && i.kind !== 'needsAttach'), info = lg.items.filter(i => i.state === 'info');
   // v182: עודף זיכוי "לידיעה" (favor) — כשאין שום דבר לטיפול, המשפט הירוק אומר שהוא שם ("תואם" לא היה נכון)
-  const favorN = info.filter(i => i.favor).length;
+  // v183: … ואומר אותו במפורש — "יתרה לטובתך: המוצר ×הכמות" (ledgerFavorBalanceText), וגם כשיש דברים לטיפול (מתחתם).
+  // עם יתרה הכותרת היא "אין מה לבקש מברמן", לא "הכל מאוזן": המאזן לטובת החנות, לא מאוזן.
+  const fav = ledgerFavorBalanceText(lg);
   const recent = all.filter(p => p.kind !== 'declared').slice().sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0)).slice(0, ledgerShowAll ? 200 : 12);
   const answers = all.filter(p => p.kind === 'declared' && lg.states[p.id] !== 'superseded');
   const paperRow = p => {
@@ -20261,9 +20357,11 @@ function renderLedger() {
       '<div class="text-xs text-slate-500 font-bold mt-0.5">מה שחויב וזוכה בניירות, מול מה שנקלט והוחזר — מ-' + htmlEscape(ledgerDayShort(lg.start)) + (ledgerClosedThrough && lg.start === closedStart ? ' · עד ' + htmlEscape(ledgerDayShort(ledgerClosedThrough)) + ' נסגר מול החשבונית' : '') + '</div>' +
       (limited ? '<div class="text-[11px] text-amber-700 font-bold mt-0.5">מוצגות 100 הקליטות האחרונות, ולכן המאזן מתחיל ב-' + htmlEscape(ledgerDayShort(lg.start)) + '.</div>' : '') + '</div>' +
       '</div>' + // v126: צילום — בכפתור שבפס העליון, כמו בכל מסך
-    (main.length || conflicts.length || vanished.length ? '<div class="space-y-2 mb-4">' + vanished.map(ledgerVanishedCardHtml).join('') + conflicts.map(ledgerConflictCardHtml).join('') + main.map(it => ledgerItemCardHtml(it, lg, all)).join('') + '</div>'
-      : '<div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-center mb-4"><div class="text-emerald-800 font-black"><i class="fa-solid fa-circle-check"></i> הכל מאוזן</div><div class="text-xs text-emerald-700 font-bold mt-1">' +
-        (favorN ? 'אין מה לבקש מברמן. יש עודף זיכוי לטובתך — הפירוט ב"לידיעה" למטה.' : 'כל מה שחויב וזוכה תואם למה שנקלט והוחזר.') + '</div></div>') +
+    (main.length || conflicts.length || vanished.length ? '<div class="space-y-2 mb-4">' + vanished.map(ledgerVanishedCardHtml).join('') + conflicts.map(ledgerConflictCardHtml).join('') + main.map(it => ledgerItemCardHtml(it, lg, all)).join('') + '</div>' +
+        (fav ? '<div data-ledger-top class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 mb-4"><div data-favor-balance class="text-emerald-800 font-black text-sm">' + htmlEscape(fav) + '</div><div class="text-[11px] text-emerald-700 font-bold mt-0.5">הפירוט ב"לידיעה" למטה.</div></div>' : '')
+      : '<div data-ledger-top class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-center mb-4"><div class="text-emerald-800 font-black"><i class="fa-solid fa-circle-check"></i> ' + (fav ? 'אין מה לבקש מברמן' : 'הכל מאוזן') + '</div>' +
+        (fav ? '<div data-favor-balance class="text-emerald-800 font-black mt-1">' + htmlEscape(fav) + '</div>' : '') +
+        '<div class="text-xs text-emerald-700 font-bold mt-1">' + (fav ? LEDGER_FAVOR_BALANCE_NOTE + ' הפירוט ב"לידיעה" למטה.' : 'כל מה שחויב וזוכה תואם למה שנקלט והוחזר.') + '</div></div>') +
     (pending.length ? '<details class="mb-3"><summary class="font-black text-sm text-slate-600 cursor-pointer px-1 py-3">ממתין (' + pending.length + ')</summary><div class="space-y-2 mt-2">' + pending.map(it => ledgerItemCardHtml(it, lg, all)).join('') + '</div></details>' : '') +
     (info.length ? '<details class="mb-3"><summary class="font-black text-sm text-slate-600 cursor-pointer px-1 py-3">לידיעה (' + info.length + ')</summary><div class="space-y-2 mt-2">' + info.map(it => ledgerItemCardHtml(it, lg, all)).join('') + '</div></details>' : '') +
     '<div class="bg-white border border-slate-200 rounded-2xl p-3 mb-3"><div class="font-black text-slate-700 mb-1">ניירות אחרונים</div>' +
@@ -20740,6 +20838,7 @@ function paperCardInHistory(p, lg, all, isOpenCard) {
 function refreshLedgerBar() {
   refreshOpenIssuesBanner();
   refreshPendingReturnsBanner(); // v152: גם הבאנר של ההחזרות — במקום, בלי לצייר את המסך מחדש
+  refreshReturnsBalanceBanner(); // v183: וגם מאזן הזיכויים שבראש ההיסטוריה (היתרה לטובתך)
   const el = document.getElementById('ledgerBar'); if (!el) return;
   // v126: המקום האחד לכל נייר מהנהג — באותו מקום בכל מסך עבודה (גם בקליטה, במאזן ובמסך הניירות)
   const show = ['receiving', 'returns', 'manage', 'receiptsHistory', 'ledger', 'paperIntake'].indexOf(currentView) !== -1;
@@ -22720,7 +22819,7 @@ function renderReceiptsHistory() {
   ].sort((a, b) => b.ts - a.ts);
   const items = combined.map(x => x.html).join('');
   const recBalBanner = receiptsBalanceBannerHtml();
-  app.innerHTML = head + filterBar + recBalBanner + returnsBalanceBannerHtml() + receiptsRangeHtml() + '<div class="space-y-2.5 pb-6">' + (items || '<div class="text-center text-slate-400 py-8">אין תעודות במסנן הזה</div>') + '</div>';
+  app.innerHTML = head + filterBar + recBalBanner + '<div id="returnsBalanceBanner">' + returnsBalanceBannerHtml() + '</div>' + receiptsRangeHtml() + '<div class="space-y-2.5 pb-6">' + (items || '<div class="text-center text-slate-400 py-8">אין תעודות במסנן הזה</div>') + '</div>';
   const target = focus.length ? Array.from(app.querySelectorAll('details[data-rc-card]')).find(el => el.dataset && focus.some(id => el.dataset.rcCard === 'ret:' + id)) : null;
   if (target && typeof target.scrollIntoView === 'function') setTimeout(() => { try { target.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {} }, 60);
 }
@@ -22843,7 +22942,7 @@ function rangePaperAdjust(from, to) {
   try {
     const all = papers.filter(p => p && !p.deleted).concat(paperPendingLocal());
     if (!all.length) return empty;
-    const lg = paperLedger({ recs: rangeDocsMerged('receipts'), rets: rangeDocsMerged('returns'), papers: all, from: ledgerFrom, asOf: todayStr(), tieStart: ledgerLiveStart() });
+    const lg = paperLedger({ recs: rangeDocsMerged('receipts'), rets: rangeDocsMerged('returns'), papers: all, from: ledgerFrom, asOf: todayStr(), tieStart: ledgerLiveStart(), tieStarts: ledgerTieStarts() });
     const adjust = ledgerMatrixAdjust(lg, from, to, all);
     const retDays = ledgerReturnLineDays(lg, all); // v153: שורות החזרה שנספרות בחודש של הזיכוי
     const days = {}, seen = new Set();
@@ -23064,11 +23163,14 @@ function reopenLedgerMonth(day) {
   });
 }
 // כמה פריטים פתוחים (לטיפול / שאלה) סגירה עד day מוציאה מהמאזן — בדיוק: המאזן עכשיו מול המאזן אחריה
+// v184: המאזן שאחרי הסגירה מחושב כמו שהמאזן החי יחושב אז — עם מה שהמאזן המלא יודע על מה שלפניו (ledgerPre). בלי זה
+// נספר כ"ייצא" פריט של החודש החדש שהנייר שלו "נמשך" להחזרה שכבר זוכתה בחודש שנסגר.
 function ledgerOpenRemovedBy(day) {
   try {
     const ids = lg => new Set(lg.items.filter(it => it.state === 'problem' || it.state === 'question').map(it => it.id));
     const now = ids(currentLedger());
-    const after = ids(paperLedger({ recs: receipts, rets: returns, papers: papers.filter(p => p && !p.deleted).concat(paperPendingLocal()), from: currentLedgerStart(), closedThrough: day, asOf: todayStr() }));
+    const from = currentLedgerStart(), start = day >= from ? ledgerAddDays(day, 1) : from;
+    const after = ids(paperLedger({ recs: receipts, rets: returns, papers: papers.filter(p => p && !p.deleted).concat(paperPendingLocal()), from, closedThrough: day, asOf: todayStr(), ...ledgerPre(start) }));
     return Array.from(now).filter(id => !after.has(id)).length;
   } catch (e) { return 0; }
 }
