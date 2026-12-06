@@ -21,8 +21,10 @@ const FNS = ['r2', 'todayStr', 'storedReceiptDate', 'productCode', 'productListP
   // v173: שורות במחיר אפסי (p.nominal) — בטביעה של הנייר, במצב שלו ובמשפט "חסר זיכוי"
   'paperNominalRows', 'paperNominalUnits', 'paperNominalRowText', 'paperNominalText', 'paperNominalNote',
   // v181: שעת הנייר גם לפי הקליטה של אותו יום
-  'ledgerReceivedAt', 'paperCutTs'];
-const CONSTS = ["const LEDGER_PHOTO_HINT = ' כשיש נייר — צלם אותו בכפתור \"צלם נייר מהנהג\" למעלה.';", "const LEDGER_FROM_DEFAULT = '2026-09-01';", 'const LEDGER_RETURN_WINDOW_DAYS = 14;', 'const LEDGER_PENDING_DELIVERIES = 3;', 'const LEDGER_RETURN_CREDIT_DELIVERIES = 4;', "const LEDGER_PAPER_KINDS = ['delivery', 'charge', 'credit', 'declared'];", 'const BERMAN_ISO_DAY = /^\\d{4}-\\d{2}-\\d{2}$/;'];
+  'ledgerReceivedAt', 'paperCutTs',
+  // v182: נייר שנקרא נכון (בלוק הסיכום וה"ביקורת", או אישור של עובד) — עודף זיכוי בו הוא "לידיעה"
+  'paperReadSure'];
+const CONSTS = ["const LEDGER_PHOTO_HINT = ' כשיש נייר — צלם אותו בכפתור \"צלם נייר מהנהג\" למעלה.';", "const LEDGER_FAVOR_WHY = 'הכמויות בנייר תואמות לסיכום המודפס בתחתיתו, ולכן אין מה לבדוק. אם יחסר זיכוי על אותו מוצר בהחזרה אחרת — זה יתקזז לבד.';", "const LEDGER_FROM_DEFAULT = '2026-09-01';", 'const LEDGER_RETURN_WINDOW_DAYS = 14;', 'const LEDGER_PENDING_DELIVERIES = 3;', 'const LEDGER_RETURN_CREDIT_DELIVERIES = 4;', "const LEDGER_PAPER_KINDS = ['delivery', 'charge', 'credit', 'declared'];", 'const BERMAN_ISO_DAY = /^\\d{4}-\\d{2}-\\d{2}$/;'];
 // eslint-disable-next-line no-eval
 const api = eval('let VAT = 0.18; let products = F.products; let promos = [];\n' + extractSource(FNS, CONSTS) + '\n({ ' + FNS.join(', ') + ' })');
 const { paperLedger, ledgerItemText, rangeProductMatrixData, storedReceiptDate, ledgerReturnDay } = api;
