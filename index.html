@@ -99,6 +99,8 @@
       html.dark [data-paper-gate] .text-emerald-800, html.dark #gatePickModal .text-emerald-800 { color:#6ee7b7 !important; }
       html.dark [data-paper-gate] .text-blue-800 { color:#bfdbfe !important; }
       html.dark #gatePickModal .text-amber-700 { color:#fcd34d !important; }
+      /* v183: התיבה הירוקה שבראש מסך המאזן ("הכל מאוזן" / "אין מה לבקש מברמן", והיתרה לטובתך) — הכותרת והשורה במצב כהה */
+      html.dark [data-ledger-top] .text-emerald-800 { color:#6ee7b7 !important; }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-800 pb-28">
@@ -860,7 +862,7 @@ let sharedReceiptScanToken = null;
 
 let receivingDigitsMissTimer = null;
 let receivingDigitsMissNotified = '';
-const APP_VERSION = '182'; // עודף זיכוי שאין מה לבדוק בו ואין מה לבקש עליו הוא "לידיעה", לא "לטיפול": נייר זיכוי של החזרה שנקרא נכון (בלוק הסיכום וה"ביקורת" תואמים, או שעובד אישר), ואין לידו חוסר שהעודף יכול להיות במקומו — ההחזרה "זוכתה · עודף זיכוי", בירוק, בלי "לבדוק שהנייר נקרא נכון" ובלי שורה ב"לטיפול מול ברמן"
+const APP_VERSION = '183'; // "יתרה לטובתך": מה שברמן זיכתה מעבר למה שהוחזר (עודף זיכוי שהוא "לידיעה") כתוב במפורש — המוצר והכמות — בראש היסטוריית התעודות ובראש מסך המאזן ("יתרה לטובתך: ברמן אסלי 5 פיתות ×1"). תצוגה בלבד: מהמאזן החי אחרי הקיזוז שלו, ולכן לא עוברת לחודש שאחרי חודש שנסגר מול החשבונית
 // מאותחל לפני ההתחברות: גם נפילה מיידית לעבודה מקומית יכולה לצייר את המסך.
 let ledgerLoadingSources = null;
 let ledgerFailedSources = new Set();
@@ -3589,15 +3591,26 @@ function returnsBalance() {
   });
   return { shortUnits, overUnits, openDocs, n };
 }
+// v183: הבאנר מתעדכן במקום (כמו ההתראה העליונה): סגירת חודש נעשית מהמסך הזה בלי לצייר אותו מחדש, והיתרה לטובתך
+// שייכת למאזן החי — היא יורדת עם הסגירה, ולא נשארת כתובה למעלה עד הכניסה הבאה למסך.
+function refreshReturnsBalanceBanner() {
+  const el = document.getElementById('returnsBalanceBanner'); if (!el) return;
+  try { el.innerHTML = returnsBalanceBannerHtml(); } catch (e) { console.error('returns balance banner failed', e); }
+}
 function returnsBalanceBannerHtml() {
   const b = returnsBalance();
-  if (!(b.n > 0)) return '';
+  // v183: היתרה לטובתך (ledgerFavorBalanceText) — שורה בכל מצב של הבאנר, מתחת למה שלטיפול. כשאין באנר (שום החזרה לא
+  // אומתה ואין בה דבר פתוח) — באנר משלה. בירוק היא במקום "אין יחידות פתוחות בזיכוי", עם מה שהיא אומרת.
+  const fav = ledgerFavorBalanceText();
+  const favLine = fav ? '<div data-favor-balance class="text-sm font-black mt-1.5">' + htmlEscape(fav) + '</div>' : '';
+  const favNote = '<div class="text-xs text-white/90 mt-1">' + LEDGER_FAVOR_BALANCE_NOTE + '</div>';
+  if (!(b.n > 0)) return fav ? '<div class="bg-emerald-500 text-white rounded-2xl p-4 mb-3 shadow-md"><div data-favor-balance class="font-black text-lg flex items-center gap-2"><i class="fa-solid fa-scale-balanced"></i> ' + htmlEscape(fav) + '</div>' + favNote + '</div>' : '';
   const docs = b.openDocs === 1 ? 'בתעודה אחת' : 'ב-' + b.openDocs + ' תעודות';
   // v141: חוסר שרק הניירות מראים (המאזן מחזיק את התעודה) — אין "העבר להחזרה הבאה": מבקשים מהנהג
   const carry = returns.some(r => r && r.credited && !((ledgerDocStatus(r.id) || {}).byPapers) && returnsDiscrepancyInfo(r).open && returnsDiscrepancyInfo(r).shortUnits > 0);
-  if (b.shortUnits > 0) return '<div class="bg-rose-600 text-white rounded-2xl p-4 mb-3 shadow-md"><div class="font-black text-lg flex items-center gap-2"><i class="fa-solid fa-scale-unbalanced"></i> חסר זיכוי על ' + b.shortUnits + ' יח׳ ' + docs + '</div><div class="text-xs text-white/90 mt-1">יחידות שהחזרת והספק טרם זיכה' + (b.overUnits > 0 ? ' · ועוד ' + b.overUnits + ' יח׳ שזוכו בעודף' : '') + (carry ? ' — פתח את התעודה כדי להעביר אותן להחזרה הבאה' : ' — לבקש זיכוי מהנהג; הפירוט בכרטיס ההחזרה') + '</div></div>';
-  if (b.overUnits > 0) return '<div class="bg-blue-600 text-white rounded-2xl p-4 mb-3 shadow-md"><div class="font-black text-lg flex items-center gap-2"><i class="fa-solid fa-scale-unbalanced-flip"></i> זוכו ' + b.overUnits + ' יח׳ יותר ממה שהחזרת</div><div class="text-xs text-white/90 mt-1">הספק זיכה על יחידות שלא הוחזרו ' + docs + ' — בדוק את התעודה</div></div>';
-  return '<div class="bg-emerald-500 text-white rounded-2xl p-4 mb-3 shadow-md"><div class="font-black text-lg flex items-center gap-2"><i class="fa-solid fa-scale-balanced"></i> כל מה שהחזרת זוכה ✓</div><div class="text-xs text-white/90 mt-1">אין יחידות פתוחות בזיכוי</div></div>';
+  if (b.shortUnits > 0) return '<div class="bg-rose-600 text-white rounded-2xl p-4 mb-3 shadow-md"><div class="font-black text-lg flex items-center gap-2"><i class="fa-solid fa-scale-unbalanced"></i> חסר זיכוי על ' + b.shortUnits + ' יח׳ ' + docs + '</div><div class="text-xs text-white/90 mt-1">יחידות שהחזרת והספק טרם זיכה' + (b.overUnits > 0 ? ' · ועוד ' + b.overUnits + ' יח׳ שזוכו בעודף' : '') + (carry ? ' — פתח את התעודה כדי להעביר אותן להחזרה הבאה' : ' — לבקש זיכוי מהנהג; הפירוט בכרטיס ההחזרה') + '</div>' + favLine + '</div>';
+  if (b.overUnits > 0) return '<div class="bg-blue-600 text-white rounded-2xl p-4 mb-3 shadow-md"><div class="font-black text-lg flex items-center gap-2"><i class="fa-solid fa-scale-unbalanced-flip"></i> זוכו ' + b.overUnits + ' יח׳ יותר ממה שהחזרת</div><div class="text-xs text-white/90 mt-1">הספק זיכה על יחידות שלא הוחזרו ' + docs + ' — בדוק את התעודה</div>' + favLine + '</div>';
+  return '<div class="bg-emerald-500 text-white rounded-2xl p-4 mb-3 shadow-md"><div class="font-black text-lg flex items-center gap-2"><i class="fa-solid fa-scale-balanced"></i> כל מה שהחזרת זוכה ✓</div>' + (fav ? favLine + favNote : '<div class="text-xs text-white/90 mt-1">אין יחידות פתוחות בזיכוי</div>') + '</div>';
 }
 // ===== v78: החזרת פריטים מתעודת חזרות לרשימת החזרות הפתוחה =====
 // הספק זיכה פחות יחידות ממה שהוחזר והבטיח להשלים בהחזרה הבאה: אותם מוצרים
@@ -18046,6 +18059,7 @@ function ledgerSourceLoaded(name) {
   refreshOpenIssuesBanner();
   refreshPendingReturnsBanner(); // v152
   refreshBackupReturnsCard(); // v178
+  refreshReturnsBalanceBanner(); // v183
   if (currentView === 'ledger') rerender();
 }
 function ledgerSourceFailed(name, error) {
@@ -18053,6 +18067,7 @@ function ledgerSourceFailed(name, error) {
   ledgerFailedSources.add(name);
   refreshOpenIssuesBanner();
   refreshPendingReturnsBanner(); // v152
+  refreshReturnsBalanceBanner(); // v183: בלי מקור — אין מסקנה על היתרה לטובתך, והיא יורדת מהבאנר
   if (currentView === 'ledger') rerender();
 }
 const PAPER_RESULTS_KEY = 'bm_paper_results_v1';   // תוצאות ששולמו ועוד לא אושרו בענן (וחודש אחרי)
@@ -18079,6 +18094,38 @@ function fullLedger() {
   if (!ledgerFullCache) ledgerFullCache = paperLedger({ recs: receipts, rets: returns, papers: papers.filter(p => p && !p.deleted).concat(paperPendingLocal()), from: ledgerFrom, asOf: todayStr(), tieStart: ledgerLiveStart() });
   return ledgerFullCache;
 }
+// ===== v183: "יתרה לטובתך" — מה שזוכה מעבר למה שהוחזר, כתוב במפורש בראש ההיסטוריה ובראש מסך המאזן =====
+// 6.12.2026, בעל העסק, אחרי 182: "במאזן למעלה אמור להיות רשום לי שאני במאזן חיובי של 1 פיתה חמשייה … זה כן אמור להיות
+// רשום". ב-182 העודף שהוא "לידיעה" (favor) ירד מהשורות העליונות: בראש ההיסטוריה נשאר "כל מה שהחזרת זוכה ✓ · אין יחידות
+// פתוחות בזיכוי", ובמסך המאזן "הכל מאוזן … יש עודף זיכוי לטובתך — הפירוט ב'לידיעה' למטה" — בלי המוצר ובלי הכמות.
+// מעכשיו כתוב: "יתרה לטובתך: ברמן אסלי 5 פיתות ×1". תצוגה בלבד — שום חישוב לא השתנה, ושום דבר לא נכתב:
+//   · רק עודפים שהם "לידיעה" (favor, paperLedger). עודף שעוד צריך לבדוק נשאר במשפט האדום שלו, ולא נקרא "יתרה".
+//   · מהמאזן החי, אחרי הקיזוז שלו: עודף שהתקזז מול חוסר באותו מוצר כבר איננו, וממה שהתקזז בחלקו — רק מה שנשאר.
+//   · המאזן החי מתחיל אחרי החודש שנסגר מול החשבונית, ולכן היתרה לא עוברת לחודש הבא (כך ביקש בעל העסק).
+// lg — מאזן שכבר חושב (מסך המאזן). בלעדיו — המאזן החי, ורק כשכל המקורות נטענו (v139: בלי מסקנה על חצי מהנתונים).
+// מחזיר [{ key, name, units }] — שורה לכל מוצר, בסדר של המאזן.
+function ledgerFavorBalance(lg) {
+  if (!lg) { if (!ledgerSourcesReady()) return []; try { lg = currentLedger(); } catch (e) { return []; } }
+  const out = [], at = {};
+  (lg.items || []).forEach(it => {
+    const u = Number(it.units) || 0;
+    if (!it.favor || !(u > 0)) return;
+    if (at[it.key] == null) { at[it.key] = out.length; out.push({ key: it.key, name: (lg.products[it.key] && lg.products[it.key].name) || String(it.key || '').replace(/^code_/, ''), units: 0 }); }
+    const row = out[at[it.key]];
+    row.units = Math.round((row.units + u) * 1000) / 1000;
+  });
+  return out;
+}
+// "יתרה לטובתך: ברמן אסלי 5 פיתות ×1" — עד ארבעה מוצרים בשמם; יותר מזה — שלושה, ו"ועוד N מוצרים (M יח׳)". בלי יתרה — ריק.
+function ledgerFavorBalanceText(lg) {
+  const list = ledgerFavorBalance(lg);
+  if (!list.length) return '';
+  const shown = list.length > 4 ? list.slice(0, 3) : list, rest = list.slice(shown.length);
+  return 'יתרה לטובתך: ' + shown.map(x => x.name + ' ×' + mtxQty(x.units)).join(', ') +
+    (rest.length ? ' ועוד ' + rest.length + ' מוצרים (' + mtxQty(rest.reduce((a, x) => a + x.units, 0)) + ' יח׳)' : '');
+}
+// מה היתרה אומרת — מתחת לשורה, כשאין שום דבר לטיפול
+const LEDGER_FAVOR_BALANCE_NOTE = 'ברמן זיכתה יותר ממה שהחזרת. אם יחסר זיכוי על אותו מוצר, זה יתקזז לבד.';
 function paperDocId(number, captureId) { const n = receiptPaperNumber(number); return n ? 'paper_' + n : 'paper_cap_' + String(captureId || '').replace(/[^a-zA-Z0-9_-]/g, '_'); }
 // התור המקומי. כל שינוי הוא קריאה-שינוי-כתיבה של רשומה אחת בלי המתנה באמצע (paperPatchLocal),
 // כך שסנכרון שרץ ברקע אינו דורס תוצאה חדשה, תיקון או מחיקה שנשמרו בזמן שחיכה לענן.
@@ -20239,7 +20286,9 @@ function renderLedger() {
   const main = lg.items.filter(i => (i.state === 'problem' || i.state === 'question' || i.kind === 'needsAttach') && !ledgerVanishedHides(i, vanished));
   const pending = lg.items.filter(i => i.state === 'pending' && i.kind !== 'needsAttach'), info = lg.items.filter(i => i.state === 'info');
   // v182: עודף זיכוי "לידיעה" (favor) — כשאין שום דבר לטיפול, המשפט הירוק אומר שהוא שם ("תואם" לא היה נכון)
-  const favorN = info.filter(i => i.favor).length;
+  // v183: … ואומר אותו במפורש — "יתרה לטובתך: המוצר ×הכמות" (ledgerFavorBalanceText), וגם כשיש דברים לטיפול (מתחתם).
+  // עם יתרה הכותרת היא "אין מה לבקש מברמן", לא "הכל מאוזן": המאזן לטובת החנות, לא מאוזן.
+  const fav = ledgerFavorBalanceText(lg);
   const recent = all.filter(p => p.kind !== 'declared').slice().sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0)).slice(0, ledgerShowAll ? 200 : 12);
   const answers = all.filter(p => p.kind === 'declared' && lg.states[p.id] !== 'superseded');
   const paperRow = p => {
@@ -20261,9 +20310,11 @@ function renderLedger() {
       '<div class="text-xs text-slate-500 font-bold mt-0.5">מה שחויב וזוכה בניירות, מול מה שנקלט והוחזר — מ-' + htmlEscape(ledgerDayShort(lg.start)) + (ledgerClosedThrough && lg.start === closedStart ? ' · עד ' + htmlEscape(ledgerDayShort(ledgerClosedThrough)) + ' נסגר מול החשבונית' : '') + '</div>' +
       (limited ? '<div class="text-[11px] text-amber-700 font-bold mt-0.5">מוצגות 100 הקליטות האחרונות, ולכן המאזן מתחיל ב-' + htmlEscape(ledgerDayShort(lg.start)) + '.</div>' : '') + '</div>' +
       '</div>' + // v126: צילום — בכפתור שבפס העליון, כמו בכל מסך
-    (main.length || conflicts.length || vanished.length ? '<div class="space-y-2 mb-4">' + vanished.map(ledgerVanishedCardHtml).join('') + conflicts.map(ledgerConflictCardHtml).join('') + main.map(it => ledgerItemCardHtml(it, lg, all)).join('') + '</div>'
-      : '<div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-center mb-4"><div class="text-emerald-800 font-black"><i class="fa-solid fa-circle-check"></i> הכל מאוזן</div><div class="text-xs text-emerald-700 font-bold mt-1">' +
-        (favorN ? 'אין מה לבקש מברמן. יש עודף זיכוי לטובתך — הפירוט ב"לידיעה" למטה.' : 'כל מה שחויב וזוכה תואם למה שנקלט והוחזר.') + '</div></div>') +
+    (main.length || conflicts.length || vanished.length ? '<div class="space-y-2 mb-4">' + vanished.map(ledgerVanishedCardHtml).join('') + conflicts.map(ledgerConflictCardHtml).join('') + main.map(it => ledgerItemCardHtml(it, lg, all)).join('') + '</div>' +
+        (fav ? '<div data-ledger-top class="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 mb-4"><div data-favor-balance class="text-emerald-800 font-black text-sm">' + htmlEscape(fav) + '</div><div class="text-[11px] text-emerald-700 font-bold mt-0.5">הפירוט ב"לידיעה" למטה.</div></div>' : '')
+      : '<div data-ledger-top class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-center mb-4"><div class="text-emerald-800 font-black"><i class="fa-solid fa-circle-check"></i> ' + (fav ? 'אין מה לבקש מברמן' : 'הכל מאוזן') + '</div>' +
+        (fav ? '<div data-favor-balance class="text-emerald-800 font-black mt-1">' + htmlEscape(fav) + '</div>' : '') +
+        '<div class="text-xs text-emerald-700 font-bold mt-1">' + (fav ? LEDGER_FAVOR_BALANCE_NOTE + ' הפירוט ב"לידיעה" למטה.' : 'כל מה שחויב וזוכה תואם למה שנקלט והוחזר.') + '</div></div>') +
     (pending.length ? '<details class="mb-3"><summary class="font-black text-sm text-slate-600 cursor-pointer px-1 py-3">ממתין (' + pending.length + ')</summary><div class="space-y-2 mt-2">' + pending.map(it => ledgerItemCardHtml(it, lg, all)).join('') + '</div></details>' : '') +
     (info.length ? '<details class="mb-3"><summary class="font-black text-sm text-slate-600 cursor-pointer px-1 py-3">לידיעה (' + info.length + ')</summary><div class="space-y-2 mt-2">' + info.map(it => ledgerItemCardHtml(it, lg, all)).join('') + '</div></details>' : '') +
     '<div class="bg-white border border-slate-200 rounded-2xl p-3 mb-3"><div class="font-black text-slate-700 mb-1">ניירות אחרונים</div>' +
@@ -20740,6 +20791,7 @@ function paperCardInHistory(p, lg, all, isOpenCard) {
 function refreshLedgerBar() {
   refreshOpenIssuesBanner();
   refreshPendingReturnsBanner(); // v152: גם הבאנר של ההחזרות — במקום, בלי לצייר את המסך מחדש
+  refreshReturnsBalanceBanner(); // v183: וגם מאזן הזיכויים שבראש ההיסטוריה (היתרה לטובתך)
   const el = document.getElementById('ledgerBar'); if (!el) return;
   // v126: המקום האחד לכל נייר מהנהג — באותו מקום בכל מסך עבודה (גם בקליטה, במאזן ובמסך הניירות)
   const show = ['receiving', 'returns', 'manage', 'receiptsHistory', 'ledger', 'paperIntake'].indexOf(currentView) !== -1;
@@ -22720,7 +22772,7 @@ function renderReceiptsHistory() {
   ].sort((a, b) => b.ts - a.ts);
   const items = combined.map(x => x.html).join('');
   const recBalBanner = receiptsBalanceBannerHtml();
-  app.innerHTML = head + filterBar + recBalBanner + returnsBalanceBannerHtml() + receiptsRangeHtml() + '<div class="space-y-2.5 pb-6">' + (items || '<div class="text-center text-slate-400 py-8">אין תעודות במסנן הזה</div>') + '</div>';
+  app.innerHTML = head + filterBar + recBalBanner + '<div id="returnsBalanceBanner">' + returnsBalanceBannerHtml() + '</div>' + receiptsRangeHtml() + '<div class="space-y-2.5 pb-6">' + (items || '<div class="text-center text-slate-400 py-8">אין תעודות במסנן הזה</div>') + '</div>';
   const target = focus.length ? Array.from(app.querySelectorAll('details[data-rc-card]')).find(el => el.dataset && focus.some(id => el.dataset.rcCard === 'ret:' + id)) : null;
   if (target && typeof target.scrollIntoView === 'function') setTimeout(() => { try { target.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {} }, 60);
 }
