@@ -860,7 +860,7 @@ let sharedReceiptScanToken = null;
 
 let receivingDigitsMissTimer = null;
 let receivingDigitsMissNotified = '';
-const APP_VERSION = '180'; // מוצר שזוכה כרגיל מוצג בשמו: בכרטיס ההחזרה — שורה בטבלת "הוחזרו / זוכו" עם "זוכה במלואו" (עד שלושה כאלה; ארבעה ומעלה — מקופלים כמו קודם), ובכרטיס של צילום נייר זיכוי שיש בו פער — "הנייר זיכה: …" לפני מה שחסר
+const APP_VERSION = '181'; // נייר זיכוי נזקף להחזרה לפי מתי הנהג היה בחנות: החזרה שנשלחה אחרי שהמשלוח של אותו יום נקלט אינה על הנייר של אותו יום (אלא אם הנייר הוא בדיוק היא); עודף על מוצרים של ההחזרה שמכסה בדיוק החזרות שממתינות — הנייר גם שלהן; ונייר שהוא בדיוק מה שעוד פתוח בכמה החזרות מתחלק ביניהן בלי השאלה "מתאים לכמה החזרות"
 // מאותחל לפני ההתחברות: גם נפילה מיידית לעבודה מקומית יכולה לצייר את המסך.
 let ledgerLoadingSources = null;
 let ledgerFailedSources = new Set();
@@ -16379,6 +16379,36 @@ function paperPrintTs(p) {
   const t = /^\d{1,2}:\d{2}$/.test(String((p && p.printedTime) || '')) ? Date.parse(String(p.docDay) + 'T' + String(p.printedTime).padStart(5, '0') + ':00') : NaN;
   return Number.isFinite(t) ? t : (Number(p && p.timestamp) || 0);
 }
+// ===== v181: מתי הנהג כבר היה בחנות ביום של הנייר — לפי הקליטה של אותו יום =====
+// 6.12.2026: נייר הזיכוי 97836 (יום חמישי 3.12: ברמן אסלי ×3, פיתות עננים ×1) זיכה את ההחזרות מ-30.11 ומ-2.12. הוא צולם רק
+// ביום שישי, ושויך להחזרה של 3.12 עצמו — שנשלחה ב-08:05, אחרי שהנהג כבר היה והמשלוח של אותו בוקר כבר נקלט (07:47). כך הוצג
+// "חסר זיכוי על ברמן אסלי ×1, פיתות כוסמין ×6 מההחזרה של 3.12 — לבקש זיכוי מהנהג" על החזרה שהנהג עוד לא לקח; וכשהגיע הנייר
+// שלה (97880 מ-4.12 — בדיוק ההחזרה ההיא) כבר לא היה לו מקום, והוא נעצר על "מתאים לכמה החזרות — לא נספר עד שתבחר לאיזו".
+// השעה המודפסת לא נקראת מהנייר (printedTime ריק), והצילום הוא בדרך כלל למחרת — אז "אחרי שהנייר הודפס (או צולם)" לא תפס
+// אף החזרה. אבל יש ראיה אחרת למתי הנהג היה: משלוח של אותו יום שכבר נקלט — הנהג כבר היה, והניירות של אותו יום כבר הודפסו.
+// החזרה שנשלחה אחרי זה מחכה לביקור הבא שלו, ואינה על נייר של אותו יום.
+// ledgerReceivedAt: יום → מתי נשמרה הקליטה הראשונה של אותו יום (קליטה שנשמרה לפני היום שלה אינה ראיה לכלום).
+// onlyDay — רק היום הזה (paperAttach נקראת לכל נייר, וצריכה רק את היום שלו; בלי זה כל נייר היה עובר על כל הקליטות)
+function ledgerReceivedAt(docs, onlyDay) {
+  const out = {};
+  (docs || []).forEach(d => {
+    if (!d || d.type !== 'receipt' || !d.day || (onlyDay && d.day !== onlyDay)) return;
+    const t = Number(d.doc && d.doc.timestamp) || 0;
+    if (t > 0 && new Date(t).toLocaleDateString('en-CA') >= d.day && (!out[d.day] || t < out[d.day])) out[d.day] = t;
+  });
+  return out;
+}
+// עד מתי הנייר הודפס: השעה המודפסת כשהיא ידועה; אחרת המוקדם מבין הצילום שלו והקליטה של המשלוח של אותו יום
+function paperCutTs(p, receivedAt) {
+  const day = String((p && p.docDay) || '');
+  const printed = /^\d{1,2}:\d{2}$/.test(String((p && p.printedTime) || '')) && Number.isFinite(Date.parse(day + 'T' + String(p.printedTime).padStart(5, '0') + ':00'));
+  let own = paperPrintTs(p);
+  if (printed) return own;
+  // נייר לא מצולם לפני שהודפס: שעת צילום שלפני היום המודפס אינה ראיה לכלום
+  if (own && day && new Date(own).toLocaleDateString('en-CA') < day) own = 0;
+  const t = Number((receivedAt || {})[day]) || 0;
+  return t && (!own || t < own) ? t : own;
+}
 // v150: אילו החזרות הנייר (או מה שנשאר ממנו אחרי ההחזרה הראשית) מזכה ביחד. need — כמה מכל מוצר; cands — [{ id, open }]:
 // מה שעוד פתוח בכל החזרה (מוצר → כמות), מהישנה לחדשה. כל החזרה בפתרון מקבלת בדיוק את כל מה שפתוח בה — חוץ ממוצר אחד
 // לכל היותר שהנהג זיכה במקומו מוצר אחר באותה כמות: שורה של מוצר שאינו באף אחת מההחזרות (נשארת בלי שיוך, והמאזן מזהה
@@ -16764,7 +16794,10 @@ function paperAttach(p, base, others, all, start) {
   // זו מ-20.10, ו"ברמן אסלי ×4" שבו הוא 3 מהראשונה ו-1 מהשנייה). ההחזרות שהנייר יכול לזכות יחד — מהשבועיים שלפניו; מאותו
   // יום רק מה שנשלח לפני שהודפס (או צולם); ורק החזרה שעוד אין לה תעודת זיכוי (נייר ראשי) — החזרה שהנהג כבר זיכה, ומה
   // שעוד "פתוח" בה הוא אולי מוצר שהוחלף בנייר שלה, אינה חלק מנייר אחר. לכל אחת — מה שעוד פתוח בה, מהישנה לחדשה
-  const pts = paperPrintTs(p);
+  // v181: גם לפי הקליטה של אותו יום (paperCutTs) — החזרה מאותו יום שנשלחה אחרי שהנהג כבר היה (late) אינה על הנייר הזה
+  const pts = paperCutTs(p, ledgerReceivedAt(recs, day));
+  const tsOf = d => Number(d && d.doc && d.doc.timestamp) || 0;
+  const late = d => d.day === day && !!pts && tsOf(d) > pts;
   const roleOn = id => (others || []).some(o => paperReturnRole(o, id) === 'main') ? 'side' : 'main';
   const openOf = d => {
     const o = {};
@@ -16776,7 +16809,7 @@ function paperAttach(p, base, others, all, start) {
     || (Array.isArray(d.doc && d.doc.carriedNotes) ? d.doc.carriedNotes : []).some(n => n && (k == null || ledgerLineKey(n).key === k));
   // noShared — לא בחלוקה של חוסר במוצר משותף: החזרה שאומתה ידנית, שיש לה קישור זיכוי (v87) או שורה שהועברה — שם ההחלטה כבר נעשתה
   const coverCands = skip => rets.filter(d => d !== skip && d.day <= day && d.day >= ledgerAddDays(day, -LEDGER_RETURN_WINDOW_DAYS)
-      && !(d.day === day && pts && (Number(d.doc && d.doc.timestamp) || 0) > pts) && roleOn(d.id) === 'main')
+      && !late(d) && roleOn(d.id) === 'main')
     .sort((a, b) => a.day.localeCompare(b.day) || (Number(a.doc && a.doc.timestamp) || 0) - (Number(b.doc && b.doc.timestamp) || 0))
     .map(d => ({ id: d.id, d, open: openOf(d), ...(d.credited || Object.keys(d.links || {}).length || carried(d) ? { noShared: true } : {}) }))
     .filter(c => Object.keys(c.open).length);
@@ -16857,7 +16890,8 @@ function paperAttach(p, base, others, all, start) {
     const inR = d => !start || d.day >= start ? 1 : 0;
     const cmp0 = (a, b) => b.score - a.score || b.exact - a.exact || (a.score >= 2 ? b.share - a.share : 0) || b.open - a.open;
     const cmp = (a, b) => cmp0(a, b) || inR(b.d) - inR(a.d);
-    const cands = rets.filter(d => d.day <= day && d.day >= ledgerAddDays(day, -LEDGER_RETURN_WINDOW_DAYS)).map(score).filter(c => c.score > 0)
+    // v181: לא החזרה מאותו יום שנשלחה אחרי שהנהג כבר היה (עד 180 — בלי בדיקת שעה כאן, רק בנייר של כמה החזרות)
+    const cands = rets.filter(d => d.day <= day && d.day >= ledgerAddDays(day, -LEDGER_RETURN_WINDOW_DAYS) && !late(d)).map(score).filter(c => c.score > 0)
       .sort((a, b) => cmp(a, b) || b.d.day.localeCompare(a.d.day));
     const top = cands[0], next = cands[1];
     if (top && top.score * 2 >= rows.length && !(next && cmp(top, next) === 0)) R = top.d;
@@ -16893,9 +16927,26 @@ function paperAttach(p, base, others, all, start) {
     const weak = (id, k) => {
       const c = rets.find(d => d.id === id);
       return !!c && !c.credited && !carried(R, k) && !carried(c, k) && !rets.some(d => d !== R && d !== c && d.day <= day && d.day >= ledgerAddDays(day, -LEDGER_RETURN_WINDOW_DAYS)
-        && !(d.day === day && pts && (Number(d.doc && d.doc.timestamp) || 0) > pts) && (open(d, k) || carried(d, k)));
+        && !late(d) && (open(d, k) || carried(d, k)));
     };
     const more = Object.keys(extra).length ? paperReturnCover(extra, coverCands(R), { partial: true, extra: true, holes, own: [...covered], like, weak }) : null;
+    // ===== v181: עודף על מוצרים של הראשית שמכסה החזרות שממתינות — הנייר זיכה גם אותן =====
+    // 6.12.2026: נייר 97836 (ברמן אסלי ×3, פיתות עננים ×1) זיכה את ההחזרה מ-2.12 (אסלי ×1, עננים ×1), את זו מ-30.11 (אסלי
+    // ×1), ועוד אסלי אחד מיותר. בגלל האחד המיותר הנייר אינו "בדיוק כל מה שפתוח" בשתיהן (v150), ו-more דורש לכל החזרה
+    // שתי שורות שלמות כשנשאר משהו בלי הסבר — אז הנייר נזקף ל-2.12 לבדה ("עודף … (החזרת 1, זוכו 3)"), וההחזרה מ-30.11
+    // נשארה "ממתינה לאימות זיכוי" בכרטיס שלה, אף שהמאזן כבר קיזז אותה מול העודף (הקיזוז לפי מוצר, מהישנה לחדשה).
+    // עכשיו (spill), כשאין more: לראשית לא חסר כלום (אז העודף אינו החלפה בה), כל מה שבנייר מעבר למה שנשלח בה הוא במוצרים
+    // שלה, וכל החזרה מהשבועיים שעוד ממתינה (בלי נייר ובלי זיכוי רשום, בתקופת המאזן, לא late) ופתוחה במוצר כזה נכנסת כולה
+    // בעודף, כולן יחד — הנייר זיכה גם אותן, ומה שנשאר מהעודף נשאר על הראשית כמו קודם ("החזרת 1, זוכו 2"). החזרה כזו
+    // שלא נכנסת כולה (יש בה מוצר אחר, או יותר ממה שבעודף) — לא מנחשים, כמו עד 180: רק הקיזוז של המאזן.
+    let spill = null;
+    if (!more && !Object.keys(holes).length && Object.keys(extra).length && Object.keys(extra).every(k => covered.has(k))) {
+      const cs = coverCands(R).filter(c => Object.keys(c.open).some(k => extra[k] > 0));
+      const sum = {};
+      cs.forEach(c => Object.keys(c.open).forEach(k => { sum[k] = r3((sum[k] || 0) + c.open[k]); }));
+      const waiting = c => !c.noShared && !!inRange(c.d) && !onRet[c.id];
+      if (cs.length && cs.every(waiting) && Object.keys(sum).every(k => sum[k] <= (extra[k] || 0))) spill = { members: cs.map(c => ({ id: c.id, alloc: c.open })), loose: {} };
+    }
     // שורה שהולכת להחזרה אחרת, או שנשארת בשביל החלפה באחת מהן — אינה החלפה בראשית
     const free = r => !more || !(more.members.some(m => (m.alloc[r.k] || 0) > 0) || (more.loose[r.k] || 0) > 0);
     rows.filter(r => !onR(R, r.k) && !toRec(r) && free(r)).forEach(r => { const a = keysOnR.find(k => !covered.has(k) && !swapped.has(k) && R.rows[k].sent - R.rows[k].cred - onPaper(R, k) === r.q); if (a) swapped.add(a); });
@@ -16913,7 +16964,7 @@ function paperAttach(p, base, others, all, start) {
       return { line: row.i, type: 'receipt', id: d.id };
     };
     // v150: מה שלא הלך להחזרה אחרת — כמו קודם: לראשית אם המוצר בה (גם מעבר למה שנשלח), אחרת לחוסר בקליטה או בלי שיוך
-    if (more) return { ...attachOf(more, R, shareR, role, r => covered.has(r.k) ? { type: 'return', id: R.id } : allocTarget(r)), ...(periodOnly ? { tiePick: true } : {}) };
+    if (more || spill) return { ...attachOf(more || spill, R, shareR, role, r => covered.has(r.k) ? { type: 'return', id: R.id } : allocTarget(r)), ...(periodOnly ? { tiePick: true } : {}) };
     return { type: 'return', id: R.id, role, rowTargets: rows.map(r => covered.has(r.k) ? { line: r.i, type: 'return', id: R.id } : allocTarget(r)), by: 'auto', ...(periodOnly ? { tiePick: true } : {}) };
   };
   if (!R) {
@@ -16949,6 +17000,62 @@ function paperAttach(p, base, others, all, start) {
           return withMain(tied.slice().sort((a, b) => a.day.localeCompare(b.day) || ts(a) - ts(b))[0], false);
         }
       }
+      // ===== v181: נייר שסוגר בדיוק את מה שעוד פתוח בכמה החזרות — בלי "לאיזו החזרה?" =====
+      // 6.12.2026: המאזן הראה מה לא זוכה בשבוע שעבר, בעל העסק שלח לנהג את הכול, והנהג הדפיס נייר זיכוי אחד על מה שחסר
+      // בכמה החזרות — גם בהחזרה שכבר יש לה תעודת זיכוי (ושורה חסרה בה). אף החזרה לבד לא מתאימה לנייר כזה, והחיפוש של
+      // "כמה החזרות ביחד" (v150) רואה רק החזרות שעוד אין להן תעודת זיכוי — אז הנייר נעצר על "מתאים לכמה החזרות — לא נספר עד
+      // שתבחר לאיזו". אבל כשהנייר הוא בדיוק מה שפתוח אין מה לבחור: הוא לא מודפס על החזרה מסוימת, וכל תשובה סוגרת אותו דבר.
+      // אז במקום לשאול — כל החזרה מהשבועיים שלפני הנייר מקבלת בדיוק את מה שעוד פתוח בה במוצרים של הנייר (החזרה שכבר יש
+      // לה תעודת זיכוי — כנייר משלים). רק כשזה חד-משמעי:
+      // - בכל מוצר של הנייר הכמות היא בדיוק כל מה שפתוח בו בהחזרות האלה. פתוח יותר ממה שבנייר — לא ברור למי, ושואלים.
+      // - כמות מעבר למה שפתוח (או מוצר שלא פתוח באף אחת) — רק כשאחרי הנייר לא נשאר שום דבר פתוח באף החזרה מהשבועיים:
+      //   אז זה עודף ולא יכול להיות החלפה של מוצר אחר, והוא נשאר כשורה בלי שיוך (לחוסר בקליטה, או "עודף זיכוי").
+      // - לא החזרה שהזיכוי שלה כבר רשום (אומתה ידנית, קישור זיכוי, שורה שהועברה) — בשבילה השאלה קיימת (v130: לא לספור
+      //   פעמיים); לא החזרה מלפני תחילת המאזן (שם התשובה מוציאה את הנייר מהמאזן); ולא החזרה שנייר שלה זיכה מוצר שלא נשלח
+      //   בה או יותר ממה שנשלח — מה ש"פתוח" בה הוא אולי מוצר שהוחלף, ולא חוסר.
+      // - לא החזרה מאותו יום שנשלחה אחרי שהנהג כבר היה (late) — היא לא על הנייר, ולא נספרת כאן כ"פתוחה".
+      // "ראשי" — כמו תמיד: בהחזרה שעוד אין לה תעודת זיכוי, כשהנייר מזכה לפחות חצי מהמוצרים שלה.
+      if (ask) {
+        const win = rets.filter(d => d.day <= day && d.day >= ledgerAddDays(day, -LEDGER_RETURN_WINDOW_DAYS) && !late(d))
+          .sort((a, b) => a.day.localeCompare(b.day) || tsOf(a) - tsOf(b));
+        const need = needOf(rows.filter(r => !findRec(r, -1))), keys = Object.keys(need);
+        const gapOf = (d, k) => { const x = d.rows[k]; return x && x.sent > 0 ? Math.max(0, r3(x.sent - x.cred - onPaper(d, k))) : 0; };
+        const settled = d => d.credited || Object.keys(d.links || {}).length > 0 || carried(d) || (!!start && d.day < start);
+        // נייר של ההחזרה שיש בו שורה (או חלק ממנה) בלי שיוך, או שזיכה בה מוצר ביותר ממה שנשלח
+        const swapMaybe = d => Object.keys(onRet[d.id] || {}).some(k => r3(onRet[d.id][k] - ((d.rows[k] && d.rows[k].sent) || 0)) > 0)
+          || (others || []).some(o => paperReturnsOf(o).some(x => x.id === d.id) && (Array.isArray(o.rows) ? o.rows : []).some((r, i) => r && paperRowSplit(o, i).some(t => !t.type)));
+        const holders = win.filter(d => keys.some(k => gapOf(d, k) > 0));
+        if (holders.length && !win.some(d => settled(d) && keys.some(k => onR(d, k))) && !holders.some(swapMaybe)) {
+          const share = {};
+          let exact = true, more = false;
+          keys.forEach(k => {
+            let sum = 0;
+            holders.forEach(d => { const g = gapOf(d, k); if (g > 0) { (share[d.id] || (share[d.id] = {}))[k] = g; sum = r3(sum + g); } });
+            if (sum > need[k]) exact = false; else if (sum < need[k]) more = true;
+          });
+          // מה שנשאר פתוח בהחזרות מהשבועיים אחרי הנייר (בכל מוצר)
+          const stillOpen = () => win.some(d => Object.keys(d.rows).some(k => r3(gapOf(d, k) - ((share[d.id] || {})[k] || 0)) > 0));
+          if (exact && (!more || !stillOpen()) && (!p.forReturnId || share[p.forReturnId])) {
+            const got = holders.filter(d => share[d.id]);
+            const roleOf = d => roleOn(d.id) === 'main' && Object.keys(share[d.id]).length * 2 >= lineCount(d) ? 'main' : 'side';
+            // הראשית (כמו ב-attachOf): זו שהנייר מזכה בה הכי הרבה מוצרים, והחדשה
+            const first = got.slice().sort((a, b) => Object.keys(share[b.id]).length - Object.keys(share[a.id]).length || b.day.localeCompare(a.day) || tsOf(b) - tsOf(a))[0];
+            const order = [first].concat(got.filter(d => d !== first));
+            // fill — הסימון של הכלל הזה (המאזן בודק לפיו נייר שנעצר על שאלה, אחרי שכל שאר הניירות שויכו)
+            return { type: 'return', id: first.id, role: roleOf(first), also: order.slice(1).map(d => ({ id: d.id, role: roleOf(d) })),
+              rowTargets: splitRows(order.map(d => d.id), share, {}, r => targetRow(r, -1)), by: 'auto', fill: true };
+          }
+        }
+      }
+    }
+    // v181: נייר שלא נמצאה לו אף החזרה (גם לא לשאלה), והוא בדיוק כל מה שנשלח בהחזרה אחת מאותו יום שנשלחה אחרי הקליטה
+    // (late) — בכל זאת שלה, כמו עד 180: הנהג כנראה עוד היה בחנות. רק התאמה מלאה ומדויקת, ורק כשאין לנייר שום מקום אחר —
+    // התאמה חלקית להחזרה כזו היא בדיוק המקרה של 6.12 (נייר של החזרות קודמות), והיא נשארת ממתינה לנייר שלה
+    if (!ask && !p.userPick) {
+      const need = needOf(rows), keys = Object.keys(need);
+      const whole = d => { const o = openOf(d); return Object.keys(o).length === keys.length && keys.every(k => o[k] === need[k]); };
+      const mine = keys.length ? rets.filter(d => late(d) && roleOn(d.id) === 'main' && !onRet[d.id] && whole(d)) : [];
+      if (mine.length === 1 && (!p.forReturnId || mine[0].id === p.forReturnId)) return withMain(mine[0], false);
     }
     const loose = rows.map(r => targetRow(r, -1));
     // v145: בלי "של איזו החזרה הוא?" לנייר שזיכה רק מוצר שלא הוחזר (v144). כל עוד לא נענתה, השאלה עצרה את
@@ -16996,12 +17103,16 @@ function paperLedger(opts) {
   const placed = [], orphans = [], asks = {}, askWhy = {}, askRecs = {};
   const outside = t => t && t.type && !byId.has(t.type + ':' + t.id) && byIdWide.has(t.type + ':' + t.id);
   const exists = t => !t || !t.type || byIdWide.has(t.type + ':' + t.id);
-  real.forEach(p => {
-    let at = p.attach && p.attach.by === 'user' && !p.attach.ask && Array.isArray(p.attach.rowTargets) ? p.attach : null;
-    if (at && (!exists(at) || at.rowTargets.some(t => !exists(t)))) { orphans.push(p); at = null; }
+  // v181: נייר שנעצר על "לאיזו החזרה?" נבדק שוב בסוף, אחרי שכל שאר הניירות שויכו (asked): נייר שסוגר בדיוק את מה שנשאר
+  // פתוח (paperAttach, fill) — גם כשבזמן שהגיע תורו עוד "הייתה פתוחה" החזרה שהנייר שלה בא אחריו בסדר (אותו יום, מספר
+  // גבוה יותר). רק הכלל הזה: נייר שנשארה לו החזרה אחת כי האחרות נתפסו בינתיים — עדיין שאלה, כמו קודם (לא מנחשים).
+  const asked = [];
+  const place = (p, again) => {
+    let at = again || (p.attach && p.attach.by === 'user' && !p.attach.ask && Array.isArray(p.attach.rowTargets) ? p.attach : null);
+    if (!again && at && (!exists(at) || at.rowTargets.some(t => !exists(t)))) { orphans.push(p); at = null; }
     // v130: המשתמש בחר את ההחזרה; התפקיד (ראשי/משלים) מחושב מחדש לפי הכיסוי — שיוך שנשמר בגרסה קודמת
     // יכול לשאת "משלים" בגלל נייר חיוב סמוך (כלל שהוסר), ואז היה מסתיר שורה חסרה או מאפשר תיקון שגוי
-    if (at && at.type === 'return') {
+    if (!again && at && at.type === 'return') {
       const re = paperAttach({ ...p, forReturnId: at.id, userPick: true }, baseWide, placed, real, opts.tieStart || start);
       if (re.type === 'return' && re.id === at.id && re.role !== at.role) at = { ...at, role: re.role };
       // v150: וגם התפקיד בכל החזרה נוספת שהנייר זיכה
@@ -17019,7 +17130,10 @@ function paperLedger(opts) {
       // v130: לא מנחשים ולא שואלים בקליטה — נייר כזה לא נספר עד שבוחרים לו החזרה ("פרטים" במאזן / "שנה"
       // בבדיקת הנייר). ניחוש היה סופר יחידות פעמיים מול זיכוי שכבר רשום (בקליטה, בפיצול זיכוי) ומעלים חוסר אמיתי;
       // נייר שלא נספר — לכל היותר משאיר פער גלוי. במאזן הוא "ממתין", לא שאלה.
-      if (all.length && all.some(id => byId.has('return:' + id))) { states[p.id] = 'needs-attach'; asks[p.id] = all; if (at.why) askWhy[p.id] = at.why; return; }
+      if (all.length && all.some(id => byId.has('return:' + id))) {
+        if (!again) { asked.push({ p, at }); return; }
+        states[p.id] = 'needs-attach'; asks[p.id] = all; if (at.why) askWhy[p.id] = at.why; return;
+      }
       // נייר שרוב שורותיו שייכות להחזרה מלפני תחילת המאזן — לשם; נייר של חוסרים בקליטה שרק חלק ממנו
       // משותף להחזרות ישנות — נספר לפי היעדים של השורות (קליטה מלפני ההתחלה — לא נספרת)
       const onRecs = (Array.isArray(at.rowTargets) ? at.rowTargets : []).every(t => t && t.type === 'receipt' && byId.has('receipt:' + t.id));
@@ -17051,7 +17165,11 @@ function paperLedger(opts) {
     const rowTargets = (Array.isArray(at.rowTargets) ? at.rowTargets : []).map(t => t && outside(t) ? { ...t, outside: true } : t);
     if (rowTargets.length && rowTargets.every(t => t && t.outside)) { states[p.id] = 'outside'; return; }
     placed.push({ ...p, attach: { ...at, rowTargets } });
-  });
+  };
+  real.forEach(p => place(p, null));
+  asked.forEach(h => { const re = paperAttach(h.p, baseWide, placed, real, opts.tieStart || start); place(h.p, re && re.fill && !re.ask ? re : h.at); });
+  // נייר ששויך במעבר השני חוזר למקומו: placed נשאר בסדר של real (יום, מספר, שעת צילום), כמו תמיד
+  if (asked.length) { const ord = new Map(real.map((p, i) => [p.id, i])); placed.sort((a, b) => ord.get(a.id) - ord.get(b.id)); }
   const declared = papers.filter(p => states[p.id] === 'counted' && p.kind === 'declared');
   const gaps = {}, meta = {};
   const note = (k, name, code) => { if (!meta[k]) meta[k] = { name, code }; };
@@ -17201,7 +17319,8 @@ function paperLedger(opts) {
   // הנהג, יכולה להיות על הנייר — עד v145 גם היא "בלעה" את העודף, וחוסר אמיתי הוצג כהחלפה שנסגרה
   const retTs = id => { const d = byId.get('return:' + id); return Number(d && d.doc && d.doc.timestamp) || 0; };
   const laterShort = (g, x, day, ts) => g > 0 && !!day && ((x.type === 'return' && (x.day > day || (x.day === day && (!ts || retTs(x.id) > ts)))) || (x.type === 'receipt' && x.day > ledgerAddDays(day, 1)));
-  const paperTs = paperPrintTs;
+  // v181: וגם לפי הקליטה של אותו יום (כמו בשיוך): החזרה שנשלחה אחרי שהמשלוח של אותו יום כבר נקלט נשלחה אחרי הנייר
+  const receivedAt = ledgerReceivedAt(baseWide), paperTs = p => paperCutTs(p, receivedAt);
   // v144: כמה מוצרים חסרים בדיוק בכמות — זה שבאותו מחיר כמו B, כשהוא היחיד (הנהג מקיש מוצר דומה: קלועה ומרובעת,
   // לא חלה וברמן אקטיב). כמה כאלה, או אף אחד — לא מנחשים
   const samePrice = (list, b, days) => list.length > 1 ? list.filter(k => ledgerSwapPrice(k, b, days) === 'same') : [];
