@@ -32,11 +32,12 @@ const strip = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&#039;/g, "
 const name = code => (L.products.find(p => p.id === 'code_' + code) || {}).name || code;
 const day = d => '2026-12-' + String(d).padStart(2, '0');
 
-function app(papersList, { returns = [], receipts = [], today = '2026-12-06', closedThrough = '' } = {}) {
+// from (v184) — תחילת המאזן כולו (ledgerFrom); בלעדיו — ברירת המחדל של האפליקציה
+function app(papersList, { returns = [], receipts = [], today = '2026-12-06', closedThrough = '', from = '' } = {}) {
   const r = runtime({ data: { ...fixture(), products: structuredClone(L.products) } });
   r.context.testL = { receipts, returns, papers: papersList };
   r.context.testWrites = [];
-  r.run(`receipts = testL.receipts; returns = testL.returns; papers = testL.papers; todayStr = () => '${today}'; ledgerClosedThrough = '${closedThrough}';
+  r.run(`receipts = testL.receipts; returns = testL.returns; papers = testL.papers; todayStr = () => '${today}'; ledgerClosedThrough = '${closedThrough}'; ${from ? `ledgerFrom = '${from}';` : ''}
     runCloudTask = async (label, task) => { testWrites.push(task); return true; }; runCloudTaskSilent = runCloudTask; ledgerInvalidate();`);
   r.j = expr => JSON.parse(r.run('JSON.stringify(' + expr + ')'));
   // מה שהמאזן אומר: "[מצב] המשפט"
@@ -260,10 +261,17 @@ test('העודף לא נזקף להחזרה אחרת כשזה לא חד-משמע
   r = app([OVER()], { returns: [MAIN(), waiting({ credited: true })], today: day(4) });
   assert.deepEqual(r.at('290099836'), alone);
   assert.deepEqual(r.items(), [over(2)]);
-  // החזרה מלפני חודש שנסגר מול החשבונית — מחוץ למאזן
-  r = app([OVER()], { returns: [MAIN(), waiting()], today: day(4), closedThrough: '2026-11-30' });
+  // החזרה מלפני תחילת המאזן כולו — הניירות שלה אינם ידועים, ולכן היא לא "ממתינה": מחוץ למאזן
+  r = app([OVER()], { returns: [MAIN(), waiting()], today: day(4), from: day(1) });
   assert.deepEqual(r.at('290099836'), alone);
   assert.deepEqual(r.items(), [over(2)]);
+  // v184: חודש שנסגר מול החשבונית אינו "לפני המאזן" — הסגירה לא משנה למי הנייר שייך. ההחזרה מ-30.11 זוכתה בו כמו לפני
+  // הסגירה (עד 183 היא יצאה, והעודף חזר ל-2); במאזן החי נספר רק החלק של ההחזרה שבתקופה
+  r = app([OVER()], { returns: [MAIN(), waiting()], today: day(4), closedThrough: '2026-11-30' });
+  assert.deepEqual(r.at('290099836'), { id: 'ret_r', role: 'main', also: ['ret_o:main'], by: 'auto', fill: false, rows: ['0>ret_r*2', '0>ret_o*1', '1>ret_r'] });
+  assert.equal(r.shown('290099836'), 'תעודת הזיכוי של ההחזרות מ-30.11 (1 יח׳) ומ-2.12 (3 יח׳)');
+  assert.deepEqual(r.items(), [over(1)]);
+  assert.deepEqual(r.states(), { ret_r: 'done', ret_o: 'done' });
   assert.equal(r.writes(), 0);
 });
 
@@ -341,7 +349,7 @@ test('החזרה מהיום של הנייר המשלים שנשלחה אחרי �
   assert.equal(r.writes() + q.writes(), 0);
 });
 
-test('עדיין שאלה כשזה לא חד-משמעי: פתוח יותר ממה שבנייר, עודף כשעוד משהו פתוח, זיכוי שנרשם ידנית, אולי החלפה, חודש שנסגר', () => {
+test('עדיין שאלה כשזה לא חד-משמעי: פתוח יותר ממה שבנייר, עודף כשעוד משהו פתוח, זיכוי שנרשם ידנית, אולי החלפה, החזרה מלפני תחילת המאזן', () => {
   const asks = (label, papers, opts) => {
     const r = app(papers, { today: day(3), ...opts });
     assert.deepEqual(r.at('290099951'), { state: 'needs-attach' }, label);
@@ -369,8 +377,15 @@ test('עדיין שאלה כשזה לא חד-משמעי: פתוח יותר ממ�
   asks('שורה של מוצר שלא הוחזר בנייר של ההחזרה', [PA1([['238', 2], ['344', 1]]), PA2(), PA3(), FIX()], { returns: [A3(), A2(), A1()] });
   // … או שזוכה בו יותר ממה שנשלח (אסלי ×3 על 2)
   asks('זוכה יותר ממה שנשלח בנייר של ההחזרה', [PA1([['238', 3], ['2381', 1]]), PA2(), PA3(), FIX()], { returns: [A3(), A2(), A1([['238', 2], ['349', 1], ['2381', 1]])] });
-  // ההחזרה מ-29.11 מלפני חודש שנסגר מול החשבונית — שם הבחירה מוציאה את הנייר מהמאזן
-  asks('החזרה מלפני חודש שנסגר', [PA1(), credit('290099912', [['2381', 2]], day(2)), PA3(), FIX()],
-    { returns: [A3(), ret('ret_a2', day(1), '07:00', [['2381', 2], ['101', 1]]), A1()], closedThrough: '2026-11-30' });
-  assert.equal(base.writes() + extra.writes(), 0);
+  // ההחזרה מ-29.11 מלפני תחילת המאזן כולו — הניירות שלה אינם ידועים, ושם הבחירה מוציאה את הנייר מהמאזן
+  const NOV = () => [[PA1(), credit('290099912', [['2381', 2]], day(2)), PA3(), FIX()], { returns: [A3(), ret('ret_a2', day(1), '07:00', [['2381', 2], ['101', 1]]), A1()] }];
+  asks('החזרה מלפני תחילת המאזן', NOV()[0], { ...NOV()[1], from: '2026-11-30' });
+  // v184: חודש שנסגר מול החשבונית אינו "לפני המאזן" — מה שזוכה בו ידוע, והסגירה לא משנה למי הנייר שייך: בלי שאלה, כמו
+  // לפני הסגירה (עד 183: שאלה). במאזן החי נספר רק מה שבתקופה
+  const closed = app(NOV()[0], { ...NOV()[1], today: day(3), closedThrough: '2026-11-30' });
+  assert.deepEqual(closed.at('290099951'), FILLED);
+  assert.equal(closed.shown('290099951'), 'זיכוי משלים להחזרות מ-29.11 (1 יח׳) ומ-1.12 (1 יח׳) ומ-1.12 (1 יח׳)');
+  assert.deepEqual(closed.items(), []);
+  assert.deepEqual(closed.states(), { ret_a3: 'done', ret_a2: 'done', ret_a1: 'done' });
+  assert.equal(base.writes() + extra.writes() + closed.writes(), 0);
 });
