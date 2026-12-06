@@ -155,7 +155,12 @@ test('לא מנחשים: החזרה שכבר יש לה תעודת זיכוי מ�
   const B = ret('ret_c2', '2026-10-15', '19:30', [['238', 3], ['220', 2]]);
   const r = app([credit('290099705', [['238', 1], ['101', 2]], '2026-10-15'), credit('290099706', [['238', 4], ['220', 2]], '2026-10-16')], { returns: [A, B], today: '2026-10-17' });
   assert.equal(r.attach('paper_290099706').also, undefined);
-  assert.deepEqual(r.items().map(i => [i.kind, i.part || i.paper]), [['creditedNotReturned', 'ret_c2']]);
+  // v182: הנייר נקרא נכון (בלוק הסיכום וה"ביקורת") ואין לידו שום חוסר — העודף עדיין במאזן, אבל "לידיעה" ולא "לטיפול" (עד 181: problem)
+  assert.deepEqual(r.items(), [], 'אין שום דבר לטיפול או בהמתנה');
+  assert.deepEqual(r.j(`currentLedger().items.map(i => [i.kind, i.part.id, i.units, i.state, !!i.favor])`), [['creditedNotReturned', 'ret_c2', 1, 'info', true]]);
+  // נייר שה"ביקורת" שלו לא נקראה (ואף עובד לא אישר אותו) — כמו עד 181
+  const u = app([credit('290099705', [['238', 1], ['101', 2]], '2026-10-15'), { ...credit('290099706', [['238', 4], ['220', 2]], '2026-10-16'), proof: { unitsOk: true, linesOk: true, checkOk: null, scanStatus: 'verified' } }], { returns: [A, B], today: '2026-10-17' });
+  assert.deepEqual(u.items().map(i => [i.kind, i.state, i.part || i.paper]), [['creditedNotReturned', 'problem', 'ret_c2']]);
 });
 
 test('שתי החזרות זהות של שורה אחת, ובנייר רק אחת מהן — הישנה זוכתה, והחדשה ממשיכה לחכות לנייר שלה', () => {

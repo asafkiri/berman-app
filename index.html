@@ -860,7 +860,7 @@ let sharedReceiptScanToken = null;
 
 let receivingDigitsMissTimer = null;
 let receivingDigitsMissNotified = '';
-const APP_VERSION = '181'; // נייר זיכוי נזקף להחזרה לפי מתי הנהג היה בחנות: החזרה שנשלחה אחרי שהמשלוח של אותו יום נקלט אינה על הנייר של אותו יום (אלא אם הנייר הוא בדיוק היא); עודף על מוצרים של ההחזרה שמכסה בדיוק החזרות שממתינות — הנייר גם שלהן; ונייר שהוא בדיוק מה שעוד פתוח בכמה החזרות מתחלק ביניהן בלי השאלה "מתאים לכמה החזרות"
+const APP_VERSION = '182'; // עודף זיכוי שאין מה לבדוק בו ואין מה לבקש עליו הוא "לידיעה", לא "לטיפול": נייר זיכוי של החזרה שנקרא נכון (בלוק הסיכום וה"ביקורת" תואמים, או שעובד אישר), ואין לידו חוסר שהעודף יכול להיות במקומו — ההחזרה "זוכתה · עודף זיכוי", בירוק, בלי "לבדוק שהנייר נקרא נכון" ובלי שורה ב"לטיפול מול ברמן"
 // מאותחל לפני ההתחברות: גם נפילה מיידית לעבודה מקומית יכולה לצייר את המסך.
 let ledgerLoadingSources = null;
 let ledgerFailedSources = new Set();
@@ -3735,9 +3735,14 @@ function retWaitingPaper(id) {
 function retMainPaper(lv) { return lv && lv.main ? (lv.mainIds || []).map(pid => paperFind(pid)).filter(Boolean).map(f => f.paper)[0] || null : null; }
 // v144: כמה ניירות (ראשי ומשלים) — "ניירות 95436, 95470 מהנהג זיכו…", לא רק הראשי "צולם ומתאים"
 // together (v150) — ההחזרות האחרות שאותו נייר זיכה ("ההחזרה מ-21.10"), כשהנהג הדפיס נייר אחד לכמה החזרות
-function retDoneText(mainPaper, list, together) {
+// favor (v182) — כמה יחידות זוכו מעבר למה שהוחזר, כשזה עודף "לידיעה": לא "צולם ומתאים", אלא מה שקרה — הכל זוכה, ועוד
+function retDoneText(mainPaper, list, together, favor) {
   list = list || [];
-  return (mainPaper && list.length <= 1 ? paperLabel(mainPaper) + ' צולם ומתאים' : ledgerPapersShort(list) + ' מהנהג ' + (list.length === 1 ? 'זיכה' : 'זיכו') + ' את כל מה שהוחזר') + ' — ההחזרה זוכתה' +
+  favor = Number(favor) || 0;
+  const one = mainPaper && list.length <= 1;
+  if (favor > 0) return (one ? paperLabel(mainPaper) + ' זיכה' : ledgerPapersShort(list) + ' מהנהג ' + (list.length === 1 ? 'זיכה' : 'זיכו')) + ' את כל מה שהוחזר, ועוד ' + mtxQty(favor) + ' יח׳ — ההחזרה זוכתה' +
+    (together ? ' (בנייר אחד יחד עם ' + together + ')' : '') + '. העודף לטובתך, אין מה לעשות.';
+  return (one ? paperLabel(mainPaper) + ' צולם ומתאים' : ledgerPapersShort(list) + ' מהנהג ' + (list.length === 1 ? 'זיכה' : 'זיכו') + ' את כל מה שהוחזר') + ' — ההחזרה זוכתה' +
     (together ? ' (בנייר אחד יחד עם ' + together + ')' : '') + '. אין מה לעשות.';
 }
 // v150: ההחזרות האחרות שהנייר זיכה יחד עם ההחזרה retId — "ההחזרה מ-21.10", "ההחזרות מ-18.10 ומ-21.10"; אחרת ''
@@ -15802,7 +15807,8 @@ function returnCardInReceipts(r, isOpenCard) {
   }).join('') + '</div>';
   // v141: בשורת הסיכום — חסר ועודף לטיפול (לא נטו: 2 חסר ו-2 עודף אינם "הכל זוכה"). v144: ומעליהם "הוחזרו · זוכו"
   const cvShort = cv ? Math.max(0, cv.short - cv.swapOpen) : 0, cvOver = cv ? Math.max(0, cv.over - cv.swapOpen) : 0;
-  const cvSum = cv && (cvShort || cvOver || cv.wait || cv.swapOpen) ? '<div class="text-[11px] font-black ' + (cv.problem ? 'text-rose-600' : 'text-amber-700') + '">' +
+  // v182: עודף "לידיעה" (אין מה לבקש עליו) — באפור, לא כדבר לטיפול (לידו אין בהחזרה חוסר או המתנה: אחרת הוא לא "לידיעה")
+  const cvSum = cv && (cvShort || cvOver || cv.wait || cv.swapOpen) ? '<div class="text-[11px] font-black ' + (cv.problem ? 'text-rose-600' : cv.favor ? 'text-slate-500' : 'text-amber-700') + '">' +
     [cvShort ? 'חסר ' + mtxQty(cvShort) : '', cv.swapOpen ? 'הוחלף ' + mtxQty(cv.swapOpen) : '', cvOver ? 'עודף ' + mtxQty(cvOver) : '', cv.wait ? 'טרם זוכה ' + mtxQty(cv.wait) : ''].filter(Boolean).join(' · ') + '</div>' : '';
   const cvCredit = cv ? Object.values(cv.lines).concat(Object.values(cv.extras)).reduce((a, v) => a + (Number(v.credit) || 0), 0) : 0;
   const unitsHtml = cv
@@ -15822,7 +15828,7 @@ function returnCardInReceipts(r, isOpenCard) {
     htmlEscape(ls.closedMonth && !ls.closed ? 'החודש נסגר מול החשבונית — מה שהיה פתוח בהחזרה הזו כבר לא לטיפול.'
       // v145: אומתה ידנית, והנייר רק השלים — לא "הנייר זיכה את כל מה שהוחזר"
       : credited && !retMainPaper(lv) ? 'ההחזרה אומתה ידנית, ו' + ledgerPapersShort(ls.papers) + ' מהנהג ' + (ls.papers.length === 1 ? 'נספר' : 'נספרו') + ' — אין מה לעשות.'
-      : retDoneText(retMainPaper(lv), ls.papers, retTogetherText(r.id, retMainPaper(lv), ls.lg))) + '</div>' : '';
+      : retDoneText(retMainPaper(lv), ls.papers, retTogetherText(r.id, retMainPaper(lv), ls.lg), (ls.favor || []).reduce((a, it) => a + (Number(it.units) || 0), 0))) + '</div>' : '';
   const papersHtml = byLedger ? retPapersHtml(r, ls) : '';
   // v127: כשהמאזן מחזיק את התעודה — בלי פירוט הפער הישן ובלי "העבר להחזרה הבאה": הם לא יודעים מה הניירות
   // כבר זיכו (ההעברה הייתה תובעת מהנהג שוב זיכוי שכבר ניתן). מה שפתוח — במשפט של המאזן וב"מה לעשות" (v144)
@@ -15857,7 +15863,8 @@ function returnCardInReceipts(r, isOpenCard) {
       '<div class="p-4 flex items-center justify-between gap-2">' +
         // v144: המשפט של המאזן — כשהכרטיס סגור; כשהוא פתוח, "מה לעשות" שבראשו אומר אותו (בלי לכתוב פעמיים)
         '<div class="min-w-0"><div class="font-black text-slate-800 text-sm">' + dateStr + '</div>' + sentLine + paperId +
-          (ls ? '<div' + (todo ? ' class="ret-when-closed"' : '') + '>' + ledgerSentencesHtml(byLedger ? ls.open.concat(ls.pending, ls.extra || []) : ls.open.concat(ls.extra || []), ls.lg, ls.all) + '</div>' : '') + '</div>' +
+          // v182: וגם עודף "לידיעה" (favor) — באפור, אחרי מה שלטיפול; כשהכרטיס פתוח התיבה הירוקה שבראשו אומרת אותו
+          (ls ? '<div' + (todo || (ls.favor || []).length ? ' class="ret-when-closed"' : '') + '>' + ledgerSentencesHtml(byLedger ? ls.open.concat(ls.pending, ls.extra || [], ls.favor || []) : ls.open.concat(ls.extra || []), ls.lg, ls.all) + '</div>' : '') + '</div>' +
         '<div class="flex items-center gap-2 shrink-0"><div class="text-left">' + unitsHtml + cvSum + '</div><i class="fa-solid fa-chevron-down hist-chevron text-slate-400 transition-transform"></i></div>' +
       '</div>' +
     '</summary>' +
@@ -16408,6 +16415,14 @@ function paperCutTs(p, receivedAt) {
   if (own && day && new Date(own).toLocaleDateString('en-CA') < day) own = 0;
   const t = Number((receivedAt || {})[day]) || 0;
   return t && (!own || t < own) ? t : own;
+}
+// ===== v182: נייר שנקרא נכון — אין מה לבדוק בו =====
+// כל נייר שנספר עבר את בלוק הסיכום שלו ("סה״כ כללי", "סהכ שורות"). כאן הראיה המלאה: גם ה"ביקורת" המודפסת תואמת לברקודים
+// שנקראו (המוצרים הם המוצרים שבנייר), או שעובד השווה אותו לנייר ואישר במסך הבדיקה. על נייר כזה "לבדוק שהנייר נקרא נכון"
+// מבקש לבדוק שוב את מה שכבר נבדק.
+function paperReadSure(p) {
+  const pr = p && p.proof;
+  return !!pr && pr.unitsOk === true && pr.linesOk === true && (pr.checkOk === true || !!pr.confirmedBy);
 }
 // v150: אילו החזרות הנייר (או מה שנשאר ממנו אחרי ההחזרה הראשית) מזכה ביחד. need — כמה מכל מוצר; cands — [{ id, open }]:
 // מה שעוד פתוח בכל החזרה (מוצר → כמות), מהישנה לחדשה. כל החזרה בפתרון מקבלת בדיוק את כל מה שפתוח בה — חוץ ממוצר אחד
@@ -17321,6 +17336,8 @@ function paperLedger(opts) {
   const laterShort = (g, x, day, ts) => g > 0 && !!day && ((x.type === 'return' && (x.day > day || (x.day === day && (!ts || retTs(x.id) > ts)))) || (x.type === 'receipt' && x.day > ledgerAddDays(day, 1)));
   // v181: וגם לפי הקליטה של אותו יום (כמו בשיוך): החזרה שנשלחה אחרי שהמשלוח של אותו יום כבר נקלט נשלחה אחרי הנייר
   const receivedAt = ledgerReceivedAt(baseWide), paperTs = p => paperCutTs(p, receivedAt);
+  // ההחזרות שנייר מהיום day, שהודפס עד ts, יכול היה לזכות: מהשבועיים שלפניו, ומאותו יום — רק מה שנשלח לפני ביקור הנהג
+  const retsInReach = (day, ts) => base.filter(d => d.type === 'return' && d.day <= day && d.day >= ledgerAddDays(day, -LEDGER_RETURN_WINDOW_DAYS) && !(d.day === day && ts && retTs(d.id) > ts));
   // v144: כמה מוצרים חסרים בדיוק בכמות — זה שבאותו מחיר כמו B, כשהוא היחיד (הנהג מקיש מוצר דומה: קלועה ומרובעת,
   // לא חלה וברמן אקטיב). כמה כאלה, או אף אחד — לא מנחשים
   const samePrice = (list, b, days) => list.length > 1 ? list.filter(k => ledgerSwapPrice(k, b, days) === 'same') : [];
@@ -17445,7 +17462,7 @@ function paperLedger(opts) {
       const r = (p.rows || [])[t.line]; if (!r) return;
       const b = paperRowKey(r).key, q = r3(r.qty); if (!(q > 0)) return;
       const hits = [];
-      base.filter(d => d.type === 'return' && d.day <= day && d.day >= ledgerAddDays(day, -LEDGER_RETURN_WINDOW_DAYS) && !(d.day === day && ts && retTs(d.id) > ts)).forEach(d => {
+      retsInReach(day, ts).forEach(d => {
         const retGap = k => r3((gaps[k] || []).filter(x => x.type === 'return' && x.id === d.id).reduce((a, x) => a + x.gap, 0));
         // B שגם הוחזר בה (שורה אחת על המוצר: מה שהוחזר ועוד מה שזוכה במקום A) — ההחלפה היא העודף בלבד
         const gb = Math.max(0, retGap(b)), missing = Object.keys(gaps).filter(k => k !== b && retGap(k) > 0);
@@ -17570,6 +17587,51 @@ function paperLedger(opts) {
       items.push(ledgerClassify(k, x, units, sign, { recs, rets, base, docOf, mainOf, placed, gaps, asOf, papers, pendingRets, unsureDays }));
     });
   });
+  // ===== v182: עודף זיכוי שאין מה לבדוק בו ואין מה לבקש עליו — לידיעה, לא לטיפול =====
+  // 6.12.2026: אחרי 181 נשאר על המסך כרטיס אדום אחד — "עודף זיכוי על ברמן אסלי 5 פיתות ×1 בהחזרה מ-2.12 (החזרת 1, זוכו 2) —
+  // לבדוק שהנייר נקרא נכון". הנייר (97836) נקרא נכון, והאפליקציה ידעה את זה: בלוק הסיכום וה"ביקורת" שבתחתיתו תואמים לשורות.
+  // אין מה לבדוק, אין מה לבקש (העודף לטובת החנות), ואין כפתור שסוגר את זה — הכרטיס האדום, והשורה "דבר אחד לטיפול מול ברמן"
+  // במסך הקליטה, היו נשארים עד סגירת החודש. עכשיו עודף כזה הוא "לידיעה" (favor): אותו חשבון, והוא ממשיך להתקזז לבד מול חוסר
+  // באותו מוצר — רק לא אדום, ולא מבקש בדיקה שכבר נעשתה. ארבעה תנאים, וכל מה שלא עומד בהם נשאר כמו עד 181:
+  //   1. העודף בנייר ששויך להחזרה: על מוצר שהוחזר בה וזוכה ביותר, או שורה של מוצר שלא הוחזר בה. נייר שלא שויך לשום החזרה
+  //      (ההחזרה לא נרשמה, נמחקה) — לא: שם השאלה היא לאיזו החזרה הוא שייך.
+  //   2. כל נייר שזיכה את השורה נקרא נכון (paperReadSure), והיום שלו נקרא מהנייר (לא נקבע כברירת מחדל — אחרת לא ידוע מה הוא
+  //      יכול היה לזכות). זיכוי מאימות ידני של ההחזרה (בלי תעודת זיכוי שצולמה) — לא.
+  //   3. אין חוסר שהעודף יכול להיות במקומו: שום החזרה שהנייר יכול היה לזכות (אותו טווח כמו בשיוך ובזיהוי ההחלפות — השבועיים
+  //      שלפניו, ומאותו יום רק מה שנשלח לפני ביקור הנהג) לא מחכה לזיכוי, לא חסרה בה שורה, ואין בה החלפה פתוחה; וגם אין ליד
+  //      הנייר (שבוע לפניו עד יום אחריו — אותו "סמוך" כמו בזיהוי ההחלפות) משלוח שחויב בו מוצר שלא הגיע, חיוב כפול, או נייר
+  //      חיוב בלי קליטה. כשיש — אולי הנהג זיכה מוצר אחד במקום אחר, והעודף נשאר ליד החוסר, באדום, כדי שיראו את שניהם יחד.
+  //   4. הנייר לא נשמר עם החזרה שכבר אינה ברשימה (lost): החזרה שנמחקה מהענן (v178) או נשלחה מחדש — השיוך שחושב עכשיו הוא
+  //      אולי להחזרה שלא קשורה לנייר, ו"לטובתך" היה מסתיר את זה.
+  // המאזן המלא (הכרטיסים; מתחיל לפני חודש שנסגר) מחליט בדיוק כמו המאזן החי: חוסר בתעודה מלפני תחילת המאזן החי (live) אינו
+  // נחשב — הוא בחודש שנסגר מול החשבונית, וכבר לא לטיפול; ו"אינה ברשימה" נבדק מול כל ההחזרות, לא מול התקופה.
+  {
+    const live = opts.tieStart || start, retIds = new Set(retsAll.map(rt => rt.id));
+    const lost = id => { const at = papers.find(z => z.id === id).attach || {};
+      return [at.type === 'return' ? at.id : null].concat((Array.isArray(at.rowTargets) ? at.rowTargets : []).map(t => t && t.type === 'return' ? t.id : null))
+        .some(rid => rid && !retIds.has(rid)); };
+    const sure = id => { const p = placed.find(z => z.id === id); return paperReadSure(p) && !paperDayDefaulted(p) && !lost(id) ? p : null; };
+    // … וההחזרות שהנייר שויך אליהן — תמיד (בחירה ביד יכולה להיות מחוץ לטווח)
+    const reach = p => retsInReach(String(p.docDay || ''), paperTs(p)).concat(paperReturnsOf(p)).map(d => d.id);
+    // shortOn — החזרות שיש בהן חוסר (החלפה פתוחה, שורה שחסרה, או שהן מחכות לזיכוי). owedDays — הימים של מה שברמן חייבת עליו
+    // זיכוי שלא בהחזרה: משלוח שחויב בו מוצר שלא הגיע, חיוב כפול, נייר חיוב בלי קליטה. (מה שהתקבל מעבר למה שחויב אינו חוסר.)
+    const shortOn = new Set(), owedDays = [];
+    items.forEach(it => {
+      const x = it.kind === 'swap' ? byId.get('return:' + it.swap.returnId) : it.part; // החלפה פתוחה — חוסר בהחזרה שלה
+      if (!x || x.day < live || it.kind === 'creditedNotReturned' || it.kind === 'receivedNotCharged') return;
+      if (x.type === 'return') shortOn.add(x.id); else owedDays.push(x.day);
+    });
+    const owedNear = p => { const day = String(p.docDay || ''), lo = ledgerAddDays(day, -7), hi = ledgerAddDays(day, 1); return owedDays.some(d => d >= lo && d <= hi); };
+    items.forEach(it => {
+      const x = it.part;
+      if (it.kind !== 'creditedNotReturned') return;
+      const ps = (x.type === 'return' ? (x.paperMode ? x.papers : []) : x.type === 'paper' ? [x.id] : []).map(sure);
+      if (!ps.length || ps.some(p => !p)) return;
+      if (x.type === 'paper' && ps[0].attach.type !== 'return') return;
+      if (ps.some(p => owedNear(p) || reach(p).some(id => shortOn.has(id)))) return;
+      it.state = 'info'; it.favor = true;
+    });
+  }
   // אותה החזרה — פריט אחד: "חסרים בתעודת הזיכוי …" או "ממתינה לתעודת זיכוי", עם רשימת המוצרים
   const grouped = [], groupAt = {};
   items.forEach(it => {
@@ -17609,6 +17671,13 @@ function paperLedger(opts) {
   const pv = id => paperViews[id] || (paperViews[id] = { open: [], pending: [] });
   out.forEach(it => {
     const open = it.state === 'problem' || it.state === 'question';
+    // v182: עודף "לידיעה" (favor) — ברשימה משלו של ההחזרה ושל הניירות שזיכו אותו: הכרטיסים כותבים אותו, בלי לפתוח אותם מחדש
+    // (שורה של מוצר שלא הוחזר — בהחזרה הראשית של הנייר, כמו extra; החזרה מלפני תחילת המאזן אינה כאן)
+    if (it.favor) {
+      const x = it.part, rid = x.type === 'return' ? x.id : placed.find(p => p.id === x.id).attach.id;
+      if (docViews[rid]) (docViews[rid].favor = docViews[rid].favor || []).push(it.id);
+      (x.type === 'return' ? x.papers : [x.id]).forEach(id => { const v = pv(id); (v.favor = v.favor || []).push(it.id); });
+    }
     if (!open && it.state !== 'pending') return;
     // v141: זיכוי על מוצר שלא הוחזר, בנייר של החזרה — ברשימה נפרדת של ההחזרה (extra): הכרטיס ומאזן הזיכויים מראים
     // אותו, אבל הוא לא פותח מחדש החזרה שכל שורותיה זוכו (אחרת "החזר לרשימה" / "מזג" היו תובעים שוב זיכוי שניתן)
@@ -17812,6 +17881,8 @@ function paperLabel(p) {
 }
 // v126: כל נייר עולה ממקום אחד — הכפתור שבפס העליון; בכרטיסים רק אומרים זאת
 const LEDGER_PHOTO_HINT = ' כשיש נייר — צלם אותו בכפתור "צלם נייר מהנהג" למעלה.';
+// v182: למה עודף זיכוי "לידיעה" לא מבקש כלום — בפירוט של הפריט במאזן
+const LEDGER_FAVOR_WHY = 'הכמויות בנייר תואמות לסיכום המודפס בתחתיתו, ולכן אין מה לבדוק. אם יחסר זיכוי על אותו מוצר בהחזרה אחרת — זה יתקזז לבד.';
 // משפט אחד לכל פריט במאזן, ופעולות. lg = תוצאת paperLedger; papers = כל הניירות
 function ledgerItemText(it, lg, papers) {
   const P = id => (papers || []).find(p => p && p.id === id) || null;
@@ -17889,9 +17960,13 @@ function ledgerItemText(it, lg, papers) {
     case 'creditedNotReturned': {
       // הנייר שזיכה — לפתוח ולבדוק את הכמות מול הנייר (אולי נקראה לא נכון)
       const src = x.type === 'paper' ? x.id : (x.papers || []).find(id => P(id));
+      // v182: עודף שהנייר שלו נקרא נכון ואין חוסר שהוא יכול להיות במקומו (favor, paperLedger) — אין מה לבדוק ואין מה לבקש
       // v141: עודף — מתחיל ב"עודף זיכוי"; על מוצר שהוחזר — גם כמה הוחזר וכמה זוכה
-      return { text: x.type === 'return' ? 'עודף זיכוי על ' + q(it.key, it.units) + ' בהחזרה מ-' + d + ' (החזרת ' + mtxQty(x.sent) + ', זוכו ' + mtxQty(x.credit) + ') — לבדוק שהנייר נקרא נכון'
-          : 'עודף זיכוי: ברמן זיכתה ' + q(it.key, it.units) + ' שלא החזרת — לבדוק שהנייר נקרא נכון',
+      const what = x.type === 'return' ? 'עודף זיכוי על ' + q(it.key, it.units) + ' בהחזרה מ-' + d + ' (החזרת ' + mtxQty(x.sent) + ', זוכו ' + mtxQty(x.credit) + ')'
+        : 'עודף זיכוי: ברמן זיכתה ' + q(it.key, it.units) + ' שלא החזרת';
+      // (לעודף כזה תמיד יש נייר — src)
+      if (it.favor) return { text: what + ' — לטובתך, אין מה לבקש', detail: (x.type === 'return' ? 'בהחזרה מ-' + d + ', ב' : 'ב') + paperLabel(P(src)) + '. ' + LEDGER_FAVOR_WHY, actions: [open(src)] };
+      return { text: what + ' — לבדוק שהנייר נקרא נכון',
         detail: x.type === 'paper' ? 'ב' + paperLabel(P(x.id)) + '.' : (x.type === 'return' ? 'בהחזרה מ-' + d + (src ? ', ב' + paperLabel(P(src)) : '') + '. אם הכמות בנייר נקראה לא נכון — פתח ותקן.' : ''),
         actions: src ? [open(src)] : [] };
     }
@@ -19643,8 +19718,12 @@ function paperIntakeItemHtml(item) {
         : (paperAttachShown(p) || 'נספר לפי מוצר');
       const good = ok && !again && (st === 'counted' || st === '');
       // v141: נייר זיכוי שחסרה בו שורה של ההחזרה, או שזיכה מוצר אחר במקום — מה שפתוח בו, כאן (הנייר ביד, והנהג אולי עוד כאן)
-      let gapItems = [];
-      try { const pv = good && lgNow && lgNow.paperViews && lgNow.paperViews[p.id]; gapItems = pv ? pv.open.map(id => lgNow.items.find(i => i.id === id)).filter(Boolean) : []; } catch (e) { gapItems = []; }
+      // v182: וגם עודף "לידיעה" בנייר הזה (favorItems: נקרא נכון, אין מה לבקש) — כתוב כאן באפור; הנייר נשאר "תואם"
+      let gapItems = [], favorItems = [];
+      try {
+        const pv = good && lgNow && lgNow.paperViews && lgNow.paperViews[p.id], pick = ids => (ids || []).map(id => lgNow.items.find(i => i.id === id)).filter(Boolean);
+        if (pv) { gapItems = pick(pv.open); favorItems = pick(pv.favor); }
+      } catch (e) { gapItems = []; favorItems = []; }
       const gap = gapItems.length > 0;
       body = '<div class="font-black text-sm ' + (gap ? 'text-rose-800' : good ? 'text-emerald-800' : ok ? 'text-slate-700' : 'text-amber-800') + '">' + (good && !gap ? '✓ ' : '') + head + (gap ? ' — נקרא, ויש פער מול ההחזרה' : good ? ' — תואם לנייר' : '') + '</div>' +
         '<div class="text-[11px] ' + (ok ? 'text-slate-600' : 'text-amber-800') + ' font-bold mt-0.5">' + htmlEscape(sub) + '</div>' +
@@ -19654,6 +19733,7 @@ function paperIntakeItemHtml(item) {
         // v173: שורה במחיר אפסי שלא נספרה — כאן, כשהנייר ביד והנהג אולי עוד כאן
         (paperNominalRows(p).length ? '<div data-nominal-note class="text-[11px] text-slate-600 font-bold mt-0.5"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> ' + htmlEscape(paperNominalNote(p)) + '</div>' : '') +
         (gap ? ledgerSentencesHtml(gapItems, lgNow, ledgerAllPapers(lgNow)) : '') +
+        (favorItems.length ? ledgerSentencesHtml(favorItems, lgNow, ledgerAllPapers(lgNow)) : '') +
         (!ok && p.review && p.review.notes && p.review.notes.length ? '<div class="text-[11px] text-amber-700 font-bold mt-0.5">' + (p.review.notes.length === 1 ? 'דבר אחד' : p.review.notes.length + ' דברים') + ' לבדוק מול הנייר — לחץ "לבדיקה"</div>' : '') +
         paperDayDefaultHtml(p) + // v142: לא חוסם — רק אומר איזה יום נקבע
         (p.otherPapersVisible ? '<div class="text-[11px] text-amber-700 font-bold mt-0.5"><i class="fa-solid fa-circle-exclamation"></i> נראה שיש בתמונה עוד נייר — צלם אותו בנפרד.</div>' : '');
@@ -20158,6 +20238,8 @@ function renderLedger() {
   // v130: נייר שלא נספר עד שבוחרים — למעלה (לא "הכל מאוזן" כשיש כזה)
   const main = lg.items.filter(i => (i.state === 'problem' || i.state === 'question' || i.kind === 'needsAttach') && !ledgerVanishedHides(i, vanished));
   const pending = lg.items.filter(i => i.state === 'pending' && i.kind !== 'needsAttach'), info = lg.items.filter(i => i.state === 'info');
+  // v182: עודף זיכוי "לידיעה" (favor) — כשאין שום דבר לטיפול, המשפט הירוק אומר שהוא שם ("תואם" לא היה נכון)
+  const favorN = info.filter(i => i.favor).length;
   const recent = all.filter(p => p.kind !== 'declared').slice().sort((a, b) => (Number(b.timestamp) || 0) - (Number(a.timestamp) || 0)).slice(0, ledgerShowAll ? 200 : 12);
   const answers = all.filter(p => p.kind === 'declared' && lg.states[p.id] !== 'superseded');
   const paperRow = p => {
@@ -20180,7 +20262,8 @@ function renderLedger() {
       (limited ? '<div class="text-[11px] text-amber-700 font-bold mt-0.5">מוצגות 100 הקליטות האחרונות, ולכן המאזן מתחיל ב-' + htmlEscape(ledgerDayShort(lg.start)) + '.</div>' : '') + '</div>' +
       '</div>' + // v126: צילום — בכפתור שבפס העליון, כמו בכל מסך
     (main.length || conflicts.length || vanished.length ? '<div class="space-y-2 mb-4">' + vanished.map(ledgerVanishedCardHtml).join('') + conflicts.map(ledgerConflictCardHtml).join('') + main.map(it => ledgerItemCardHtml(it, lg, all)).join('') + '</div>'
-      : '<div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-center mb-4"><div class="text-emerald-800 font-black"><i class="fa-solid fa-circle-check"></i> הכל מאוזן</div><div class="text-xs text-emerald-700 font-bold mt-1">כל מה שחויב וזוכה תואם למה שנקלט והוחזר.</div></div>') +
+      : '<div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-center mb-4"><div class="text-emerald-800 font-black"><i class="fa-solid fa-circle-check"></i> הכל מאוזן</div><div class="text-xs text-emerald-700 font-bold mt-1">' +
+        (favorN ? 'אין מה לבקש מברמן. יש עודף זיכוי לטובתך — הפירוט ב"לידיעה" למטה.' : 'כל מה שחויב וזוכה תואם למה שנקלט והוחזר.') + '</div></div>') +
     (pending.length ? '<details class="mb-3"><summary class="font-black text-sm text-slate-600 cursor-pointer px-1 py-3">ממתין (' + pending.length + ')</summary><div class="space-y-2 mt-2">' + pending.map(it => ledgerItemCardHtml(it, lg, all)).join('') + '</div></details>' : '') +
     (info.length ? '<details class="mb-3"><summary class="font-black text-sm text-slate-600 cursor-pointer px-1 py-3">לידיעה (' + info.length + ')</summary><div class="space-y-2 mt-2">' + info.map(it => ledgerItemCardHtml(it, lg, all)).join('') + '</div></details>' : '') +
     '<div class="bg-white border border-slate-200 rounded-2xl p-3 mb-3"><div class="font-black text-slate-700 mb-1">ניירות אחרונים</div>' +
@@ -20263,8 +20346,10 @@ function ledgerDocStatus(id) {
   const open = closedMonth ? [] : open0, pending = closedMonth ? [] : pending0;
   // v141: extra — זיכוי על מוצר שלא הוחזר, בנייר של ההחזרה (לא פותח אותה מחדש; מוצג בכרטיס ונספר כעודף)
   const extra = closedMonth ? [] : pick(v.extra);
+  // v182: favor — עודף זיכוי "לידיעה" בהחזרה הזו (הנייר נקרא נכון, אין מה לבקש): כתוב בכרטיס, לא פותח אותו ולא נספר לטיפול
+  const favor = closedMonth ? [] : pick(v.favor);
   // byPapers: המאזן "מחזיק" את התעודה — נייר נגע בה, או שהוא אומר עליה "חויבת פעמיים" (נייר חיוב על קליטה אחרת)
-  return { lg, all, open, pending, extra, closedMonth, byPapers: v.papers.length > 0 || open0.some(i => i.kind === 'chargedTwice'),
+  return { lg, all, open, pending, extra, favor, closedMonth, byPapers: v.papers.length > 0 || open0.some(i => i.kind === 'chargedTwice'),
     papers: v.papers.map(pid => all.find(p => p.id === pid)).filter(p => p && p.kind !== 'declared'),
     closed: !open0.length && !pending0.length && !(v.gap > 0) };
 }
@@ -20284,7 +20369,9 @@ function returnCreditView(r, ls) {
     at(k).credit = p ? Number(p.credit) || 0 : 0;
   });
   const worst = (a, b) => (a === 'problem' || b === 'problem') ? 'problem' : (a || b);
-  ls.open.concat(ls.pending, ls.extra || []).forEach(it => {
+  // v182: וגם עודף "לידיעה" (favor): נספר כעודף של המוצר, במצב 'info' — כתוב ברגוע, לא לטיפול. הוא אחרון ברשימה, ולכן כל
+  // מצב אחר של אותו מוצר גובר עליו
+  ls.open.concat(ls.pending, ls.extra || [], ls.favor || []).forEach(it => {
     if (it.kind === 'swap' && it.swap && it.swap.returnId === r.id) return;
     if (!it.part) return;
     const mine = it.part.id === r.id || (it.part.type === 'paper' && (lg.placed || []).some(p => p.id === it.part.id && p.attach && p.attach.type === 'return' && p.attach.id === r.id));
@@ -20343,7 +20430,9 @@ function returnCreditView(r, ls) {
   // חסר/עודף — מה שלטיפול; wait — מה שעוד ממתין לתעודת זיכוי (לא "חסר")
   // v145: החלפה פתוחה — בנפרד (היא לא "חסר" ו"עודף": הכותרת והטבלה אומרות "במקומן זוכו …")
   const swapOpen = Object.values(lines).concat(Object.values(extras)).reduce((x, v) => x + v.swaps.filter(s => s.role === 'a' && s.how === 'open').reduce((y, s) => y + (Number(s.q) || 0), 0), 0);
-  return { lines, extras, short: sum('short', false), over: sum('over', false), wait: sum('short', true), swapOpen, problem: all.some(v => v.state === 'problem') };
+  // v182: favor — כמה מהעודף הוא "לידיעה" (אין מה לבקש עליו): בשורת הסיכום הוא לא צבוע כדבר לטיפול
+  const favor = all.reduce((x, v) => x + (v.state === 'info' ? Number(v.over) || 0 : 0), 0);
+  return { lines, extras, short: sum('short', false), over: sum('over', false), wait: sum('short', true), swapOpen, favor, problem: all.some(v => v.state === 'problem') };
 }
 // v144: כרטיס אחד להחזרה. עד v143 נייר הזיכוי וההחזרה היו שני כרטיסים נפרדים ברשימה (עם תעודות אחרות ביניהם ואותו
 // משפט בשניהם), ובתוך ההחזרה — 12 שורות בלי לדעת מה זוכה, "לטיפול במאזן", "ראה במאזן" ו"בדיקה ידנית" גם כשיש נייר.
@@ -20367,6 +20456,9 @@ function retLedgerStatusBar(r, ls) {
     return base;
   }
   if ((ls.extra || []).length && over > 0) return { bar: 'bg-amber-500 text-white', border: 'border-amber-300', text: '<i class="fa-solid ' + (ls.pending.length ? 'fa-hourglass-half"></i> ממתינה' : 'fa-circle-check"></i> זוכתה') + ' · עודף זיכוי ' + mtxQty(over) + ' יח׳' };
+  // v182: עודף "לידיעה" (favor) — ההחזרה זוכתה, בירוק; העודף כתוב, ולא מבקש כלום
+  const fav = (ls.favor || []).reduce((a, it) => a + (Number(it.units) || 0), 0);
+  if (fav > 0) return { ...base, text: '<i class="fa-solid fa-circle-check"></i> זוכתה · עודף זיכוי ' + mtxQty(fav) + ' יח׳' };
   if (ls.pending.length || !ls.closed) return base;
   // כמה ניירות — בכותרת רק כמה (רשימת מספרים דחקה את "תעודת חזרות / זיכוי" לשתי שורות); המספרים — מתחת לתאריך
   if (ls.papers.length > 1) return { ...base, text: '<i class="fa-solid fa-circle-check"></i> זוכתה — ' + ls.papers.length + ' ניירות' };
@@ -20392,7 +20484,9 @@ function retCreditNoteHtml(v, sent, closedMonth, carried) {
       ? (ok ? 'זוכו כ״' + s.other + '״ ×' + q(s.q) : 'במקומן זוכו ' + s.other + ' ×' + q(s.q)) + ' — ' + why
       : (!sent && credit === Number(s.q) ? 'במקום ' : q(s.q) + ' מהן במקום ') + s.other + (s.how === 'same' ? '' : ' — ' + why)]);
   });
-  if (over) out.push([v.state === 'problem' ? 'rose' : 'amber', 'fa-circle-exclamation', 'עודף ' + q(over) + ' — לבדוק שהנייר נקרא נכון']);
+  // v182: עודף "לידיעה" — הנייר נקרא נכון ואין מה לבקש: באפור, בלי "לבדוק"
+  if (over) out.push(v.state === 'info' ? ['slate', 'fa-circle-info', 'עודף ' + q(over) + ' — לטובתך, אין מה לבקש']
+    : [v.state === 'problem' ? 'rose' : 'amber', 'fa-circle-exclamation', 'עודף ' + q(over) + ' — לבדוק שהנייר נקרא נכון']);
   let rest = r3(sent - carried - credit - short - sum('a') + over + sum('b'));
   if (carried) {
     const here = Math.min(carried, Math.max(0, -rest));
@@ -20426,7 +20520,8 @@ function retCreditTableHtml(r, cv, closedMonth) {
     '<span class="flex gap-2 shrink-0 font-black text-sm"><span class="w-12 text-center text-slate-700">' + mtxQty(sent) + '</span><span class="w-12 text-center ' + credCls + '">' + mtxQty(credit) + '</span></span></div>' + note + '</div>';
   // v145: שורה שנשארה בכמות 0 (זוכתה ואחר כך נערכה) — עדיין בטבלה כשהמאזן אומר עליה משהו
   Object.keys(cv.lines).forEach(k => { const v = cv.lines[k]; if (!byKey[k] && (Number(v.credit) || v.short || v.over || v.swaps.length)) { byKey[k] = { name: v.name, sent: 0, carried: 0 }; order.push(k); } });
-  const credTone = v => v.short || v.over || v.swaps.some(s => s.how === 'open') ? retTone(v.state === 'pending' ? 'amber' : 'rose') : retTone('emerald');
+  // v182: עודף "לידיעה" (state 'info') — המספר נשאר ירוק: הכל זוכה, ויותר
+  const credTone = v => v.short || (v.over && v.state !== 'info') || v.swaps.some(s => s.how === 'open') ? retTone(v.state === 'pending' ? 'amber' : 'rose') : retTone('emerald');
   // fine — מה שזוכה במלואו (אין מה לומר עליו): כל שורה מצוירת עם ההערה שנותנים לה — "זוכה במלואו" בטבלה, כלום בקיפול
   const issues = [], fine = [];
   order.forEach(k => {
@@ -20562,7 +20657,8 @@ function ledgerSentencesHtml(items, lg, all) {
   const line = it => {
     let t = ''; try { t = ledgerItemText(it, lg, all).text; } catch (e) { return ''; }
     const cls = it.state === 'problem' ? 'text-rose-700' : it.state === 'question' ? 'text-amber-700' : 'text-slate-500';
-    const icon = it.state === 'problem' ? 'fa-circle-exclamation' : it.state === 'question' ? 'fa-circle-question' : 'fa-hourglass-half';
+    // v182: שורה "לידיעה" (עודף שאין מה לבקש עליו) — סימן של מידע, לא שעון חול של המתנה
+    const icon = it.state === 'problem' ? 'fa-circle-exclamation' : it.state === 'question' ? 'fa-circle-question' : it.state === 'info' ? 'fa-circle-info' : 'fa-hourglass-half';
     return '<div class="text-xs font-black leading-snug mt-1 ' + cls + '"><i class="fa-solid ' + icon + '" aria-hidden="true"></i> ' + htmlEscape(t) + '</div>';
   };
   return items.slice(0, 2).map(line).join('') + (items.length > 2 ? '<div class="text-[11px] font-bold text-slate-400 mt-0.5">ועוד ' + (items.length - 2) + ' במאזן</div>' : '');
