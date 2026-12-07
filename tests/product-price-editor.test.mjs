@@ -260,15 +260,25 @@ test('תיקון לאותו תאריך גובר על רשומה ישנה שבת�
   assert.deepEqual(db.get('products/code_9604').priceHistory.map(h => [h.from, h.price]), [[today, 9.7]]);
 });
 
+// v190: עד 189 הבדיקה עברה דרך "אמץ" במרכזת (adoptInvoicePrice), שירד עם "פירוט לפי מוצר" — עכשיו דרך כרטיס המוצר
 test('ניסיון חוזר אינו דורס רשומה לאותו תאריך שנכתבה אחריו ממכשיר אחר', async () => {
   const { r, db, state } = cloudSetup();
   state.offline = true;
-  await r.run(`adoptInvoicePrice('code_9604', 9.6, '2026-09-01')`);
+  open(r, 'code_9604'); val(r, 'prod_invoicePrice', '9.6'); val(r, 'prod_priceFrom', '2026-09-01');
+  await r.run('saveProd(false)');
   assert.equal(r.run('cloudFailedWrites.length'), 1);
-  db.get('products/code_9604').priceHistory = [{ from: '2026-09-01', price: 9.65, source: { method: 'invoice', adoptedAt: Date.now() + 60000 } }];
+  db.get('products/code_9604').priceHistory = [{ from: '2026-09-01', price: 9.65, source: { method: 'editor', at: Date.now() + 60000 } }];
   state.offline = false;
   await r.run('retryCloudFailedWrites()');
   assert.deepEqual(db.get('products/code_9604').priceHistory.map(h => [h.from, h.price]), [['2026-09-01', 9.65]]);
+  // וגם מול רשומה ישנה של "אמץ" (עד 189: adoptedAt במקום at) — המאוחרת גוברת
+  state.offline = true;
+  r.run('priceEditId = null;'); open(r, 'code_9604'); val(r, 'prod_invoicePrice', '9.7'); val(r, 'prod_priceFrom', '2026-09-01');
+  await r.run('saveProd(false)');
+  db.get('products/code_9604').priceHistory = [{ from: '2026-09-01', price: 9.66, source: { method: 'invoice', month: '2026-09', adoptedAt: Date.now() + 60000 } }];
+  state.offline = false;
+  await r.run('retryCloudFailedWrites()');
+  assert.deepEqual(db.get('products/code_9604').priceHistory.map(h => [h.from, h.price]), [['2026-09-01', 9.66]]);
 });
 
 test('יומן הפעולות: אימוץ מחיר רושם מחיר ותאריך', async () => {
@@ -341,15 +351,8 @@ test('v155 — שמירה "מהיום" (ברירת המחדל) לא נוגעת �
   assert.equal(r.run(H), '2026-10-01:2.737,2026-12-01:2.9');
 });
 
-test('v155 — אימוץ מהחשבונית (מרכזת) ממשיך עד היום ודורס עריכה "מהיום" שקדמה לו', async () => {
-  const r = setup(); setup241(r);
-  r.run(`receipts = []; returns = []; monthInvoice = { month: '2026-10', totalEx: null, lines: {} };`);
-  await r.run(`adoptInvoicePrice('code_241', 2.737, '2026-10-01')`);
-  const w = r.writes.filter(x => /products/.test(String(x.path))).pop();
-  assert.equal(w.priceEntry.through, '2026-11-03');
-  assert.equal(r.run(H), '2026-10-01:2.737');
-  assert.equal(r.run("productPriceNow(products.find(p => p.id === 'code_241'))"), 2.737);
-});
+// v190: "v155 — אימוץ מהחשבונית (מרכזת) ממשיך עד היום" ירד עם "אמץ" (adoptInvoicePrice). אותו מסלול מהכרטיס —
+// "v155 — תיקון מ-1.10 בכרטיס דורס את הרשומה מ-2.11" למעלה; ושהפונקציות כבר אינן — tests/summary-layout-v190.test.mjs.
 
 test('v155 — בענן: הטרנזקציה דורסת רשומות ביניים, אבל לא רשומה מאוחרת שנכתבה אחרי השמירה ממכשיר אחר', async () => {
   const { r, db, state } = cloudSetup();

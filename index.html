@@ -897,7 +897,7 @@ let sharedReceiptScanToken = null;
 
 let receivingDigitsMissTimer = null;
 let receivingDigitsMissNotified = '';
-const APP_VERSION = '188'; // סגירת חודש מול החשבונית לא הופכת החלפה שנסגרה לבד לשני פריטים אדומים: הבדיקה "אולי העודף שייך להחזרה קודמת שלא זוכתה" (וגם "עודף בקליטה" בזיהוי תיקון של ברמן) שואלת על תעודה מהחודש הסגור את המאזן המלא — אחרי הניירות שזיכו אותה, ההחלפות והתשובות — ולא רק מה שנרשם בה. סגירה רק מוציאה מהמאזן, לא מוסיפה
+const APP_VERSION = '190'; // המרכזת לפי הצילום של בעל העסק: "סגור את <החודש> מול החשבונית" עלה מתחת ל"תמונה להדפסה"; "סה״כ החשבונית" (ההשוואה לסכום שהוקלד), "פירוט יומי" ו"פירוט לפי מוצר" (עם "אמץ") נמחקו — הטבלה המלאה, המבצע והסכום נשארו, והחישוב לא השתנה
 // מאותחל לפני ההתחברות: גם נפילה מיידית לעבודה מקומית יכולה לצייר את המסך.
 let ledgerLoadingSources = null;
 let ledgerFailedSources = new Set();
@@ -5698,8 +5698,8 @@ async function executeCloudTask(task) {
 }
 // v124: רשומת מחיר מתוארכת (priceEntry) נכתבת כטרנזקציה שקוראת את המוצר מהענן
 // וממזגת לתוך ה-priceHistory שלו — גם בניסיון חוזר אחרי ניתוק. כך כתיבה שנכשלה
-// ונשלחת שוב אינה דורסת רשומה שנכתבה בינתיים ממכשיר אחר (אימוץ במרכזת, או עריכה
-// בכרטיס המוצר). 'update' עם priceEntry כותב באותה טרנזקציה גם את שאר שדות המוצר.
+// ונשלחת שוב אינה דורסת רשומה שנכתבה בינתיים ממכשיר אחר (עריכה בכרטיס המוצר; עד 189
+// גם "אמץ" במרכזת — רשומות ישנות שלו נושאות adoptedAt במקום at). 'update' עם priceEntry כותב באותה טרנזקציה גם את שאר שדות המוצר.
 async function executePriceEntryTask(task) {
   const ref = doc(db, ...task.path);
   const e = task.priceEntry;
@@ -15945,7 +15945,7 @@ function returnCardInReceipts(r, isOpenCard) {
 function receiptsRangeHtml() {
   return '<div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm mb-4">' +
       '<div class="font-black text-slate-800 mb-1 flex items-center gap-2"><i class="fa-solid fa-scale-balanced text-amber-600"></i> מרכזת חודשית — מול חשבונית ברמן</div>' +
-      '<div class="text-[11px] text-slate-400 font-bold mb-2">האפליקציה בונה את החודש (אספקות פחות החזרות, לפי המחיר שבתוקף בכל יום) ומשווה לחשבונית</div>' +
+      '<div class="text-[11px] text-slate-400 font-bold mb-2">האפליקציה בונה את החודש (אספקות פחות החזרות, לפי המחיר שבתוקף בכל יום) — להשוואה מול החשבונית</div>' +
       '<div class="grid grid-cols-2 gap-2 mb-2">' +
         '<button data-role="rc-month-prev" class="btn-tap bg-slate-100 text-slate-700 rounded-lg py-2 font-black text-xs">חודש שעבר</button>' +
         '<button data-role="rc-month-cur" class="btn-tap bg-slate-100 text-slate-700 rounded-lg py-2 font-black text-xs">החודש הנוכחי</button>' +
@@ -15969,46 +15969,9 @@ function setRangeMonth(offset) {
   calcReceiptRange();
 }
 
-// שורת "כוללת הנחות בסך" בחשבונית = (מחירון − מחיר הלקוח) × כמות שחויבה.
-// v58: מוצר במבצע אינו נספר בה — בחשבונית המחירון שלו מוחלף במחיר המבצע.
-function rangeDiscountsTotal(d) {
-  const m = d.matrix || rangeProductMatrixData(d);
-  let disc = 0, promoLines = 0, promoEx = 0;
-  m.list.forEach(r => {
-    if (!r.product || !(r.list > 0)) return;
-    const gap = (r.list - (r.expectedQty ? r.amount / r.expectedQty : priceAt(r.product, d.to || todayStr()))) * r.expectedQty;
-    if (r.promo) { promoLines++; promoEx += gap; return; }
-    disc += gap;
-  });
-  return { disc: r2(disc), lineCount: m.list.length, promoLines, promoEx: r2(promoEx) };
-}
+// v190: "פירוט יומי" (rangeDailyHtml — שורה לכל יום מול עמוד הסיכום של החשבונית) ו-rangeDiscountsTotal (שורת "כוללת הנחות
+// בסך" של ההשוואה לחשבונית) נמחקו לבקשת בעל העסק. הנתונים עצמם (paperDays, dayAgg) נשארו — בטבלה המלאה ובתמונה להדפסה.
 
-// פירוט יומי — מול עמוד הסיכום של חשבונית ברמן (שורה לכל תעודה: מס', סכום, כמות)
-function rangeDailyHtml(d) {
-  const m = d.matrix || rangeProductMatrixData(d);
-  const days = {};
-  const bucket = (day) => (days[day] = days[day] || { recs: 0, rets: 0, numbers: [] });
-  (d.recs || []).forEach(r => {
-    const t = bucket(storedReceiptDate(r)); t.recs++;
-    (Array.isArray(r.noteParts) ? r.noteParts : []).forEach(n => { if (n && n.number) t.numbers.push(String(n.number)); });
-  });
-  (d.rets || []).forEach(r => { bucket(String(r.docDate || r.date || todayStr())).rets++; });
-  // v128: הניירות מהנהג שנספרו באותו יום (לפי הנומרטור)
-  Object.keys(d.paperDays || {}).forEach(day => { bucket(day).papers = d.paperDays[day]; });
-  const keys = Object.keys(days).sort();
-  if (!keys.length) return '';
-  const rows = keys.map(day => {
-    const t = days[day], a = m.dayAgg[day] || { q: 0, r: 0, amount: 0 };
-    return '<div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100 last:border-0 text-xs font-bold text-slate-700">' +
-      '<span class="shrink-0">' + dDisp(day) + '</span>' +
-      '<span class="text-slate-400 truncate">' + t.recs + ' תעודות' + (t.rets ? ' · ' + t.rets + ' החזרות' : '') + (t.numbers.length ? ' · ' + t.numbers.join(', ') : '') + (t.papers && t.papers.length ? ' · ' + (t.papers.length === 1 ? 'נייר ' : 'ניירות ') + t.papers.join(', ') : '') + '</span>' +
-      '<span class="text-slate-500 shrink-0">' + mtxQty(a.q - a.r) + ' יח׳</span>' +
-      '<span class="font-black text-slate-800 shrink-0">₪' + fmtMoney(a.amount) + '</span>' +
-    '</div>';
-  }).join('');
-  return '<details class="mt-3 bg-white border-2 border-slate-200 rounded-xl overflow-hidden"><summary class="cursor-pointer p-3 font-black text-sm text-slate-700"><i class="fa-solid fa-calendar-days text-blue-600"></i> פירוט יומי — להשוואה מול עמוד הסיכום של החשבונית</summary>' +
-    '<div class="px-3 pb-3"><div class="text-[11px] text-slate-400 font-bold mb-1">בעמוד הסיכום של חשבונית ברמן יש שורה לכל תעודה (מס׳ תעודה, סכום וכמות). הכמות והסכום כאן הם לפי מחיר הלקוח, לא לפי הסכום שהודפס בתעודה — השווה יום מול יום</div>' + rows + '</div></details>';
-}
 // ===== פירוט לפי מוצר × ימים — במבנה החשבונית המפורטת של ברמן =====
 // בחשבונית יש שורה לכל פריט (ממוינת לפי קוד פריט כמחרוזת: 101, 119, 1231, 207…),
 // עמודה לכל יום עם תנועה, ובכל תא הכמות שסופקה — וההחזרה של אותו יום בשורה
@@ -16040,8 +16003,8 @@ function mtxPromoUnit(pid, day, unit) {
 // product.priceHistory = [{from: 'YYYY-MM-DD', price, source}]. בלי היסטוריה
 // המחיר הוא product.price, ולכן מוצר שלא נגעו בו מתנהג בדיוק כמו קודם.
 // v124: product.price הוא מחיר החשבונית הבסיסי — מה שחל לפני הרשומה המתוארכת
-// הראשונה. שינוי מחיר (אימוץ במרכזת, או "מחיר מהחשבונית" + "בתוקף מ" בכרטיס
-// המוצר) מוסיף רשומה ל-priceHistory ואינו נוגע ב-product.price, כך שחודש שכבר
+// הראשונה. שינוי מחיר ("מחיר מהחשבונית" + "בתוקף מ" בכרטיס המוצר; עד 189 גם
+// "אמץ" במרכזת) מוסיף רשומה ל-priceHistory ואינו נוגע ב-product.price, כך שחודש שכבר
 // עבר אינו מתומחר מחדש בשקט. ההנחה מהמחירון היא תצוגה נגזרת בלבד.
 function priceAt(p, day) {
   if (!p) return 0;
@@ -16073,7 +16036,7 @@ function lineOwnCode(l) {
 // v124: המחיר שברמן מחייבת היום, וההנחה מהמחירון שנגזרת ממנו (תצוגה בלבד)
 function productPriceNow(p) { return priceAt(p, todayStr()); }
 // מחיר שעוד לא אומת מול חשבונית: נזרע או נשמר "בלי אחוז" (מחירון מלא כממלא מקום),
-// ואין לו רשומה מתוארכת. שמירה בכרטיס המוצר או אימוץ במרכזת מאשרים אותו.
+// ואין לו רשומה מתוארכת. שמירה בכרטיס המוצר מאשרת אותו (עד 189 גם "אמץ" במרכזת).
 function productInvoicePriceUnverified(p) {
   return !!p && p.discountSet === false && !(Array.isArray(p.priceHistory) && p.priceHistory.some(h => h && Number(h.price) > 0));
 }
@@ -17896,6 +17859,62 @@ function ledgerReturnLineDays(lg, allPapers) {
   });
   return out;
 }
+// ===== v189: תעודה שזוכתה (או חויבה) בניירות מכמה חודשים — כל נייר בחודש שלו =====
+// עד 188 כל החלק של תעודה במוצר נספר במרכזת ביום של הנייר המאוחר שלה, כשהוא מחודש אחר (ledgerPartDay, ובהחזרה גם
+// ה"הוחזר" — v153) — גם מה שנייר קודם זיכה בחודש אחר. החזרה מ-25.10: 2 זוכו בנייר מ-26.10 ו-1 בנייר מ-2.11 — כל ה-3 נספרו
+// בנובמבר, ובאוקטובר לא נשאר להן זכר, אף שבחשבונית של ברמן לאוקטובר ה-2 כבר זוכו: הצפוי בחשבונית היה שגוי בשני החודשים.
+// כך גם בשורה שחלק ממנה הוחלף (ברמן זיכתה מוצר אחר במקומו) בנייר מהחודש שאחרי: כל השורה עברה לחודש של ההחלפה.
+// מ-189 כל נייר נספר בחודש שלו: נייר מהחודש של התעודה — ביום התעודה (כמו תמיד), נייר מחודש אחר — ביום של הנייר המאוחר
+// באותו חודש. מה שלא מתחלק — החודש של הנייר המאוחר, יחד עם מה שעוד לא זוכה ומה שאושר ביד — נשאר במקומו, כמו עד 188.
+// כשכל הניירות מחודש אחד — שום דבר לא משתנה. ורק כשמה שהניירות זיכו וחייבו הוא בדיוק התוספת של החלק במרכזת: החזרה
+// שנייר הזיכוי שלה צולם (paperMode), וקליטה בלי זיכוי שנרשם ביד (baseCredit). אחרת — כמו עד 188.
+// לכל חלק ('return:<id>|<מוצר>', 'receipt:<id>|<מוצר>') — מה שיוצא ממנו: [{ day, credit, charge, units, papers }];
+// units — ה"הוחזר" שעובר עם הזיכוי (החזרה: מה שזוכה בניירות של אותו חודש, ומה שהוחלף בו). swaps — היום של כל החלפה
+// שיצאה מהשורה ('<החזרה>|<מוצר>|<נייר>'), לסימון "הוחלף" באותו חודש.
+function ledgerPartCuts(lg, allPapers) {
+  const byId = new Map((allPapers || []).filter(Boolean).map(p => [p.id, p]));
+  // הניירות כפי שהמאזן שיבץ אותם (attach, rowTargets) — מהם כמה כל נייר זיכה בכל תעודה
+  const placedById = new Map((lg.placed || []).filter(Boolean).map(p => [p.id, p]));
+  const retDays = ledgerReturnLineDays(lg, allPapers);
+  const mon = d => String(d || '').slice(0, 7), r3 = n => Math.round((Number(n) || 0) * 1000) / 1000;
+  const parts = {}, swaps = {};
+  Object.keys(lg.products || {}).forEach(k => (lg.products[k].parts || []).forEach(x => {
+    if (!x || (x.type !== 'return' && x.type !== 'receipt')) return;
+    if (x.type === 'return' ? !x.paperMode : Number(x.baseCredit) > 0) return;
+    const home = String(x.day || ''), rest = String((x.type === 'return' && (retDays[x.id] || {})[k]) || ledgerPartDay(x, byId));
+    const ev = [];
+    let cr = 0, ch = 0;
+    (x.papers || []).forEach(id => {
+      const p = placedById.get(id) || byId.get(id);
+      if (!p || p.kind === 'declared' || !p.docDay) return;
+      const q = r3(paperQtyOn(p, x.type, x.id, k));
+      if (!(q > 0)) return;
+      if (p.kind === 'credit') cr += q; else ch += q;
+      ev.push({ day: String(p.docDay), credit: p.kind === 'credit' ? q : 0, charge: p.kind === 'credit' ? 0 : q, units: x.type === 'return' && p.kind === 'credit' ? q : 0, paper: p.id });
+    });
+    // מה שהניירות זיכו וחייבו כאן הוא בדיוק מה שהחלק מוסיף — אחרת (שיוך לחוסר בקליטה, זיכוי שנרשם ביד) לא מחלקים
+    if (Math.abs(r3(cr) - r3(x.credit)) > 0.0005 || Math.abs(r3(ch) - r3(x.type === 'receipt' ? x.charge : 0)) > 0.0005) return;
+    const swapOf = [];
+    if (x.type === 'return') (lg.swaps || []).forEach(s => {
+      const p = s && s.returnId === x.id && s.a === k && (placedById.get(s.paperId) || byId.get(s.paperId));
+      if (p && p.docDay && Number(s.q) > 0) { ev.push({ day: String(p.docDay), credit: 0, charge: 0, units: Number(s.q), paper: null }); swapOf.push([s, String(p.docDay)]); }
+    });
+    const groups = new Map();
+    ev.forEach(e => {
+      const m = mon(e.day);
+      if (!m || m === mon(rest)) return;
+      const g = groups.get(m) || { day: '', credit: 0, charge: 0, units: 0, papers: [] };
+      g.day = m === mon(home) ? home : (e.day > g.day ? e.day : g.day);
+      g.credit = r3(g.credit + e.credit); g.charge = r3(g.charge + e.charge); g.units = r3(g.units + e.units);
+      if (e.paper && g.papers.indexOf(e.paper) === -1) g.papers.push(e.paper);
+      groups.set(m, g);
+    });
+    if (!groups.size) return;
+    parts[x.type + ':' + x.id + '|' + k] = Array.from(groups.values()).sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
+    swapOf.forEach(([s, d]) => { const g = groups.get(mon(d)); if (g) swaps[s.returnId + '|' + s.a + '|' + s.paperId] = g.day; });
+  }));
+  return { parts, swaps };
+}
 function ledgerMatrixAdjust(lg, from, to, allPapers) {
   const out = [];
   const inRange = d => !!d && d >= from && d <= to;
@@ -17905,16 +17924,25 @@ function ledgerMatrixAdjust(lg, from, to, allPapers) {
   // v153: שורת החזרה שעוברת לחודש של הזיכוי (ledgerReturnLineDays, גם המוצר שהוחלף) — התוספת שלה באותו יום
   const dayOf = x => ledgerPartDay(x, byId);
   const retDays = ledgerReturnLineDays(lg, allPapers);
+  // v189: ניירות מחודש אחר מזה של הנייר המאוחר — כל אחד בחודש שלו (ledgerPartCuts); השאר במקומו, כמו עד 188
+  const cuts = ledgerPartCuts(lg, allPapers).parts;
+  const r3 = n => Math.round((Number(n) || 0) * 1000) / 1000;
   Object.keys(lg.products || {}).forEach(k => (lg.products[k].parts || []).forEach(x => {
     let billed = 0, credit = 0;
     if (x.type === 'receipt') { billed = Number(x.charge) || 0; credit = (Number(x.credit) || 0) - (Number(x.baseCredit) || 0); }
     else if (x.type === 'return' || x.type === 'link') credit = (Number(x.credit) || 0) - (Number(x.approved) || 0);
     else if (x.type === 'paper') { const g = Number(x.gap0 != null ? x.gap0 : x.gap) || 0; if (g > 0) billed = g; else credit = -g; }
     else return;
+    const cs = (x.type === 'return' || x.type === 'receipt') ? cuts[x.type + ':' + x.id + '|' + k] || [] : [];
+    // מה שיוצא — ביום שלו; ממה שנשאר מוריד אותו (גם מתחת לאפס: מה שאושר ביד בשורת ההחזרה נשאר כולו בחלק שלא זז)
+    cs.forEach(c => {
+      billed = r3(billed - c.charge); credit = r3(credit - c.credit);
+      if ((c.charge || c.credit) && inRange(c.day)) out.push({ key: k, line: lineOf(k), day: c.day, billed: c.charge, credit: c.credit, papers: c.papers.slice() });
+    });
     if (!billed && !credit) return;
     const day = x.type === 'paper' ? String(x.day) : (x.type === 'return' && (retDays[x.id] || {})[k]) || dayOf(x);
     if (!inRange(day)) return;
-    out.push({ key: k, line: lineOf(k), day, billed, credit, papers: (x.papers || []).slice() });
+    out.push({ key: k, line: lineOf(k), day, billed, credit, papers: (x.papers || []).filter(id => !cs.some(c => c.papers.indexOf(id) !== -1)) });
   }));
   // "כן, זה תיקון": זיכוי שלא צולם — כל השורות שלו, ביום שלו (נייר החיוב שבגללו נשאל נספר במלואו למעלה)
   // v130: תיקון שזוהה מול חוסר בקליטה (נייר קטן שנקלט) — ביום של הקליטה, כמו החיוב שהוא מבטל
@@ -21366,64 +21394,8 @@ function mtxRowFlags(row) {
     // v124: מוצר בלי מחיר (ידני שאינו במאגר, או מוצר בקטלוג בלי מחיר) — הכמות נספרת, אבל לא הכסף
     (row.unpriced ? ' <span class="text-[10px] font-black text-amber-600" title="אין מחיר למוצר (מוצר ידני שאינו במאגר, או מוצר בלי מחיר בכרטיס) — הכמות נספרת אבל לא הכסף; קבע מחיר בכרטיס המוצר או השווה מול החשבונית ידנית">ללא מחיר</span>' : '');
 }
-// התצוגה הראשית: שורה לכל מוצר על כל רוחב המסך, בלי גלילה לצדדים —
-// אותן שלוש עמודות שמשווים מול הנייר (כמות, מחיר, לתשלום), במחירי החשבונית.
-// לחיצה על מוצר פותחת מתחתיו את הימים שלו, אחד מתחת לשני.
-function rangeProductListHtml(m, adoptMonth) {
-  adoptMonth = adoptMonth || todayStr().slice(0, 7);
-  const COLS = 'display:grid;grid-template-columns:1fr 3.1rem 3.4rem 4.7rem;align-items:stretch';
-  const numCell = 'flex flex-col items-center justify-center text-center border-r border-slate-200 px-0.5';
-  const head = '<div class="text-[11px] font-black text-slate-400 bg-slate-50 border-y-2 border-slate-200 rounded-t-lg" style="' + COLS + '">' +
-    '<div class="py-1 pr-1">פריט</div><div class="' + numCell + ' py-1">כמות</div>' +
-    '<div class="' + numCell + ' py-1">מחיר</div><div class="' + numCell + ' py-1">לתשלום</div></div>';
-  const rows = m.list.map(row => {
-    const dayHead = '<div class="text-[10px] font-black text-slate-400 border-b border-slate-200" style="' + COLS + '">' +
-      '<div class="py-0.5 pr-1">יום</div><div class="' + numCell + ' py-0.5">חויב</div>' +
-      '<div class="' + numCell + ' py-0.5">זוכה</div><div class="' + numCell + ' py-0.5">₪</div></div>';
-    const dayRows = m.days.filter(x => row.days[x.day]).map(x => {
-      const c = row.days[x.day];
-      return '<div class="text-[12px] font-bold text-slate-600 border-b border-slate-200 last:border-b-0" style="' + COLS + '">' +
-        '<div class="py-1 pr-1">' + x.md + ' <span class="text-slate-400">' + x.wd + '׳</span></div>' +
-        '<div class="' + numCell + ' py-1 font-black text-slate-700" dir="ltr">' + (c.q ? mtxQty(c.q) : '') + '</div>' +
-        '<div class="' + numCell + ' py-1 font-black text-rose-600" dir="ltr">' + (c.r ? '-' + mtxQty(c.r) : '') + '</div>' +
-        '<div class="' + numCell + ' py-1 font-black text-slate-700" dir="ltr">' + fmtMoney(c.amt) + '</div>' +
-      '</div>';
-    }).join('');
-    // v119: מחיר אחר בחשבונית — מאמצים מכאן, מתאריך שנבחר; product.price אינו משתנה
-    const adoptHtml = row.product
-      ? '<div class="flex flex-wrap items-center gap-1 mt-1.5 pt-1.5 px-1 border-t border-slate-200 text-[10px] font-bold text-slate-500"><span>מחיר אחר בחשבונית?</span>' +
-        '<input data-role="inv-price-input" data-key="' + htmlEscape(row.key) + '" type="text" inputmode="decimal" placeholder="' + fmt3(row.unit) + '" class="w-16 h-8 text-center font-black border border-slate-300 rounded-lg bg-white text-[12px] outline-none focus:border-blue-500">' +
-        '<select data-role="inv-from" data-key="' + htmlEscape(row.key) + '" class="h-8 text-[11px] font-bold bg-white border border-slate-300 rounded-lg px-1">' + invoiceAdoptMonths(adoptMonth).map(o => '<option value="' + o.from + '">מ' + htmlEscape(o.label) + '</option>').join('') + '</select>' +
-        '<button data-role="inv-adopt" data-pid="' + htmlEscape(row.product.id) + '" data-key="' + htmlEscape(row.key) + '" class="btn-tap bg-amber-500 text-white rounded-lg px-2 h-8 text-[11px] font-black">אמץ</button></div>'
-      : '';
-    const subQty = (row.credited || row.received !== row.billed)
-      ? '<div class="text-[10px] font-bold text-slate-400">חויב ' + mtxQty(row.billed) + (row.credited ? ' · זוכה ' + mtxQty(row.credited) : '') + (row.received !== row.billed ? ' · נספר ' + mtxQty(row.received) : '') + '</div>' : '';
-    return '<details class="border-b border-slate-200">' +
-      '<summary class="cursor-pointer" style="' + COLS + '">' +
-        '<div class="min-w-0 py-1.5 pl-1 pr-1">' +
-          '<div class="text-[13px] font-black text-slate-800" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">' +
-            '<i class="fa-solid fa-chevron-down text-[9px] text-slate-300 hist-chevron"></i> ' + htmlEscape(row.name) + mtxRowFlags(row) + '</div>' +
-          '<div class="text-[11px] font-bold text-slate-400">קוד ' + htmlEscape(row.code || '—') + (row.list ? ' · מחירון ' + fmt3(row.list) : '') + '</div>' + subQty +
-        '</div>' +
-        '<div class="' + numCell + ' py-1.5 leading-tight" dir="ltr"><div class="text-[13px] font-black text-slate-800">' + mtxQty(row.expectedQty) + '</div>' +
-          (row.credited ? '<div class="text-[11px] font-black text-rose-600">-' + mtxQty(row.credited) + '</div>' : '') + '</div>' +
-        '<div class="' + numCell + ' py-1.5 text-[13px] font-bold text-slate-600" dir="ltr">' + fmt3(row.unit) + '</div>' +
-        '<div class="' + numCell + ' py-1.5 text-[13px] font-black text-slate-900" dir="ltr">' + fmtMoney(row.amount) + '</div>' +
-      '</summary>' +
-      '<div class="bg-slate-50 rounded-lg px-1 py-1 mb-1.5 border border-slate-200">' +
-        '<div class="text-[10px] font-bold text-slate-400 pb-0.5 pr-1">הימים של הפריט הזה בתקופה · חויב לפי התעודה, זוכה = החזרות וחוסרים שזוכו</div>' + dayHead + dayRows +
-        adoptHtml +
-      '</div>' +
-    '</details>';
-  }).join('');
-  const totQty = m.list.reduce((s, r) => s + r.expectedQty, 0);
-  const foot = '<div class="text-[13px] font-black text-slate-900 bg-slate-100 border-b-2 border-slate-300 rounded-b-lg" style="' + COLS + '">' +
-    '<div class="py-1.5 pr-1">סה״כ</div>' +
-    '<div class="' + numCell + ' py-1.5" dir="ltr">' + mtxQty(totQty) + '</div>' +
-    '<div class="' + numCell + '"></div>' +
-    '<div class="' + numCell + ' py-1.5" dir="ltr">' + fmtMoney(m.total) + '</div></div>';
-  return head + rows + foot;
-}
+// v190: "פירוט לפי מוצר — כמו בחשבונית המפורטת" (rangeProductListHtml: שורה לכל מוצר על רוחב המסך, לחיצה פותחת את
+// הימים שלו, ובתוכו "מחיר אחר בחשבונית? … אמץ") נמחק לבקשת בעל העסק. אותן שורות — בתמונה להדפסה ובטבלה המלאה.
 
 // הטבלה הרחבה — כל החודש בפריסה אחת, בדיוק כמו הנייר. גוללת לצדדים
 // (31 ימים אינם נכנסים לרוחב טלפון), ולכן היא מאחורי כפתור ולא ברירת המחדל.
@@ -21452,8 +21424,12 @@ function rangeProductGridHtml(m) {
     }).join('');
     return '<tr class="even:bg-slate-50/60">' +
       '<th scope="row" class="px-2 py-1.5 text-right font-bold text-slate-700 border-l border-b border-slate-200 bg-white" style="' + stickyName + '">' +
-        '<div class="truncate max-w-[10rem]">' + htmlEscape(row.name) + mtxRowFlags(row) + '</div>' +
-        '<div class="text-[10px] text-slate-400 font-black">' + htmlEscape(row.code || '—') + '</div>' +
+        '<div class="truncate max-w-[10rem]">' + htmlEscape(row.name) + '</div>' +
+        // v190: הסימונים (מבצע, "חסר N יח׳ שטרם זוכה", החלפה, ללא מחיר) — בשורת הקוד, כמו בתמונה להדפסה: הקוד ואחריו
+        // הסימונים, בשורה אחת. עד 189 הם נקראו בשורה של "פירוט לפי מוצר" (שנמחק), וכאן ישבו בסוף השם — שנחתך ב"…"
+        // ברוחב העמודה, ו"חסר" לא נראה. "חסר"/"מעבר" באים לפני ההערה הארוכה על החלפה (v141), ולכן הם נראים גם כשהשורה
+        // נחתכת; הערות ההחלפה (לפעמים כמה, זו אחר זו) נחתכות — כמו בתמונה — במקום לנפח את השורה לכמה שורות.
+        '<div class="text-[10px] text-slate-400 font-black truncate max-w-[10rem]">' + htmlEscape(row.code || '—') + mtxRowFlags(row) + '</div>' +
       '</th>' +
       '<td dir="ltr" class="' + cellCls + ' text-slate-400 font-bold">' + (row.list ? fmt3(row.list) : '—') + '</td>' +
       cells +
@@ -21495,14 +21471,12 @@ function rangeProductMatrixHtml(d) {
     ? '<div class="text-[11px] text-rose-700/80 font-bold mt-2 bg-rose-50 rounded-lg px-2 py-1.5"><i class="fa-solid fa-tag"></i> שורות מוצרי המבצע מוצגות במחיר המבצע, כמו בחשבונית — סה״כ ₪' + fmtMoney(Math.abs(m.promoEx)) + ' פחות ממחיר הלקוח' +
       m.list.filter(r => r.rebate).map(r => '<div class="pr-3">· ' + htmlEscape(r.name) + ': −₪' + fmtMoney(r.rebate) + '</div>').join('') + '</div>'
     : '';
-  return '<details open class="mt-3 bg-white border-2 border-slate-200 rounded-xl overflow-hidden"><summary class="cursor-pointer p-3 font-black text-sm text-slate-700"><i class="fa-solid fa-list-ul text-amber-600"></i> פירוט לפי מוצר — כמו בחשבונית המפורטת</summary>' +
-    '<div class="px-3 pb-3">' +
-      '<div class="text-[11px] text-slate-400 font-bold mb-2">שורה לכל פריט לפי קוד, כמו סדר החשבונית. הכמות היא מה שחויב בתעודות פחות מה שזוכה; המחיר הוא מחיר הלקוח (ומבצע מרכזת) ביום התעודה, לא המחיר שהודפס בתעודה. לחיצה על פריט פותחת את הימים שלו.</div>' +
-      rangeProductListHtml(m, String(d.to || todayStr()).slice(0, 7)) +
-      '<div class="text-[11px] text-slate-400 font-bold mt-2">' + m.list.length + ' פריטים · ' + m.days.length + ' ימי תנועה · <i class="fa-solid fa-tag text-rose-500"></i> מבצע (במחיר המבצע) · <i class="fa-solid fa-arrow-right-arrow-left text-amber-600"></i> המחיר השתנה בתקופה</div>' +
+  // v190: בלי הכרטיס "פירוט לפי מוצר" — נשארו מה שבעל העסק לא סימן: שורת המקרא, הערת המבצע והטבלה המלאה (סגורה)
+  return '<div class="mt-3">' +
+      '<div class="text-[11px] text-slate-400 font-bold">' + m.list.length + ' פריטים · ' + m.days.length + ' ימי תנועה · <i class="fa-solid fa-tag text-rose-500"></i> מבצע (במחיר המבצע) · <i class="fa-solid fa-arrow-right-arrow-left text-amber-600"></i> המחיר השתנה בתקופה</div>' +
       promoNote +
       rangeProductGridHtml(m) +
-    '</div></details>';
+    '</div>';
 }
 
 // ===== v186: "תמונה להדפסה" בראש המרכזת =====
@@ -23493,57 +23467,16 @@ function rangeDocsMerged(name) {
   const seen = new Set(base.map(x => x.id));
   return base.concat(extra.filter(x => x && x.id && !seen.has(x.id)));
 }
-// ===== v118/v119: סה"כ החשבונית שהוקלד נשמר לפי חודש =====
-// invoices/{YYYY-MM} = { month, totalEx }. (ההשוואה שורה-שורה שהייתה ב-v118 ירדה
-// ב-v119 — ההשוואה נעשית בעין מול הטבלה, שבנויה בדיוק במבנה החשבונית.)
-let monthInvoice = null;
-let monthInvoiceTimer = null;
+// ===== v118/v119: החודש של הטווח =====
+// rangeMonthKey — "YYYY-MM" כשהטווח הוא חודש שלם מתחילתו, אחרת ''. (עד 189 גם סה"כ החשבונית שהוקלד נשמר לפי החודש
+// הזה, ב-invoices/{YYYY-MM}; ב-190 ההשוואה ירדה, ורק סגירת החודש משתמשת בו.)
 function rangeMonthKey(from, to) {
   if (!from || !to) return '';
   const a = String(from).slice(0, 7), b = String(to).slice(0, 7);
   return a === b && String(from).slice(8, 10) === '01' ? a : '';
 }
-async function loadMonthInvoice(month) {
-  if (!month) { monthInvoice = null; return false; }
-  if (monthInvoice && monthInvoice.month === month) return false;
-  let data = {};
-  if (db) { try { const snap = await getDoc(doc(db, ...dataPath('invoices', month))); if (snap.exists()) data = snap.data() || {}; } catch (e) { console.error(e); } }
-  monthInvoice = { month, totalEx: data.totalEx != null ? Number(data.totalEx) : null };
-  return true;
-}
-function saveMonthInvoice() {
-  if (!monthInvoice || !monthInvoice.month) return;
-  clearTimeout(monthInvoiceTimer);
-  const payload = { month: monthInvoice.month, totalEx: monthInvoice.totalEx, updatedAt: Date.now() };
-  monthInvoiceTimer = setTimeout(() => {
-    runCloudTaskSilent('save invoice lines', { op: 'set', path: dataPath('invoices', payload.month), data: payload, merge: true, operationId: makeOperationId('inv') });
-  }, 700);
-}
-function invoiceAdoptMonths(month) {
-  const out = [];
-  const [y, m] = month.split('-').map(Number);
-  for (let i = 0; i < 4; i++) {
-    const dt = new Date(y, m - 1 - i, 1);
-    const key = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0');
-    out.push({ from: key + '-01', label: dt.toLocaleDateString('he-IL', { month: 'long', year: 'numeric' }) });
-  }
-  out.push({ from: todayStr(), label: 'מהיום' });
-  return out;
-}
-async function adoptInvoicePrice(pid, price, from) {
-  const p = products.find(x => x.id === pid); if (!p) return;
-  const amount = Number(price); if (!(amount > 0)) return;
-  const fromDay = String(from || todayStr()).slice(0, 10);
-  const source = { method: 'invoice', month: fromDay.slice(0, 7), adoptedAt: Date.now() };
-  // v155: המחיר מהחשבונית ממשיך מהחודש שנבחר עד היום — רשומה מאוחרת יותר (למשל עריכה "מהיום" בכרטיס) נדרסת
-  const through = fromDay <= todayStr() ? todayStr() : fromDay;
-  // v124: טרנזקציה שממזגת לתוך המוצר בענן (executePriceEntryTask) — לא מערך מוכן מראש
-  const ok = await runCloudTask('adopt invoice price', { op: 'price-entry', path: dataPath('products', pid), priceEntry: { from: fromDay, price: amount, source, through }, operationId: makeOperationId('price_hist') });
-  if (!ok) return;
-  p.priceHistory = priceHistoryWith(p, fromDay, amount, source, through);
-  showToast(p.name + ': מחיר חשבונית ₪' + fmt3(amount) + ' מ-' + dDisp(fromDay) + ' — המרכזת חושבה מחדש', null, null, 3500);
-  calcReceiptRange();
-}
+// v190: "מחיר אחר בחשבונית? … אמץ" (invoiceAdoptMonths, adoptInvoicePrice) היה בתוך כל מוצר ב"פירוט לפי מוצר", וירד איתו.
+// מחיר מתאריך — בכרטיס המוצר: "מחיר בחשבונית" ו"בתוקף מ" (saveProd), באותה רשומה מתוארכת (price-entry).
 // תעודות וחזרות של הטווח נטענות במיוחד: ה-snapshot מחזיק רק את 100 התעודות
 // האחרונות, וחודש ישן היה יוצא חסר בשקט. חלון של 45 יום סביב הטווח לפי
 // timestamp, ואז סינון לפי תאריך הנייר — תעודה שהוקלדה באיחור נתפסת.
@@ -23565,18 +23498,18 @@ function renderRangeResult(from, to) {
   const out = $('rcRangeResult'); if (!out) return;
   const d = receiptRangeData(from, to);
   lastRangeData = d;
+  // v190: בעל העסק, עם צילום של המרכזת: סגירת החודש עולה מתחת ל"תמונה להדפסה"; "סה״כ החשבונית" (ההשוואה לסכום
+  // שהוקלד), "פירוט יומי" ו"פירוט לפי מוצר" נמחקו. ההשוואה לחשבונית — בעין, מול התמונה להדפסה. החישוב עצמו לא השתנה.
   out.innerHTML =
     rangePrintButtonHtml(d) + // v186: "תמונה להדפסה" — הדבר הראשון בתוצאה
+    monthCloseHtml(d) + // v190: מיד מתחתיו — "סגור את <החודש> מול החשבונית" (עד 189: בתחתית התוצאה)
     '<div class="text-[11px] font-bold text-slate-500 mb-2">' + d.recs.length + ' תעודות קליטה · ' + d.rets.length + ' תעודות החזרה' + (d.paperCount ? ' · ' + (d.paperCount === 1 ? 'נייר אחד מהנהג' : d.paperCount + ' ניירות מהנהג') : '') + ' · ' + d.matrix.list.length + ' מוצרים</div>' +
     (d.paperFailed ? '<div class="text-[11px] font-black text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2 mb-2"><i class="fa-solid fa-triangle-exclamation"></i> הניירות מהנהג לא חושבו — הסכום כאן בלי ניירות החיוב והזיכוי. רענן את האפליקציה ונסה שוב.</div>' : '') +
     rangeReturnMovedHtml(d) + // v153
     supplierPaymentModeCardsHtml(d) +
     supplierCalculationStepsHtml(d) +
     rangeProductMatrixHtml(d) +
-    rangeDailyHtml(d) +
-    (d.openCnt ? '<div class="text-[11px] text-rose-700/80 font-bold mt-2 bg-rose-50 rounded-lg p-2"><i class="fa-solid fa-clipboard-question"></i> ' + d.openCnt + ' תעודות פתוחות בטווח — חוסרים שטרם זוכו מסומנים בטבלה לפי מוצר</div>' : '') +
-    supplierStatementVerifyHtml(d) +
-    monthCloseHtml(d);
+    (d.openCnt ? '<div class="text-[11px] text-rose-700/80 font-bold mt-2 bg-rose-50 rounded-lg p-2"><i class="fa-solid fa-clipboard-question"></i> ' + d.openCnt + ' תעודות פתוחות בטווח — חוסרים שטרם זוכו מסומנים בתמונה להדפסה ובטבלה המלאה</div>' : '');
   out.classList.remove('hidden');
 }
 // v153: החזרות (או שורות מהן) שנספרות בחודש של תעודת הזיכוי ולא בחודש שנשלחו — שורת מידע, כדי שלא יחפשו אותן:
@@ -23590,9 +23523,9 @@ function rangeReturnMovedHtml(d) {
   return '<div class="mb-2 space-y-0.5">' + m.out.map(x => line(x, true)).join('') + m.in.map(x => line(x, false)).join('') + '</div>';
 }
 // v128: מה הניירות מוסיפים לטווח. המאזן כאן מתחיל ב-ledgerFrom ולא בחודש הסגור — הניירות של חודש שנסגר
-// נשארים בו. days — אילו ניירות נספרו בכל יום (לפירוט היומי). כשל בחישוב — בלי ניירות, ונאמר.
+// נשארים בו. days — אילו ניירות נספרו בכל יום (עד 189 — לפירוט היומי, שירד ב-190; נשאר בנתונים). כשל בחישוב — בלי ניירות, ונאמר.
 function rangePaperAdjust(from, to) {
-  const empty = { adjust: [], days: {}, count: 0, failed: false, retDays: {}, declDays: {} };
+  const empty = { adjust: [], days: {}, count: 0, failed: false, retDays: {}, declDays: {}, retCuts: {} };
   if (!from || !to || to < ledgerFrom) return empty;
   try {
     const all = papers.filter(p => p && !p.deleted).concat(paperPendingLocal());
@@ -23612,14 +23545,25 @@ function rangePaperAdjust(from, to) {
     // שבו הוא נרשם, כמו ledgerMatrixAdjust: מה שחסר במוצר שהוחזר — ביום ההחזרה; הזיכוי על המוצר שבמקומו — ביום
     // ההחזרה, ונייר מחודש אחר — ביום הנייר (שורת נייר שלא שייכת להחזרה — תמיד ביום הנייר)
     const inR = d => !!d && d >= from && d <= to;
+    // v189: ניירות של אותה שורה מכמה חודשים — כל נייר בחודש שלו (ledgerPartCuts); גם ה"הוחזר" של מה שזוכה בהם
+    const cut = ledgerPartCuts(lg, all);
     const swaps = (lg.swaps || []).filter(s => s.settled || s.accepted).map(s => {
       // v142: כמו dayOf — יום הצילום של נייר שהתאריך שלו לא נקרא היטב נספר כמו יום מודפס
       const rd = String((lg.docDays || {})[s.returnId] || ''), pd = String(((lg.placed || []).find(x => x.id === s.paperId) || {}).docDay || '');
       const bd = s.over ? (pd && pd.slice(0, 7) !== rd.slice(0, 7) ? pd : rd) : pd;
       // v153: המוצר שהוחזר (a) נספר ביום שבו זוכה במקומו — אותו יום כמו בשורת ההחזרה (ledgerReturnLineDays)
-      const ad = (retDays[s.returnId] || {})[s.a] || rd;
+      // v189: החלפה מחודש אחר מזה של שאר השורה — ביום שבו נספרות היחידות שלה
+      const ad = cut.swaps[s.returnId + '|' + s.a + '|' + s.paperId] || (retDays[s.returnId] || {})[s.a] || rd;
       return { a: s.a, b: s.b, q: Number(s.q) || 0, same: !!s.settled, aIn: inR(ad), bIn: inR(bd) };
     }).filter(s => s.aIn || s.bIn);
+    // {returnId: {productKey: [{day, units}]}} — ה"הוחזר" שיוצא משורת ההחזרה לחודש של הנייר שזיכה אותו (receiptRangeData)
+    const retCuts = {};
+    Object.keys(cut.parts).forEach(pk => {
+      const m = /^return:(.*)\|([^|]*)$/.exec(pk);
+      if (!m) return;
+      const list = cut.parts[pk].filter(c => c.units > 0).map(c => ({ day: c.day, units: c.units }));
+      if (list.length) (retCuts[m[1]] = retCuts[m[1]] || {})[m[2]] = list;
+    });
     // v187: "ברמן זיכתה — אין נייר" — היחידות שהתשובה סגרה, לכל החזרה ומוצר, לפי היום שנאמר שברמן זיכתה בו:
     // {returnId: {productKey: [{day, units}]}}. ההחזרה הולכת אחרי הזיכוי שלה (v153) — גם היחידות האלה (receiptRangeData)
     const declDays = {};
@@ -23629,7 +23573,7 @@ function rangePaperAdjust(from, to) {
       const at = list.find(x => x.day === c.day);
       if (at) at.units = Math.round((at.units + c.units) * 1000) / 1000; else list.push({ day: c.day, units: c.units });
     });
-    return { adjust, days, count: seen.size, failed: false, swaps, retDays, declDays };
+    return { adjust, days, count: seen.size, failed: false, swaps, retDays, declDays, retCuts };
   } catch (e) { console.error('range papers failed', e); return { ...empty, failed: true }; }
 }
 function receiptRangeData(from, to) {
@@ -23647,12 +23591,14 @@ function receiptRangeData(from, to) {
   // v187: "ברמן זיכתה — אין נייר" (pp.declDays) — אותו כלל: היחידות שהתשובה סגרה נספרות ביום שנאמר שברמן זיכתה בו, גם
   // ה"הוחזר" שלהן וגם הזיכוי (ledgerMatrixAdjust). רק הן: שאר השורה נשאר ביום שלו (או ביום של הנייר שלו), עם מה שנרשם
   // בו. בלי זה החודש של ההחזרה היה ממשיך לכתוב "חסרו ועדיין לא זוכו", והחודש של הזיכוי — "התקבלו מעבר למה שחויב".
+  // v189: שורה שזוכתה בניירות מכמה חודשים (pp.retCuts, מ-ledgerPartCuts) — אותו כלל לכל נייר: מה שזוכה בנייר מהחודש של
+  // ההחזרה נשאר ביום שלה, מה שזוכה בנייר מחודש אחר — ביום של הנייר; השאר הולך אחרי הנייר המאוחר, כמו עד 188.
   const inT = t => t >= fromT && t <= toT, dayT = d => new Date(d + 'T12:00:00').getTime();
   const q3 = n => Math.round((Number(n) || 0) * 1000) / 1000;
   const rets = [], retMoved = { out: [], in: [] };
   rangeDocsMerged('returns').forEach(r => {
-    const moved = (pp.retDays || {})[r.id], decl = (pp.declDays || {})[r.id], own = inT(effT(r));
-    if (!moved && !decl) { if (own) rets.push(r); return; }
+    const moved = (pp.retDays || {})[r.id], decl = (pp.declDays || {})[r.id], cutR = (pp.retCuts || {})[r.id], own = inT(effT(r));
+    if (!moved && !decl && !cutR) { if (own) rets.push(r); return; }
     const day0 = String(ledgerReturnDay(r) || todayStr());
     const items = [], outUnits = {}, inUnits = {};
     // שורה, או חלק ממנה: ביום של ההחזרה (md ריק), או ביום שבו זוכתה
@@ -23663,6 +23609,8 @@ function receiptRangeData(from, to) {
     };
     const left = {};
     Object.keys(decl || {}).forEach(k => { left[k] = decl[k].map(x => ({ day: x.day, units: x.units })); });
+    // (מה שזוכה בנייר מהחודש של ההחזרה — ביום שלה: day ריק)
+    Object.keys(cutR || {}).forEach(k => { left[k] = (left[k] || []).concat(cutR[k].map(x => ({ day: x.day === day0 ? '' : x.day, units: x.units }))); });
     (Array.isArray(r.items) ? r.items : []).forEach(l => {
       if (!l) return;
       const key = ledgerLineKey(l).key, md = moved && moved[key];
@@ -23738,62 +23686,12 @@ function supplierCalculationStepsHtml(d) {
       moneyRow(vatLabel, d.vatAmount, 'text-slate-700', '') +
       '<div class="flex items-center justify-between gap-3 mt-2 pt-2 border-t border-slate-200 text-xl font-black text-slate-900"><span>סה״כ כולל מע״מ</span><span>₪' + fmtMoney(d.netInc) + '</span></div>' +
     '</div>' +
-    (d.openClaimsEx > 0.005 ? '<div class="mt-2 text-[11px] font-bold text-rose-700 bg-rose-50 rounded-lg px-2 py-1.5">לפי מה שבאמת התקבל: ₪' + fmtMoney(d.fairEx) + ' — ההפרש (₪' + fmtMoney(d.openClaimsEx) + ') הוא חוסרים שטרם זוכו, מפורטים בטבלה לפי מוצר</div>' : '') +
+    (d.openClaimsEx > 0.005 ? '<div class="mt-2 text-[11px] font-bold text-rose-700 bg-rose-50 rounded-lg px-2 py-1.5">לפי מה שבאמת התקבל: ₪' + fmtMoney(d.fairEx) + ' — ההפרש (₪' + fmtMoney(d.openClaimsEx) + ') הוא חוסרים שטרם זוכו, מסומנים בתמונה להדפסה ובטבלה המלאה</div>' : '') +
   '</div>';
 }
 
-function supplierStatementVerifyHtml(d) {
-  const month = rangeMonthKey(d.from, d.to);
-  const typed = monthInvoice && monthInvoice.month === month && monthInvoice.totalEx != null ? monthInvoice.totalEx : '';
-  return '<div class="mt-3 bg-white border-2 border-slate-200 rounded-xl p-3">' +
-    '<div class="font-black text-slate-800 text-sm flex items-center gap-2"><i class="fa-solid fa-scale-balanced text-blue-600"></i> סה״כ החשבונית</div>' +
-    '<div class="text-[11px] text-slate-500 font-bold mt-1 leading-relaxed">הקלד מהחשבונית את <b>סה"כ לפני מע״מ</b>, ואם מודפסת — גם את שורת <b>"כוללת הנחות בסך"</b>. שים לב: בשורת מוצר שבמבצע, עמודת ה"מחירון" בחשבונית מציגה את מחיר המבצע עצמו.</div>' +
-    '<div class="flex gap-2 mt-2"><div class="flex-1 flex items-center gap-1 border-2 border-slate-200 rounded-xl px-2 focus-within:border-blue-500 bg-white"><span class="text-slate-400 font-black">₪</span><input id="rcSupplierInc" type="text" inputmode="decimal" value="' + typed + '" placeholder="סה&quot;כ לפני מע״מ מהחשבונית" class="w-full h-11 text-center font-black outline-none bg-transparent"></div><button data-role="rc-supplier-compare" class="btn-tap px-4 rounded-xl bg-blue-600 text-white font-black text-sm">השווה</button></div>' +
-    '<div class="flex items-center gap-1 border-2 border-slate-200 rounded-xl px-2 mt-1.5 focus-within:border-blue-500 bg-white"><span class="text-slate-400 font-black">₪</span><input id="rcSupplierDisc" type="text" inputmode="decimal" placeholder="שורת &quot;כוללת הנחות בסך&quot; (רשות)" class="w-full h-11 text-center font-black outline-none bg-transparent"></div>' +
-    '<div id="rcSupplierCompareResult" class="hidden mt-2"></div>' +
-  '</div>';
-}
-
-function compareSupplierStatement() {
-  const inp = $('rcSupplierInc'), out = $('rcSupplierCompareResult');
-  if (!inp || !out) return;
-  const supplierInc = parseNoteVal(inp.value);
-  if (supplierInc == null) { showToast('הקלד את "סה\"כ לפני מע״מ" מהחשבונית', null, null, 2500); return; }
-  const from = $('rcFrom') ? $('rcFrom').value : '';
-  const to = $('rcTo') ? $('rcTo').value : '';
-  const d = receiptRangeData(from, to);
-  if (monthInvoice && monthInvoice.month === rangeMonthKey(from, to)) { monthInvoice.totalEx = r2(supplierInc); saveMonthInvoice(); }
-  // ברמן מעגלת כל שורה בחשבונית בנפרד — אגורות בודדות לשורה
-  const dt = rangeDiscountsTotal(d);
-  const tolerance = Math.max(1, r2(dt.lineCount * 0.03));
-  const discInp = $('rcSupplierDisc');
-  const supplierDisc = discInp && discInp.value.trim() !== '' ? parseNoteVal(discInp.value) : null;
-  let discHtml = '';
-  if (supplierDisc != null) {
-    const dDiff = r2(supplierDisc - dt.disc);
-    discHtml = Math.abs(dDiff) <= tolerance
-      ? '<div class="mt-2 bg-emerald-50 border border-emerald-200 rounded-lg p-2 text-emerald-800 text-xs font-bold"><i class="fa-solid fa-circle-check"></i> שורת ההנחות תואמת: לפי החשבונית ₪' + fmtMoney(supplierDisc) + ' · לפי המערכת ₪' + fmtMoney(dt.disc) + '</div>'
-      : '<div class="mt-2 bg-rose-50 border border-rose-200 rounded-lg p-2 text-rose-800 text-xs font-bold"><i class="fa-solid fa-triangle-exclamation"></i> שורת ההנחות לא תואמת: לפי החשבונית ₪' + fmtMoney(supplierDisc) + ' · לפי המערכת ₪' + fmtMoney(dt.disc) + ' (פער ₪' + fmtMoney(Math.abs(dDiff)) + '). כנראה מחיר לקוח שונה באחד המוצרים — חפש בטבלה שורה עם צ׳יפ מחיר. מוצרי מבצע אינם נספרים כאן.</div>';
-  }
-  const diff = r2(supplierInc - d.netEx); // חיובי = החשבונית גבוהה מהמערכת (לפני מע"מ)
-  const abs = Math.abs(diff);
-  let html = '';
-  if (abs <= tolerance) {
-    html = '<div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-emerald-800 text-xs font-bold"><div class="font-black text-sm"><i class="fa-solid fa-circle-check"></i> החשבונית תואמת למערכת (לפני מע״מ)' + (abs > 0 ? ' — פער של ₪' + fmtMoney(abs) + ' בתוך הסיבולת (' + dt.lineCount + ' שורות)' : '') + '</div><div class="mt-1">לפי המערכת: ₪' + fmtMoney(d.netEx) + ' · לפי החשבונית: ₪' + fmtMoney(supplierInc) + '</div><div class="text-[11px] mt-1">כולל מע״מ לפי המערכת: ₪' + fmtMoney(d.netInc) + '</div>' +
-      (d.openClaimsEx > 0.005 ? '<div class="mt-2 bg-white/80 rounded-lg p-2 text-rose-800"><b>אבל:</b> הסכום כולל ₪' + fmtMoney(d.openClaimsEx) + ' על יחידות שחסרו ולא זוכו. אם ברמן חייבה אותן — זו דרישת זיכוי, לא תשלום.</div>' : '') + '</div>';
-  } else if (diff > 0) {
-    const claimsMatch = d.openClaimsEx > 0 && Math.abs(diff - d.openClaimsEx) <= tolerance;
-    html = '<div class="bg-rose-50 border-2 border-rose-200 rounded-xl p-3 text-rose-800 text-xs font-bold"><div class="font-black text-sm"><i class="fa-solid fa-triangle-exclamation"></i> החשבונית גבוהה מהמערכת ב־₪' + fmtMoney(diff) + ' (לפני מע״מ)</div><div class="mt-1">לפי המערכת: ₪' + fmtMoney(d.netEx) + ' · לפי החשבונית: ₪' + fmtMoney(supplierInc) + '</div>' +
-      (claimsMatch ? '<div class="mt-2 bg-white/80 rounded-lg p-2">הפער שווה בדיוק לחוסרים שטרם זוכו (₪' + fmtMoney(d.openClaimsEx) + '). ברמן חייבה יחידות שלא התקבלו — דרוש זיכוי.</div>'
-        : '<div class="mt-2 bg-white/80 rounded-lg p-2">רוץ שורה מול שורה בטבלה למעלה: כמות שונה (תעודה שלא נקלטה, החזרה שלא זוכתה) או מחיר שונה (פותחים את המוצר ומאמצים את מחיר החשבונית).</div>') + '</div>';
-  } else {
-    const lower = r2(-diff);
-    html = '<div class="bg-blue-50 border-2 border-blue-200 rounded-xl p-3 text-blue-900 text-xs font-bold"><div class="font-black text-sm"><i class="fa-solid fa-circle-info"></i> החשבונית נמוכה מהמערכת ב־₪' + fmtMoney(lower) + ' (לפני מע״מ)</div><div class="mt-1">לפי המערכת: ₪' + fmtMoney(d.netEx) + ' · לפי החשבונית: ₪' + fmtMoney(supplierInc) + '</div>' +
-      '<div class="mt-2 bg-white/80 rounded-lg p-2">כנראה מחיר לקוח נמוך יותר באחד המוצרים (כמו לחמנ׳ עננים 10: 12.00 בחשבונית מול 14.28 בתעודות), או זיכוי שלא סומן במערכת. רוץ שורה מול שורה בטבלה למעלה.</div></div>';
-  }
-  out.innerHTML = html + discHtml;
-  out.classList.remove('hidden');
-}
+// v190: "סה״כ החשבונית" (supplierStatementVerifyHtml, compareSupplierStatement — הסכום שהוקלד מהחשבונית מול המערכת, ושורת
+// "כוללת הנחות בסך") נמחק לבקשת בעל העסק. ההשוואה — בעין, מול "תמונה להדפסה". מה שהוקלד עד 189 נשאר בענן (invoices).
 
 // ===== v128: סגירת חודש מול החשבונית =====
 // אחרי שהחודש הושווה לחשבונית — "סגור": config/app.ledgerClosedThrough = היום האחרון בחודש. מאז המאזן
@@ -23801,18 +23699,19 @@ function compareSupplierStatement() {
 // הניירות שלו). חודש סגור נפתח מחדש בלחיצה; הסגירות הקודמות נשמרות (ledgerClosedHistory), ו"פתח מחדש" חוזר לאחרונה שלפניו.
 function monthLastDay(month) { const [y, m] = String(month).split('-').map(Number); return new Date(y, m, 0).toLocaleDateString('en-CA'); }
 function monthLabelHe(month) { const [y, m] = String(month).split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('he-IL', { month: 'long', year: 'numeric' }); }
+// v190: הכרטיס עלה לראש התוצאה, מיד מתחת ל"תמונה להדפסה" (renderRangeResult) — ולכן הרווח שלו מתחתיו (mb-3), לא מעליו.
 function monthCloseHtml(d) {
   const month = rangeMonthKey(d.from, d.to);
   if (!month || d.to !== monthLastDay(month)) return '';
   const end = d.to, name = monthLabelHe(month);
   if (end < ledgerFrom || end >= todayStr()) return '';
   if (ledgerClosedThrough && ledgerClosedThrough >= end) {
-    return '<div class="mt-3 bg-emerald-50 border-2 border-emerald-200 rounded-xl p-3 text-emerald-900"><div class="font-black text-sm"><i class="fa-solid fa-lock"></i> ' + htmlEscape(name) + ' נסגר מול החשבונית ✓</div>' +
+    return '<div class="mb-3 bg-emerald-50 border-2 border-emerald-200 rounded-xl p-3 text-emerald-900"><div class="font-black text-sm"><i class="fa-solid fa-lock"></i> ' + htmlEscape(name) + ' נסגר מול החשבונית ✓</div>' +
       '<div class="text-[11px] font-bold mt-1">המאזן מתחיל מ-' + dDisp(ledgerLiveStart()) + '. ניירות ופריטים עד ' + dDisp(ledgerClosedThrough) + ' כבר לא בו.</div>' +
       (ledgerClosedThrough === end ? '<button data-role="rc-month-reopen" data-day="' + end + '" class="btn-tap w-full min-h-[44px] mt-2 bg-white border-2 border-emerald-300 text-emerald-800 rounded-xl py-2 font-black text-sm"><i class="fa-solid fa-lock-open"></i> פתח מחדש</button>' : '') + '</div>';
   }
   const open = ledgerOpenRemovedBy(end);
-  return '<div class="mt-3 bg-white border-2 border-slate-200 rounded-xl p-3"><div class="font-black text-slate-800 text-sm"><i class="fa-solid fa-lock text-slate-500"></i> השווית את ' + htmlEscape(name) + ' לחשבונית?</div>' +
+  return '<div class="mb-3 bg-white border-2 border-slate-200 rounded-xl p-3"><div class="font-black text-slate-800 text-sm"><i class="fa-solid fa-lock text-slate-500"></i> השווית את ' + htmlEscape(name) + ' לחשבונית?</div>' +
     '<div class="text-[11px] font-bold text-slate-500 mt-1">סגור את החודש — המאזן ימשיך מ-' + dDisp(ledgerAddDays(end, 1)) + ', והחודש הזה כבר לא יופיע בו.' + (open ? ' <span class="text-rose-700">' + (open === 1 ? 'פריט אחד פתוח במאזן ייצא ממנו' : open + ' פריטים פתוחים במאזן ייצאו ממנו') + ' בסגירה.</span>' : '') + '</div>' +
     '<button data-role="rc-month-close" data-day="' + end + '" class="btn-tap w-full min-h-[44px] mt-2 bg-slate-800 text-white rounded-xl py-2.5 font-black text-sm"><i class="fa-solid fa-lock"></i> סגור את ' + htmlEscape(name) + ' מול החשבונית</button></div>';
 }
@@ -23865,9 +23764,10 @@ function calcReceiptRange() {
   const from = fromEl ? fromEl.value : '', to = toEl ? toEl.value : '';
   const token = ++rangeRenderToken;
   renderRangeResult(from, to);
-  // ברקע: תעודות של חודש ישן ושורות החשבונית — ואז ציור מחדש אם הטווח לא השתנה
-  Promise.all([ensureRangeDocs(from, to), loadMonthInvoice(rangeMonthKey(from, to))]).then(changed => {
-    if (token !== rangeRenderToken || !changed.some(Boolean)) return;
+  // ברקע: תעודות של חודש ישן — ואז ציור מחדש אם הטווח לא השתנה
+  // (v190: סה"כ החשבונית שהוקלד — invoices/{YYYY-MM} — כבר לא נטען: ההשוואה אליו ירדה מהמרכזת)
+  ensureRangeDocs(from, to).then(changed => {
+    if (token !== rangeRenderToken || !changed) return;
     if (($('rcFrom') ? $('rcFrom').value : '') !== from || ($('rcTo') ? $('rcTo').value : '') !== to) return;
     renderRangeResult(from, to);
   });
@@ -27492,7 +27392,6 @@ app.addEventListener('click', (e) => {
   else if (role === 'rc-offset-choose') openManualOffsetPicker(id, t.dataset.product, t.dataset.dir);
   else if (role === 'rc-offset-cancel') { const groupId = t.dataset.group; showConfirm('ביטול קיזוז', 'לבטל את הקיזוז המאושר? הסכום יוסר מהתשלום והחוסר והעודף יחזרו להיות פתוחים לפי החוק הרגיל.', 'בטל קיזוז', () => cancelReceiptOffset(id, groupId)); }
   else if (role === 'rc-offset') { const otherId = t.dataset.other, productId = t.dataset.product, otherProductId = t.dataset.otherProduct || productId; const rc = receipts.find(x => x.id === id); const other = receipts.find(x => x.id === otherId); const m = rc ? findOffsetMatch(rc, otherId, productId, otherProductId) : null; if (m && other) showConfirm('אישור קיזוז לפריט', (m.byPrice ? m.qty + ' × ' + m.name + ' מתקזזים מול ' + m.qty + ' × ' + m.otherName + ' (אותו מחיר ₪' + fmtMoney(m.price) + ') בתעודת ' : m.qty + ' × ' + m.name + ' מתקזזים מול תעודת ') + new Date(other.timestamp).toLocaleDateString('he-IL') + '. הקיזוז יחול רק על הפריט הזה; כל חוסר או עודף אחר יישאר פתוח לטיפול.', 'אשר קיזוז לפריט', () => applyOffset(id, otherId, productId, otherProductId)); }
-  else if (role === 'rc-supplier-compare') compareSupplierStatement();
   else if (role === 'rc-fix-minus') receiptFixStepQty(id, -1);
   else if (role === 'rc-fix-plus') receiptFixStepQty(id, 1);
   else if (role === 'rc-fix-note-minus') receiptFixStepNote(id, -1);
@@ -27525,7 +27424,6 @@ app.addEventListener('click', (e) => {
   else if (role === 'rc-remove') removeReceiptLine(id);
   else if (role === 'rc-calc') calcReceiptRange();
   else if (role === 'mtx-print') openMtxPrint(); // v185: הטבלה המלאה כתמונה להדפסה
-  else if (role === 'inv-adopt') { const key = CSS.escape(t.dataset.key || ''); const inp = app.querySelector('input[data-role="inv-price-input"][data-key="' + key + '"]'); const sel = app.querySelector('select[data-role="inv-from"][data-key="' + key + '"]'); const price = parseNoteVal(inp ? inp.value : '', 3); if (!(price > 0)) { showToast('הקלד את המחיר ליחידה מהחשבונית (ללא מע״מ)', null, null, 2500); return; } adoptInvoicePrice(t.dataset.pid, price, sel ? sel.value : ''); }
   else if (role === 'seed-catalog') seedBermanCatalog();
   else if (role === 'rc-month-cur') setRangeMonth(0);
   else if (role === 'rc-month-prev') setRangeMonth(-1);
