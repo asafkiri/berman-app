@@ -897,7 +897,7 @@ let sharedReceiptScanToken = null;
 
 let receivingDigitsMissTimer = null;
 let receivingDigitsMissNotified = '';
-const APP_VERSION = '190'; // המרכזת לפי הצילום של בעל העסק: "סגור את <החודש> מול החשבונית" עלה מתחת ל"תמונה להדפסה"; "סה״כ החשבונית" (ההשוואה לסכום שהוקלד), "פירוט יומי" ו"פירוט לפי מוצר" (עם "אמץ") נמחקו — הטבלה המלאה, המבצע והסכום נשארו, והחישוב לא השתנה
+const APP_VERSION = '191'; // "דברים לטיפול מול ברמן" אחרי סגירת חודש: קליטה מחודש שנסגר מול החשבונית לא חוזרת לתיבה האדומה (עד 190 חזרה לפי הרישום שלה, גם כשנייר כבר סגר אותה — "5 דברים לטיפול" אחרי "סגור את נובמבר")
 // מאותחל לפני ההתחברות: גם נפילה מיידית לעבודה מקומית יכולה לצייר את המסך.
 let ledgerLoadingSources = null;
 let ledgerFailedSources = new Set();
@@ -21218,11 +21218,19 @@ function openIssuesList() {
     });
   }
   // קליטה פתוחה שהמאזן לא מכסה: לפני תחילת המאזן, או פער בין השורות לסכום שבתחתית הנייר
+  // v191: אבל לא קליטה מחודש שנסגר מול החשבונית — מה שהיה פתוח בה כבר לא לטיפול (v128: הסגירה קיבלה אותו, וחלון הסגירה
+  // אמר כמה פריטים פתוחים ייצאו מהמאזן). 7.12.2026, אחרי "סגור את נובמבר" (המאזן החי עבר מ-1.10 ל-1.12): "5 דברים לטיפול
+  // מול ברמן" — "בקליטה של 13.11: חסר חלומית ×2" ועוד ארבע, כשהמאזן אמר "הכל מאוזן" והחלון לא מנה אף פריט פתוח. כל החמש
+  // נסגרו בניירות (זיכוי, תיקון של ברמן, עודף בקליטה של אותו יום), אבל כאן קליטה מלפני המאזן החי נשפטה רק לפי הרישום שלה
+  // (חויב מול נספר), שלא יודע על הניירות. מה שנשאר כאן: קליטה מלפני תחילת המאזן כולו (ledgerFrom — לפני הניירות, ואין חודש
+  // כזה לסגור), ופער יחידות בתקופת המאזן החי. הכרטיס בהיסטוריה, המסננים והמרכזת — כמו קודם (receiptOpenNow).
   receipts.forEach(rc => {
     if (receiptAwaitingDoc(rc)) return;
     const di = receiptDiscrepancyInfo(rc);
     if (!di.open) return;
-    const inLedger = lg && storedReceiptDate(rc) >= lg.start;
+    const day = storedReceiptDate(rc);
+    if (ledgerClosedThrough && day >= ledgerFrom && day <= ledgerClosedThrough) return;
+    const inLedger = lg && day >= lg.start;
     if (inLedger && !di.unresolvedUnitsGap) return;
     out.push({ state: 'problem', text: receiptGapSentence(rc, di), role: 'rc-history' });
   });
