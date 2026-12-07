@@ -24,7 +24,9 @@ const FNS = ['r2', 'todayStr', 'storedReceiptDate', 'productCode', 'productListP
   'ledgerReceivedAt', 'paperCutTs',
   // v182: נייר שנקרא נכון (בלוק הסיכום וה"ביקורת", או אישור של עובד) — עודף זיכוי בו הוא "לידיעה"
   'paperReadSure'];
-const CONSTS = ["const LEDGER_PHOTO_HINT = ' כשיש נייר — צלם אותו בכפתור \"צלם נייר מהנהג\" למעלה.';", "const LEDGER_FAVOR_WHY = 'הכמויות בנייר תואמות לסיכום המודפס בתחתיתו, ולכן אין מה לבדוק. אם יחסר זיכוי על אותו מוצר בהחזרה אחרת — זה יתקזז לבד.';", "const LEDGER_FROM_DEFAULT = '2026-09-01';", 'const LEDGER_RETURN_WINDOW_DAYS = 14;', 'const LEDGER_PENDING_DELIVERIES = 3;', 'const LEDGER_RETURN_CREDIT_DELIVERIES = 4;', "const LEDGER_PAPER_KINDS = ['delivery', 'charge', 'credit', 'declared'];", 'const BERMAN_ISO_DAY = /^\\d{4}-\\d{2}-\\d{2}$/;'];
+const CONSTS = ["const LEDGER_PHOTO_HINT = ' כשיש נייר — צלם אותו בכפתור \"צלם נייר מהנהג\" למעלה.';",
+  // v187: "ברמן זיכתה — אין נייר" — התווית והרמז שבמשפט "חסר זיכוי"
+  "const LEDGER_CREDITED_LABEL = 'ברמן זיכתה — אין נייר';", "const LEDGER_CREDITED_HINT = 'ברמן כבר זיכתה ואין נייר לצלם? לחץ \"' + LEDGER_CREDITED_LABEL + '\".';", "const LEDGER_FAVOR_WHY = 'הכמויות בנייר תואמות לסיכום המודפס בתחתיתו, ולכן אין מה לבדוק. אם יחסר זיכוי על אותו מוצר בהחזרה אחרת — זה יתקזז לבד.';", "const LEDGER_FROM_DEFAULT = '2026-09-01';", 'const LEDGER_RETURN_WINDOW_DAYS = 14;', 'const LEDGER_PENDING_DELIVERIES = 3;', 'const LEDGER_RETURN_CREDIT_DELIVERIES = 4;', "const LEDGER_PAPER_KINDS = ['delivery', 'charge', 'credit', 'declared'];", 'const BERMAN_ISO_DAY = /^\\d{4}-\\d{2}-\\d{2}$/;'];
 // eslint-disable-next-line no-eval
 const api = eval('let VAT = 0.18; let products = F.products; let promos = [];\n' + extractSource(FNS, CONSTS) + '\n({ ' + FNS.join(', ') + ' })');
 const { paperLedger, ledgerItemText, rangeProductMatrixData, storedReceiptDate, ledgerReturnDay } = api;
@@ -119,7 +121,8 @@ test('בלי נייר הצד: 119 ו-339 חסרים בתעודת הזיכוי �
   const t = ledgerItemText(more, lg, papers);
   assert.equal(t.text, 'חסר זיכוי על ברמן אקטיב ×3, לחם מלא בטוב ×1 מההחזרה של 4.10 — לבקש זיכוי מהנהג');
   assert.match(t.detail, /^ברמן אקטיב: הוחזרו \d+, זוכו \d+ · לחם מלא בטוב: הוחזרו 1, זוכו 0\. אם הנהג הביא עוד תעודת זיכוי — צלם אותה/);
-  assert.deepEqual(t.actions, [], 'בלי "אין עוד — חסר באמת": זה כבר חוסר');
+  // v187: התשובה היחידה — "ברמן זיכתה — אין נייר" (זיכוי שניתן בלי נייר); "אין עוד — חסר באמת" לא חזר: זה כבר חוסר
+  assert.deepEqual(t.actions, [{ role: 'ledger-credited', label: 'ברמן זיכתה — אין נייר' }], 'בלי "אין עוד — חסר באמת": זה כבר חוסר');
   const done = declared({ id: 'decl_done', declare: 'complete', returnId: R1004 });
   assert.deepEqual(brief(ledger([...papers, done])), brief(lg), 'תשובת "זה הכל" מגרסה קודמת — לא משנה דבר');
   const late = ledger(papers, { asOf: '2026-10-31' });
