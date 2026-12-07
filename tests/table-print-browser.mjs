@@ -1,8 +1,10 @@
-// v185 — הטבלה המלאה כתמונה להדפסה, בדפדפן אמיתי ברוחב טלפון (390), בלחיצות.
+// v185 — הטבלה המלאה כתמונה להדפסה, בדפדפן אמיתי ברוחב טלפון (390), בלחיצות. v186 — הכפתור בראש תוצאת המרכזת.
 // 7.12.2026, בעל העסק, על "טבלה מלאה — כל החודש בפריסה אחת (גוללת לצדדים)": "הייתי רוצה שיהיה אפשרות להוריד אותה כתמונה
 // ואז לעשות אותה להדפסה". הבדיקה עוברת את הדרך כולה על נתוני ספטמבר 2026 (tests/month-2026-09.json):
-// - המרכזת של ספטמבר → "טבלה מלאה": הטבלה שבמסך גוללת לצדדים בתוך המסגרת שלה (בגלל זה צילום מסך לא מספיק), ומעליה
-//   הכפתור "תמונה להדפסה — כל הטבלה על דף A4";
+// - המרכזת של ספטמבר: מ-186 הכפתור "תמונה להדפסה" הוא הדבר הראשון בתוצאה — מיד מתחת ל"חשב סכום", מעל הסכום והפירוט,
+//   ברוחב מלא וגבוה מ"חשב סכום", נראה ונלחץ בלי לפתוח שום כרטיס (7.12.2026, בעל העסק: "הכי שימושי לי זה ההדפסה הזאת
+//   אני רוצה שזה יופיע הכי למעלה הכי בולט"; עד 185 הוא ישב בתוך הכרטיס הסגור "טבלה מלאה", יותר ממסך שלם למטה);
+// - "טבלה מלאה": הטבלה שבמסך גוללת לצדדים בתוך המסגרת שלה (בגלל זה צילום מסך לא מספיק) — ובכרטיס אין עוד כפתור;
 // - לחיצה: תצוגה מקדימה עם תמונה אחת, 2970 נקודות לרוחב (A4 לרוחב), שנכנסת לרוחב הטלפון בלי גלילה; הקשה עליה מגדילה;
 // - מה שבתמונה הוא מה שבמסך: כל תא שצויר — הכמויות, הזיכויים, המחירון, הכמות, המחיר, לתשלום ושורות הסה״כ — מושווה לתא
 //   המקביל בטבלה שבמסך; שום טקסט לא יוצא מהעמודה שלו (במידות האמיתיות של הדפדפן); השוליים לבנים והמסגרת שחורה;
@@ -72,7 +74,10 @@ window.t={
     m.list[40]={ ...m.list[40], name:${JSON.stringify(LONG_NAME)} }; return m.list.length; } };
 setView('manage');window.t.loaded=true;
 `;
-const css = `.hidden{display:none!important}.flex{display:flex}.grid{display:grid}.flex-1{flex:1}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.min-w-0{min-width:0}.shrink-0{flex-shrink:0}.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.overflow-auto{overflow:auto}.overflow-hidden{overflow:hidden}.justify-between{justify-content:space-between}.justify-center{justify-content:center}.items-center{align-items:center}.gap-2{gap:.5rem}.fixed{position:fixed}.bottom-0{bottom:0}.inset-x-0{left:0;right:0}.inset-0{top:0;right:0;bottom:0;left:0}.z-50{z-index:50}.z-\\[58\\]{z-index:58}.z-\\[60\\]{z-index:60}.bottom-24{bottom:6rem}.bg-white{background:#fff}.bg-slate-800{background:#1e293b}.w-full{width:100%}.w-11{width:2.75rem}.h-11{height:2.75rem}.w-12{width:3rem}.max-h-\\[70vh\\]{max-height:70vh}.text-center{text-align:center}.text-left{text-align:left}body{margin:0;font:16px Arial}button,input{font:inherit;padding:8px;max-width:100%;box-sizing:border-box}.p-3{padding:.75rem}.p-4{padding:1rem}.px-3{padding-left:.75rem;padding-right:.75rem}.px-4{padding-left:1rem;padding-right:1rem}.pb-3{padding-bottom:.75rem}.pb-4{padding-bottom:1rem}.py-1{padding-top:.25rem;padding-bottom:.25rem}.py-2{padding-top:.5rem;padding-bottom:.5rem}.text-\\[11px\\]{font-size:11px}.font-black{font-weight:900}`;
+const css = `.hidden{display:none!important}.flex{display:flex}.grid{display:grid}.flex-1{flex:1}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.min-w-0{min-width:0}.shrink-0{flex-shrink:0}.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.overflow-auto{overflow:auto}.overflow-hidden{overflow:hidden}.justify-between{justify-content:space-between}.justify-center{justify-content:center}.items-center{align-items:center}.gap-2{gap:.5rem}.fixed{position:fixed}.bottom-0{bottom:0}.inset-x-0{left:0;right:0}.inset-0{top:0;right:0;bottom:0;left:0}.z-50{z-index:50}.z-\\[58\\]{z-index:58}.z-\\[60\\]{z-index:60}.bottom-24{bottom:6rem}.bg-white{background:#fff}.bg-slate-800{background:#1e293b}.w-full{width:100%}.w-11{width:2.75rem}.h-11{height:2.75rem}.w-12{width:3rem}.max-h-\\[70vh\\]{max-height:70vh}.text-center{text-align:center}.text-left{text-align:left}body{margin:0;font:16px Arial}button,input{font:inherit;padding:8px;max-width:100%;box-sizing:border-box}.p-3{padding:.75rem}.p-4{padding:1rem}.px-3{padding-left:.75rem;padding-right:.75rem}.px-4{padding-left:1rem;padding-right:1rem}.pb-3{padding-bottom:.75rem}.pb-4{padding-bottom:1rem}.py-1{padding-top:.25rem;padding-bottom:.25rem}.py-2{padding-top:.5rem;padding-bottom:.5rem}.text-\\[11px\\]{font-size:11px}.font-black{font-weight:900}` +
+  // v186: המחלקות שקובעות את הגודל של "תמונה להדפסה" ושל "חשב סכום" שמעליו — בהגדרות של Tailwind עצמו (הדף בבדיקה נטען
+  // בלי ה-CDN). המראה האמיתי (צבע, כתב Heebo, אייקון) נבדק בצילומי מסך מול בנייה מקומית של Tailwind — ראה README.
+  `.block{display:block}.py-4{padding-top:1rem;padding-bottom:1rem}.py-2\\.5{padding-top:.625rem;padding-bottom:.625rem}.text-xl{font-size:1.25rem;line-height:1.75rem}.text-3xl{font-size:1.875rem;line-height:2.25rem}.text-\\[13px\\]{font-size:13px}.leading-tight{line-height:1.25}.mb-3{margin-bottom:.75rem}.mt-3{margin-top:.75rem}.mt-0\\.5{margin-top:.125rem}.gap-3{gap:.75rem}`;
 const pageHtml = html.replace(/<script\s+src="https:[^"]+"><\/script>/g, '').replace(/<link[^>]+(?:href="https:[^"]+"|rel="manifest")[^>]*>/g, '')
   .replace(/<script type="module">[\s\S]*?<\/script>/, () => '<script type="module">' + setup + moduleSource + replay + '</script>')
   .replace('</head>', '<style>' + css + '</style></head>');
@@ -146,15 +151,18 @@ async function open(options = {}, init = null) {
     const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert.ok(over <= 1, label + ': גלילה לצדדים ' + over);
   };
-  // המרכזת של הטווח, ו"טבלה מלאה" פתוחה
-  const openTable = async (from, to) => {
+  // המרכזת של הטווח: היסטוריית התעודות → התאריכים → "חשב סכום". שום כרטיס לא נפתח: מ-186 "תמונה להדפסה" בראש התוצאה
+  const calcRange = async (from, to) => {
     await page.evaluate(() => window.t.history());
     await page.fill('#rcFrom', from); await page.fill('#rcTo', to);
     await page.locator('#app button[data-role="rc-calc"]').click();
-    await page.locator('#rcRangeResult').waitFor();
-    const full = page.locator('#rcRangeResult details', { has: page.locator('button[data-role="mtx-print"]') }).last();
+    await page.locator('#rcRangeResult > button[data-role="mtx-print"]').waitFor();
+  };
+  // "טבלה מלאה — כל החודש בפריסה אחת": הכרטיס הסגור שבסוף "פירוט לפי מוצר" (עד 185 הכפתור היה בתוכו) — פותחים אותו
+  const openFull = async () => {
+    const full = page.locator('#rcRangeResult details', { hasText: 'טבלה מלאה — כל החודש בפריסה אחת' }).last();
     await full.locator('> summary').click();
-    await page.locator('button[data-role="mtx-print"]').waitFor();
+    await full.locator('table').waitFor();
   };
   // לחיצה על "תמונה להדפסה", עד שהתמונות מוכנות
   const openPreview = async pagesCount => {
@@ -165,22 +173,62 @@ async function open(options = {}, init = null) {
     return page.evaluate(() => window.t.state());
   };
   const visible = id => page.locator('#' + id).isVisible();
-  return { context, page, text, noScroll, openTable, openPreview, visible };
+  return { context, page, text, noScroll, calcRange, openFull, openPreview, visible };
 }
 
 try {
-  // ===== 1. המרכזת של ספטמבר: הטבלה שבמסך גוללת לצדדים, ומעליה הכפתור =====
+  // ===== 1. המרכזת של ספטמבר: "תמונה להדפסה" הוא הדבר הראשון בתוצאה, מיד מתחת ל"חשב סכום" (v186) =====
   const a = await open();
   const { page } = a;
-  await a.openTable('2026-09-01', '2026-09-30');
+  await page.evaluate(() => window.t.history());
+  const button = page.locator('button[data-role="mtx-print"]');
+  assert.equal(await button.count(), 0, 'לפני חישוב אין כפתור הדפסה');
+  // חודש בלי תנועה: התוצאה מוצגת, בלי כפתור — אין מה להדפיס
+  await page.fill('#rcFrom', '2026-01-01'); await page.fill('#rcTo', '2026-01-31');
+  await page.locator('#app button[data-role="rc-calc"]').click();
+  await page.locator('#rcRangeResult').waitFor();
+  assert.match(await a.text(page.locator('#rcRangeResult > div').first()), /^0 תעודות קליטה · 0 תעודות החזרה · 0 מוצרים$/);
+  assert.equal(await button.count(), 0, 'חודש בלי תנועה — בלי כפתור');
+  await a.calcRange('2026-09-01', '2026-09-30');
   const m = await page.evaluate(() => window.t.matrix());
   assert.deepEqual([m.rows, m.days.length, m.total], [25, 29, 14316.09]);
-  const button = page.locator('button[data-role="mtx-print"]');
-  assert.equal(await a.text(button), 'תמונה להדפסה — כל הטבלה על דף A4');
-  const frame = await page.evaluate(() => { const t = document.querySelector('#rcRangeResult table'), box = t.parentElement, b = document.querySelector('button[data-role="mtx-print"]').getBoundingClientRect();
-    return { table: t.scrollWidth, box: box.clientWidth, buttonAbove: b.bottom <= box.getBoundingClientRect().top + 1, buttonW: b.width, buttonH: b.height }; });
+  assert.equal(await button.count(), 1, 'כפתור אחד בכל המסך');
+  assert.equal(await a.text(button), 'תמונה להדפסה כל הטבלה על דף A4');
+  assert.equal(await button.isVisible(), true, 'נראה מיד אחרי "חשב סכום", בלי לפתוח שום כרטיס');
+  const place = await page.evaluate(() => {
+    const res = document.getElementById('rcRangeResult'), b = res.querySelector('button[data-role="mtx-print"]'), calc = document.querySelector('#app button[data-role="rc-calc"]');
+    const box = el => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, w: r.width, h: r.height }; };
+    const cs = getComputedStyle(res), full = [...res.querySelectorAll('details')].filter(d => d.querySelector(':scope > summary').textContent.includes('טבלה מלאה — כל החודש בפריסה אחת')).pop();
+    return { first: res.firstElementChild === b, inCard: !!b.closest('details'), b: box(b), calc: box(calc),
+      inner: res.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight),
+      // כל שאר חלקי התוצאה שעל המסך: איפה הם מתחילים
+      others: [...res.children].filter(el => el !== b && el.getClientRects().length).map(el => el.getBoundingClientRect().top),
+      titleSize: parseFloat(getComputedStyle(b.querySelector('span span')).fontSize), calcSize: parseFloat(getComputedStyle(calc).fontSize),
+      full: { top: full.getBoundingClientRect().top, open: full.open, buttons: full.querySelectorAll('button').length } };
+  });
+  assert.equal(place.first, true, 'הדבר הראשון בתיבת התוצאה');
+  assert.equal(place.inCard, false, 'לא בתוך כרטיס נפתח');
+  assert.ok(place.b.top >= place.calc.bottom && place.b.top - place.calc.bottom <= 40, 'מיד מתחת ל"חשב סכום": ' + Math.round(place.b.top - place.calc.bottom) + ' נקודות');
+  assert.ok(place.others.length >= 5 && place.others.every(top => top >= place.b.bottom), 'כל שאר התוצאה — הספירה, הסכום, ההסבר והפירוט — מתחתיו');
+  assert.ok(Math.abs(place.b.w - place.inner) <= 1 && place.b.w >= 280, 'ברוחב מלא של התוצאה: ' + place.b.w + ' מתוך ' + place.inner);
+  assert.ok(place.b.h >= 64 && place.b.h >= place.calc.h * 1.5, 'גבוה מ"חשב סכום" שמעליו: ' + place.b.h + ' מול ' + place.calc.h);
+  assert.ok(place.titleSize > place.calcSize, 'והכותרת שלו בכתב גדול יותר: ' + place.titleSize + ' מול ' + place.calcSize);
+  // המקום הישן: הכרטיס "טבלה מלאה" — סגור, יותר ממסך שלם למטה, ובלי כפתור משלו
+  assert.ok(place.full.top - place.b.bottom > 860, 'הכרטיס "טבלה מלאה" רחוק יותר ממסך שלם מתחת לכפתור: ' + Math.round(place.full.top - place.b.bottom));
+  assert.deepEqual([place.full.open, place.full.buttons], [false, 0]);
+  await button.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: shots + '/berman-v186-top.png' });
+  // לחיצה עליו כשכל הכרטיסים סגורים — התצוגה המקדימה נפתחת (עד 185 היה צריך קודם לגלול ל"טבלה מלאה" ולפתוח אותה)
+  const early = await a.openPreview(1);
+  assert.deepEqual([early.pages.length, early.pages[0].name, early.pages[0].w], [1, 'berman-2026-09.png', 2970]);
+  await page.locator('#mtxPrintClose').click();
+  assert.equal(await a.visible('mtxPrintModal'), false);
+  // "טבלה מלאה" עצמה לא השתנתה: גוללת לצדדים בתוך המסגרת שלה — ובלי כפתור; הכפתור שבראש התוצאה נשאר היחיד
+  await a.openFull();
+  const frame = await page.evaluate(() => { const t = document.querySelector('#rcRangeResult table'), box = t.parentElement;
+    return { table: t.scrollWidth, box: box.clientWidth, buttons: t.closest('details').querySelectorAll('button').length }; });
   assert.ok(frame.table > frame.box * 2, 'הטבלה שבמסך רחבה פי כמה מהמסך וגוללת לצדדים (' + frame.table + ' מול ' + frame.box + ') — צילום מסך נותן רק חלק ממנה');
-  assert.ok(frame.buttonAbove, 'הכפתור מעל הטבלה'); assert.ok(frame.buttonW > 0 && frame.buttonH > 0 && await button.isVisible(), 'הכפתור על המסך');
+  assert.equal(frame.buttons, 0, 'בכרטיס "טבלה מלאה" אין כפתור'); assert.equal(await button.count(), 1);
   await a.noScroll('המרכזת עם הטבלה המלאה');
   // מה שכתוב בטבלה שבמסך, תא אחרי תא — להשוואה עם התמונה
   // (בלי סימני הכיוון הנסתרים שהדפדפן מוסיף למספר שלילי — בתמונה הם לא מצוירים)
@@ -324,8 +372,9 @@ try {
   await page.locator('#mtxPrintClose').click();
   assert.equal(await a.visible('mtxPrintModal'), false);
   assert.deepEqual(await page.evaluate(() => [window.t.state(), document.querySelectorAll('#mtxPrintPages img').length, document.body.style.overflow]), [null, 0, '']);
-  // (הציור מחדש סגר את "טבלה מלאה" שמאחור, כמו כל ציור מחדש של המרכזת — פותחים אותה שוב)
-  await a.openTable('2026-09-01', '2026-09-30');
+  // (הציור מחדש של המסך מאפס את המרכזת שמאחור, כמו תמיד — מחשבים שוב, והכפתור שוב בראש התוצאה)
+  assert.equal(await button.count(), 0);
+  await a.calcRange('2026-09-01', '2026-09-30');
   await a.openPreview(1);
   await page.keyboard.press('Escape');
   await page.locator('#mtxPrintModal').waitFor({ state: 'hidden' });
@@ -333,7 +382,7 @@ try {
   await a.noScroll('אחרי הסגירה');
 
   // ===== 7. טווח קצר: דף לאורך =====
-  await a.openTable('2026-09-06', '2026-09-11');
+  await a.calcRange('2026-09-06', '2026-09-11');
   const week = await a.openPreview(1);
   assert.equal(week.landscape, false);
   assert.deepEqual([week.pages[0].name, week.pages[0].w], ['berman-2026-09-06_2026-09-11.png', 2100]); assert.ok(week.pages[0].h < 2970);
@@ -359,7 +408,7 @@ try {
   await page.locator('#mtxPrintClose').click();
 
   // ===== 8. הרבה מוצרים: שני דפים — שתי תמונות, שני קבצים, שני דפי הדפסה =====
-  await a.openTable('2026-09-01', '2026-09-30');
+  await a.calcRange('2026-09-01', '2026-09-30');
   assert.equal(await page.evaluate(() => window.t.many()), 58);
   const two = await a.openPreview(2);
   assert.deepEqual(two.pages.map(p => p.name), ['berman-2026-09-1.png', 'berman-2026-09-2.png']);
@@ -413,7 +462,7 @@ try {
     navigator.share = async data => { const out = []; for (const f of data.files) { const head = new Uint8Array(await f.slice(0, 24).arrayBuffer()); out.push({ name: f.name, type: f.type, size: f.size, sig: Array.from(head.slice(0, 8)), w: new DataView(head.buffer).getUint32(16), h: new DataView(head.buffer).getUint32(20) }); }
       window.__shared.push({ files: out, keys: Object.keys(data), active: navigator.userActivation ? navigator.userActivation.isActive : null }); };
   });
-  await b.openTable('2026-09-01', '2026-09-30');
+  await b.calcRange('2026-09-01', '2026-09-30');
   await b.noScroll('אייפון: המרכזת');
   const ios = await b.openPreview(1);
   assert.deepEqual([await b.visible('mtxPrintPrint'), await b.visible('mtxPrintSave'), await b.visible('mtxPrintShare')], [false, false, true], 'באייפון רק "שתף / שמור תמונה" — חלון השיתוף שם שומר וגם מדפיס');
@@ -443,7 +492,7 @@ try {
 
   assert.equal(documents.size, 0, 'שום דבר לא נכתב לענן');
   assert.deepEqual(errors, []);
-  console.log('✓ v185 בדפדפן: "תמונה להדפסה" — כל הטבלה של ספטמבר (25 מוצרים × 29 ימים) על דף A4 אחד לרוחב, תא אחרי תא כמו במסך; הורדה כ-berman-2026-09.png, הדפסה על דף אחד, שיתוף באייפון; טווח קצר לאורך, והרבה מוצרים בשני דפים');
+  console.log('✓ v185–v186 בדפדפן: "תמונה להדפסה" הוא הדבר הראשון בתוצאת המרכזת (מיד מתחת ל"חשב סכום", ברוחב מלא, בלי לפתוח שום כרטיס) — כל הטבלה של ספטמבר (25 מוצרים × 29 ימים) על דף A4 אחד לרוחב, תא אחרי תא כמו במסך; הורדה כ-berman-2026-09.png, הדפסה על דף אחד, שיתוף באייפון; טווח קצר לאורך, והרבה מוצרים בשני דפים');
 } finally {
   await browser.close();
   server.close();
