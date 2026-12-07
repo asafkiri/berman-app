@@ -1,8 +1,10 @@
 // v185 — הטבלה המלאה כתמונה להדפסה.
 // 7.12.2026, בעל העסק, על "טבלה מלאה — כל החודש בפריסה אחת (גוללת לצדדים)" שבמרכזת החודשית: "הייתי רוצה שיהיה אפשרות
 // להוריד אותה כתמונה ואז לעשות אותה להדפסה". במסך הטבלה גוללת לצדדים (חודש שלם אינו נכנס לרוחב טלפון), ולכן צילום מסך
-// נותן רק חלק ממנה. מ-185 בראש הטבלה כפתור "תמונה להדפסה": אותה טבלה מצוירת על דף A4 (index.html: mtxPrintPlan,
+// נותן רק חלק ממנה. מ-185 כפתור "תמונה להדפסה": אותה טבלה מצוירת על דף A4 (index.html: mtxPrintPlan,
 // mtxPrintDrawPage, openMtxPrint), ומהתצוגה המקדימה — שיתוף / שמירה / הדפסה.
+// מ-186 הכפתור כבר לא בראש הטבלה אלא בראש תוצאת המרכזת (rangePrintButtonHtml) — המקום והמראה שלו נבדקים ב-
+// tests/print-button-top-v186.test.mjs; כאן נשאר מה שהכפתור עושה.
 // מה שנבדק כאן, על הקוד עצמו ועל נתוני ספטמבר 2026 (tests/month-2026-09.json — אותם נתונים של monthly-invoice.test.mjs):
 // - החלוקה לדפים (mtxPrintPlan): חודש שלם — דף אחד לרוחב; טווח קצר — לאורך; הרבה מוצרים או יותר מחודש — כמה דפים; ובכל
 //   מקרה כל שורה וכל יום מצוירים פעם אחת בדיוק, הכתב לא קטן מהמותר, והדף לא גולש.
@@ -88,16 +90,17 @@ const colOf = (geo, t) => geo.cols.findIndex(c => t.align === 'right' ? (t.x > c
 const rowOf = (geo, t) => Math.floor((t.y - geo.bodyTop) / geo.rowH);
 const inBody = (geo, t) => t.y > geo.bodyTop && t.y < geo.footTop;
 
-test('הכפתור "תמונה להדפסה" בראש הטבלה המלאה, והנתונים של החודש', () => {
+test('הכפתור "תמונה להדפסה", הטבלה המלאה שבמסך, והנתונים של החודש', () => {
   const r = app();
   const m = r.j('({ rows: d.matrix.list.length, days: d.matrix.days.length, total: d.matrix.total, inc: d.matrix.totalInc, first: d.matrix.days[0], last: d.matrix.days[d.matrix.days.length - 1] })');
   assert.deepEqual([m.rows, m.days, m.total], [25, 29, 14316.09], 'ספטמבר 2026: 25 פריטים, 29 ימי תנועה, 14,316.09 לפני מע״מ');
   assert.equal(m.first.day, '2026-09-01'); assert.equal(m.last.day, '2026-09-30');
+  // v186: הכפתור הוא rangePrintButtonHtml, בראש התוצאה; בכרטיס "טבלה מלאה" הוא כבר לא מופיע (כפתור אחד, במקום אחד)
+  const button = r.run('rangePrintButtonHtml(d)');
+  assert.match(button, /^<button data-role="mtx-print"[^>]*>.*תמונה להדפסה.*כל הטבלה על דף A4.*<\/button>$/);
   const grid = r.run('rangeProductGridHtml(d.matrix)');
-  const button = grid.indexOf('data-role="mtx-print"'), table = grid.indexOf('<table');
-  assert.ok(button > 0 && button < table, 'הכפתור לפני הטבלה, בתוך "טבלה מלאה"');
-  assert.match(grid, /data-role="mtx-print"[^>]*>.*תמונה להדפסה — כל הטבלה על דף A4<\/button>/);
-  assert.ok(grid.indexOf('טבלה מלאה — כל החודש בפריסה אחת') < button);
+  assert.ok(!grid.includes('mtx-print') && !grid.includes('<button'), 'בכרטיס "טבלה מלאה" אין כפתור');
+  assert.ok(grid.indexOf('טבלה מלאה — כל החודש בפריסה אחת') > 0 && grid.indexOf('טבלה מלאה — כל החודש בפריסה אחת') < grid.indexOf('<table'));
   // הטבלה שבמסך לא השתנתה: אותן עמודות ואותן שורות סיכום
   ['>פריט<', '>מחירון<', '>כמות<', '>מחיר<', '>לתשלום<', 'סה״כ כמות', 'סה״כ ₪'].forEach(x => assert.ok(grid.includes(x), x));
   assert.match(html, /role === 'mtx-print'\) openMtxPrint\(\)/, 'הלחיצה מגיעה ל-openMtxPrint');
