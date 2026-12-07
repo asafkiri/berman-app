@@ -260,12 +260,15 @@ test('רק מה שלפני תחילת המאזן כולו נשאר "לא ידו�
   assert.deepEqual(r.items(), [CALM(2)]);
   // … ואותם נתונים כשהמאזן מתחיל ב-1.9 ונובמבר נסגר: ההחזרה מ-30.11 ידועה כממתינה, ואחד מהעודף שלה
   const known = app([P836()], { returns: [R212(), R3011()], receipts: RECS(), closedThrough: NOV });
-  assert.deepEqual(known.j('ledgerPre(ledgerLiveStart())'), { pre: [], knownFrom: '2026-09-01' }, 'אין נייר מלפני 1.12 — אבל היום ידוע');
+  // (v188: ledgerPre מוסיף גם preGaps — מה שעוד פתוח בכל תעודה שלפני 1.12, לפי המאזן המלא: ההחזרה מ-30.11 סגורה, כי הנייר
+  // 99836 מ-3.12 זיכה אותה)
+  assert.deepEqual(known.j('ledgerPre(ledgerLiveStart())'), { pre: [], knownFrom: '2026-09-01',
+    preGaps: { 'receipt:rc_2026-11-30_07:58|code_101': 0, 'receipt:rc_2026-11-29_07:28|code_101': 0, 'return:ret_3011|code_238': 0 } }, 'אין נייר מלפני 1.12 — אבל היום ידוע');
   assert.equal(known.at('290099836'), 'ret_212:main+ret_3011:main [0>ret_212*2 0>ret_3011*1! 1>ret_212]');
   assert.deepEqual(known.items(), [CALM(1)]);
   // היום הראשון של המאזן עצמו ידוע: המאזן מתחיל ב-30.11, והיום הזה נסגר — ההחזרה מ-30.11 ממתינה, ואחד מהעודף שלה
   const first = app([P836()], { returns: [R212(), R3011()], receipts: RECS(), from: NOV, closedThrough: NOV });
-  assert.deepEqual(first.j('ledgerPre(ledgerLiveStart())'), { pre: [], knownFrom: NOV });
+  assert.deepEqual(first.j('ledgerPre(ledgerLiveStart())'), { pre: [], knownFrom: NOV, preGaps: { 'receipt:rc_2026-11-30_07:58|code_101': 0, 'return:ret_3011|code_238': 0 } });
   assert.equal(first.at('290099836'), 'ret_212:main+ret_3011:main [0>ret_212*2 0>ret_3011*1! 1>ret_212]');
   // הנייר המשלים: ההחזרה מ-29.11 מלפני תחילת המאזן (30.11) — שאלה
   const ask = SERIES({ from: NOV });
@@ -339,7 +342,7 @@ test('"כמה פריטים פתוחים ייצאו בסגירה" נספר על �
   assert.equal(r.writes() + old.writes(), 0);
 });
 
-test('המחיר: המאזן המלא מחושב פעם אחת ומשמש את שניהם; כשאין אף נייר מלפני תחילת המאזן החי — הוא לא מחושב בשבילו בכלל', () => {
+test('המחיר: המאזן המלא מחושב פעם אחת ומשמש את שניהם — מ-188 גם כשאין אף נייר מלפני תחילת המאזן החי', () => {
   const count = r => { r.run(`let ledgerRuns = 0; const realLedger = paperLedger; paperLedger = o => { ledgerRuns++; return realLedger(o); }; ledgerInvalidate();`);
     return code => { const a = r.run('ledgerRuns'); r.run(code); return r.run('ledgerRuns') - a; }; };
   // נובמבר סגור ויש בו ניירות: המאזן החי צריך את המאזן המלא (2), והכרטיסים מקבלים אותו מוכן (0)
@@ -350,9 +353,12 @@ test('המחיר: המאזן המלא מחושב פעם אחת ומשמש את �
   runs = count(CASE());
   assert.equal(runs('currentLedger()'), 1);
   assert.equal(runs('fullLedger()'), 1);
-  // אוקטובר סגור, והנייר הראשון מ-29.11: אין מה ללמוד מהמאזן המלא — המאזן החי לבדו (1)
+  // אוקטובר סגור, והנייר הראשון מ-29.11: עד 187 — המאזן החי לבדו (1). מ-188 גם כאן המאזן החי שואל את המאזן המלא מה עוד
+  // פתוח בתעודות שלפניו (preGaps: נייר של החודש החדש, או תשובה, סוגרים גם תעודה של החודש הסגור) — 2, והכרטיסים מקבלים אותו
+  // מוכן (0). בשימוש רגיל הכרטיסים מחשבים אותו בכל מקרה
   runs = count(CASE({ closedThrough: '2026-10-31' }));
-  assert.equal(runs('currentLedger()'), 1);
+  assert.equal(runs('currentLedger()'), 2);
+  assert.equal(runs('fullLedger(); currentLedger(); fullLedger();'), 0);
 });
 
 test('זיכוי על חוסר בקליטה מהחודש הסגור שהודפס בחודש החדש תופס את החוסר: הנייר הבא על אותו מוצר אינו נמשך אליו', () => {

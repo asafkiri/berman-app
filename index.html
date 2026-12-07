@@ -897,7 +897,7 @@ let sharedReceiptScanToken = null;
 
 let receivingDigitsMissTimer = null;
 let receivingDigitsMissNotified = '';
-const APP_VERSION = '187'; // "ברמן זיכתה — אין נייר": תשובה חדשה על "חסר זיכוי על … — לבקש זיכוי מהנהג" (חוסר בתעודת זיכוי שצולמה), במאזן ובכרטיס ההחזרה — כשברמן כבר זיכתה ואין נייר לצלם. שאלת אישור עם המוצר, הכמות והיום שבו ברמן זיכתה; הזיכוי נספר במרכזת באותו יום, והיחידה שזוכתה נספרת איתו (ההחזרה הולכת אחרי הזיכוי שלה); התשובה נסוגה מפני נייר אמיתי שצולם אחר כך, ואפשר לבטל אותה
+const APP_VERSION = '188'; // סגירת חודש מול החשבונית לא הופכת החלפה שנסגרה לבד לשני פריטים אדומים: הבדיקה "אולי העודף שייך להחזרה קודמת שלא זוכתה" (וגם "עודף בקליטה" בזיהוי תיקון של ברמן) שואלת על תעודה מהחודש הסגור את המאזן המלא — אחרי הניירות שזיכו אותה, ההחלפות והתשובות — ולא רק מה שנרשם בה. סגירה רק מוציאה מהמאזן, לא מוסיפה
 // מאותחל לפני ההתחברות: גם נפילה מיידית לעבודה מקומית יכולה לצייר את המסך.
 let ledgerLoadingSources = null;
 let ledgerFailedSources = new Set();
@@ -17205,6 +17205,20 @@ function paperLedger(opts) {
   // של המאזן המלא. known — מאיזה יום הניירות של כל החזרה ידועים: תחילת המאזן המלא (opts.knownFrom); בלעדיו — start.
   const pre = (opts.pre || []).filter(p => String(p.docDay || '') < start);
   const known = opts.knownFrom || start;
+  // ===== v188: מה שעוד פתוח בתעודה שלפני תחילת המאזן — לפי המאזן המלא =====
+  // 7.12.2026, על הגיבוי של בעל העסק: "סגור את נובמבר" הוסיף למאזן החי שני פריטים אדומים על ההחזרה מ-5.12 — "עודף זיכוי על
+  // חלה מרובעת ×1 (החזרת 3, זוכו 4)" ו"חסר זיכוי על חלה קלועה ×1 — לבקש זיכוי מהנהג" — על החלפה באותו מחיר שנסגרת לבד בלי
+  // הסגירה, ובמאזן המלא גם איתה (ברמן מזכה כל שבוע את הקלועה בתור מרובעת: ב-21.11, ב-28.11 וב-5.12). שתי בדיקות כאן שואלות
+  // על תעודה שלפני תחילת המאזן (חודש שנסגר) אם עוד פתוח בה משהו — החזרה "שלא זוכתה" שאולי העודף שייך לה (v141), עודף בקליטה
+  // שמסביר חיוב (v130) — ועד 187 ענו לפי מה שנרשם בתעודה בלבד, בלי הניירות שזיכו או חייבו אותה. ההחזרות מ-21.11 ומ-28.11
+  // זוכו בניירות 97318 ו-97623, אבל נראו "עוד לא זוכו", ולכן ההחלפה מ-5.12 לא נסגרה. מ-188 עונה המאזן המלא (opts.preGaps,
+  // מ-ledgerPre): ה-gap של התעודה במוצר, אחרי הניירות (גם של החודש החדש), ההחלפות והתשובות — חיובי: חסר זיכוי; שלילי: עודף.
+  // תעודה שהמאזן המלא אינו מכיר (לפני תחילת המאזן כולו) — null, ואז כמו עד 187: לפי מה שנרשם בה.
+  const preGaps = opts.preGaps || null;
+  const gapBefore = (d, k) => {
+    const g = preGaps && d.day < start ? preGaps[d.type + ':' + d.id + '|' + k] : null;
+    return g == null ? null : Math.round((Number(g) || 0) * 1000) / 1000;
+  };
   // beyond — נייר של התקופה שכולו שייך לתעודות שמלפניה (על הגיבוי: 97696 מ-1.12, השורה האחרונה של ההחזרה מ-28.11): יוצא
   // מהמאזן ("outside") ואינו נספר, אבל המקום שתפס בתעודות ההן תפוס — אחרת הנייר הבא רואה אותן פתוחות ונמשך אליהן
   const beyond = [];
@@ -17373,8 +17387,10 @@ function paperLedger(opts) {
   const unexplained = (k, q, day, recId) => {
     const lo = ledgerAddDays(day, -7), hi = ledgerAddDays(day, 1);
     const net = (gaps[k] || []).reduce((a, z) => a + z.gap, 0);
-    // (גם קליטה מלפני תחילת המאזן — חודש שנסגר — בתוך החלון: עודף שם הוא אותה ראיה)
-    const before = baseWide.some(d => d.type === 'receipt' && d.id !== recId && d.day < start && d.day >= lo && d.day <= hi && d.rows[k] && d.rows[k].received > d.rows[k].billed);
+    // (גם קליטה מלפני תחילת המאזן — חודש שנסגר — בתוך החלון: עודף שם הוא אותה ראיה. v188: עודף שעוד לא חויב, כמו כאן —
+    // לפי המאזן המלא; עודף שנייר חיוב כבר חייב אינו ראיה)
+    const before = baseWide.some(d => d.type === 'receipt' && d.id !== recId && d.day < start && d.day >= lo && d.day <= hi && d.rows[k]
+      && (gapBefore(d, k) != null ? gapBefore(d, k) < 0 : d.rows[k].received > d.rows[k].billed));
     return net >= q && !before && !(gaps[k] || []).some(z => z.type === 'receipt' && z.id !== recId && z.gap < 0 && z.day >= lo && z.day <= hi);
   };
   loose.forEach(x => { if (x.sign > 0 && !answered(x.p, x.k) && unexplained(x.k, x.q, String(x.p.docDay), null)) corrCands.push({ cp: x.p, k: x.k, q: x.q, recId: null, line: x.line }); });
@@ -17525,10 +17541,14 @@ function paperLedger(opts) {
       const day = String(p.docDay || x.day), lo = ledgerAddDays(day, -7), hi = ledgerAddDays(day, 1);
       if ((gaps[b] || []).some(z => z.type === 'receipt' && z.gap > 0 && z.day >= lo && z.day <= hi)) return;
       // גם לפני תחילת המאזן (חודש שנסגר): חוסר של המוצר בקליטה סמוכה, או החזרה שלא זוכתה עליו — הזיכוי אולי עליהם.
-      // כך המאזן החי והמאזן המלא (שמתחיל לפני החודש הסגור) מגיעים לאותה החלטה
-      if (baseWide.some(d => d.day < start && d.rows[b] && (d.type === 'receipt'
-        ? d.day >= lo && d.day <= hi && d.rows[b].billed - d.rows[b].received - d.rows[b].credited > 0
-        : d.day >= ledgerAddDays(day, -LEDGER_RETURN_WINDOW_DAYS) && d.rows[b].sent - d.rows[b].cred > 0))) return;
+      // כך המאזן החי והמאזן המלא (שמתחיל לפני החודש הסגור) מגיעים לאותה החלטה. v188: "לא זוכתה" — לפי המאזן המלא
+      // (gapBefore): החזרה שזוכתה בנייר שלה (גם בהחלפה), או חוסר בקליטה שזוכה בנייר, כבר אינם מחכים לזיכוי
+      const shortBefore = d => {
+        const g = gapBefore(d, b), x = d.rows[b];
+        return g != null ? g > 0 : d.type === 'receipt' ? x.billed - x.received - x.credited > 0 : x.sent - x.cred > 0;
+      };
+      if (baseWide.some(d => d.day < start && d.rows[b] && (d.type === 'receipt' ? d.day >= lo && d.day <= hi
+        : d.day >= ledgerAddDays(day, -LEDGER_RETURN_WINDOW_DAYS)) && shortBefore(d))) return;
       const q = r3(-x.gap);
       // הנייר שזיכה את העודף: שורה על המוצר בדיוק בכמות העודף (המאוחרת), אחרת הגדולה שמכסה אותו
       const onB = [];
@@ -18236,11 +18256,26 @@ function currentLedger() {
 // v184: מה שהמאזן החי צריך לדעת על מה שלפניו (paperLedger, opts.pre ו-opts.knownFrom): הניירות כפי שהמאזן המלא שיבץ
 // אותם (fullLedger, שמור — אותו חישוב משמש גם את הכרטיסים), ומאיזה יום הם ידועים (תחילת המאזן המלא). גם ל"מה תעשה
 // סגירה" (ledgerOpenRemovedBy): השיוך של נייר במאזן המלא אינו תלוי בסגירה שאחריו. כשהמאזן החי מתחיל בתחילת המאזן — כלום.
-// וכשאין אף נייר מלפניו — המאזן המלא לא מחושב בשביל זה, אבל היום ידוע: גם "להחזרה הזו לא הגיע נייר" הוא ידיעה.
+// וכשאין אף נייר מלפניו — אין מה לשבץ, אבל היום ידוע: גם "להחזרה הזו לא הגיע נייר" הוא ידיעה.
+// v188: וגם מה שעוד פתוח בכל תעודה שלפניו, לפי המאזן המלא (opts.preGaps, ledgerDocGaps) — גם כשאין אף נייר מלפניו: נייר
+// של החודש החדש, או תשובה, סוגרים תעודה של החודש הסגור (30.9 → 1.10, על הגיבוי: הנייר הראשון מ-4.10). לכן מאז שנסגר חודש,
+// המאזן החי צריך תמיד את המאזן המלא — אותו חישוב שמור שהכרטיסים משתמשים בו.
 function ledgerPre(liveStart) {
   if (!liveStart || !(liveStart > ledgerFrom)) return {};
   const any = papers.filter(p => p && !p.deleted).concat(paperPendingLocal()).some(p => String(p.docDay || '') < liveStart);
-  return { pre: any ? fullLedger().placed : [], knownFrom: ledgerFrom };
+  const full = fullLedger();
+  return { pre: any ? full.placed : [], knownFrom: ledgerFrom, preGaps: ledgerDocGaps(full, liveStart) };
+}
+// v188: כמה עוד פתוח, לפי המאזן lg, בכל תעודה (קליטה, החזרה) שלפני היום before, בכל מוצר — אחרי הניירות, ההחלפות
+// והתשובות: { 'return:<id>|<מוצר>': gap } (חיובי — חסר זיכוי; שלילי — עודף; 0 — סגור)
+function ledgerDocGaps(lg, before) {
+  const out = {};
+  Object.keys((lg && lg.products) || {}).forEach(k => ((lg.products[k] || {}).parts || []).forEach(x => {
+    if (!x || (x.type !== 'receipt' && x.type !== 'return') || !(String(x.day || '') < before)) return;
+    const key = x.type + ':' + x.id + '|' + k;
+    out[key] = Math.round(((out[key] || 0) + (Number(x.gap) || 0)) * 1000) / 1000;
+  }));
+  return out;
 }
 // v184: הימים שבהם המאזן החי התחיל — אחרי כל סגירה שנרשמה (ledgerClosedHistory), אחרי הסגירה של עכשיו, והתחילה של עכשיו.
 // למאזן המלא (paperLedger, opts.tieStarts): כל נייר מוכרע בשוויון לפי התחילה שהייתה בתוקף בתקופה שלו.
