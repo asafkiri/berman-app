@@ -17,7 +17,7 @@ const FNS = ['r2', 'todayStr', 'storedReceiptDate', 'productCode', 'productListP
   'monthEndUnitRebate', 'mtxQty', 'mtxPromoUnit', 'vatRateForDoc', 'priceAt', 'invoiceUnitAt', 'receiptCreditedShortUnits', 'lineOwnCode', 'rangeProductMatrixData',
   'receiptPaperNumber', 'storedReceiptPaperNumbers', 'priceAuditDate', 'ledgerAddDays', 'ledgerReturnDay', 'ledgerLineKey', 'ledgerDocBase', 'paperRowKey',
   'paperUnits', 'paperRowSplit', 'paperQtyOn', 'paperReturnsOf', 'paperReturnRole', 'paperPrintTs', 'paperReturnCover', 'paperFingerprint', 'bermanScanDateDoubt', 'bermanScanReadDay', 'bermanScanDocDay', 'receiptScanFingerprints', 'paperNumbers', 'paperNumerator', 'paperSameSheet', 'ledgerOffsetIdMatches', 'ledgerPaperStates', 'ledgerDeliveriesSince', 'paperAttach',
-  'productInvoicePriceUnverified', 'ledgerSwapPrice', 'paperLedger', 'ledgerClassify', 'ledgerCorrectionCandidates', 'ledgerDayShort', 'ledgerRowsText', 'paperLabel', 'ledgerItemText', 'paperDayDefaulted', 'paperSameContent', 'receiptPaperIds', 'ledgerPartDay', 'ledgerReturnLineDays', 'ledgerMatrixAdjust',
+  'productInvoicePriceUnverified', 'ledgerSwapPrice', 'paperLedger', 'ledgerClassify', 'ledgerCorrectionCandidates', 'ledgerDayShort', 'ledgerRowsText', 'paperLabel', 'ledgerItemText', 'paperDayDefaulted', 'paperSameContent', 'receiptPaperIds', 'ledgerPartDay', 'ledgerReturnLineDays', 'ledgerPartCuts', 'ledgerMatrixAdjust',
   // v173: שורות במחיר אפסי (p.nominal) — בטביעה של הנייר, במצב שלו ובמשפט "חסר זיכוי"
   'paperNominalRows', 'paperNominalUnits', 'paperNominalRowText', 'paperNominalText', 'paperNominalNote',
   // v181: שעת הנייר גם לפי הקליטה של אותו יום

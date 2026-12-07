@@ -897,7 +897,7 @@ let sharedReceiptScanToken = null;
 
 let receivingDigitsMissTimer = null;
 let receivingDigitsMissNotified = '';
-const APP_VERSION = '188'; // סגירת חודש מול החשבונית לא הופכת החלפה שנסגרה לבד לשני פריטים אדומים: הבדיקה "אולי העודף שייך להחזרה קודמת שלא זוכתה" (וגם "עודף בקליטה" בזיהוי תיקון של ברמן) שואלת על תעודה מהחודש הסגור את המאזן המלא — אחרי הניירות שזיכו אותה, ההחלפות והתשובות — ולא רק מה שנרשם בה. סגירה רק מוציאה מהמאזן, לא מוסיפה
+const APP_VERSION = '189'; // החזרה (או קליטה) שזוכתה בניירות מכמה חודשים — במרכזת כל נייר נספר בחודש שלו: מה שזוכה בנייר מהחודש של ההחזרה נשאר בחודש שלה, ומה שזוכה בנייר מחודש אחר — בחודש של הנייר (גם ה"הוחזר" שלו, וגם החלפה). מה שעוד לא זוכה ומה שאושר ביד הולכים אחרי הנייר המאוחר, כמו עד 188. כשכל הניירות מחודש אחד — שום דבר לא משתנה
 // מאותחל לפני ההתחברות: גם נפילה מיידית לעבודה מקומית יכולה לצייר את המסך.
 let ledgerLoadingSources = null;
 let ledgerFailedSources = new Set();
@@ -17896,6 +17896,62 @@ function ledgerReturnLineDays(lg, allPapers) {
   });
   return out;
 }
+// ===== v189: תעודה שזוכתה (או חויבה) בניירות מכמה חודשים — כל נייר בחודש שלו =====
+// עד 188 כל החלק של תעודה במוצר נספר במרכזת ביום של הנייר המאוחר שלה, כשהוא מחודש אחר (ledgerPartDay, ובהחזרה גם
+// ה"הוחזר" — v153) — גם מה שנייר קודם זיכה בחודש אחר. החזרה מ-25.10: 2 זוכו בנייר מ-26.10 ו-1 בנייר מ-2.11 — כל ה-3 נספרו
+// בנובמבר, ובאוקטובר לא נשאר להן זכר, אף שבחשבונית של ברמן לאוקטובר ה-2 כבר זוכו: הצפוי בחשבונית היה שגוי בשני החודשים.
+// כך גם בשורה שחלק ממנה הוחלף (ברמן זיכתה מוצר אחר במקומו) בנייר מהחודש שאחרי: כל השורה עברה לחודש של ההחלפה.
+// מ-189 כל נייר נספר בחודש שלו: נייר מהחודש של התעודה — ביום התעודה (כמו תמיד), נייר מחודש אחר — ביום של הנייר המאוחר
+// באותו חודש. מה שלא מתחלק — החודש של הנייר המאוחר, יחד עם מה שעוד לא זוכה ומה שאושר ביד — נשאר במקומו, כמו עד 188.
+// כשכל הניירות מחודש אחד — שום דבר לא משתנה. ורק כשמה שהניירות זיכו וחייבו הוא בדיוק התוספת של החלק במרכזת: החזרה
+// שנייר הזיכוי שלה צולם (paperMode), וקליטה בלי זיכוי שנרשם ביד (baseCredit). אחרת — כמו עד 188.
+// לכל חלק ('return:<id>|<מוצר>', 'receipt:<id>|<מוצר>') — מה שיוצא ממנו: [{ day, credit, charge, units, papers }];
+// units — ה"הוחזר" שעובר עם הזיכוי (החזרה: מה שזוכה בניירות של אותו חודש, ומה שהוחלף בו). swaps — היום של כל החלפה
+// שיצאה מהשורה ('<החזרה>|<מוצר>|<נייר>'), לסימון "הוחלף" באותו חודש.
+function ledgerPartCuts(lg, allPapers) {
+  const byId = new Map((allPapers || []).filter(Boolean).map(p => [p.id, p]));
+  // הניירות כפי שהמאזן שיבץ אותם (attach, rowTargets) — מהם כמה כל נייר זיכה בכל תעודה
+  const placedById = new Map((lg.placed || []).filter(Boolean).map(p => [p.id, p]));
+  const retDays = ledgerReturnLineDays(lg, allPapers);
+  const mon = d => String(d || '').slice(0, 7), r3 = n => Math.round((Number(n) || 0) * 1000) / 1000;
+  const parts = {}, swaps = {};
+  Object.keys(lg.products || {}).forEach(k => (lg.products[k].parts || []).forEach(x => {
+    if (!x || (x.type !== 'return' && x.type !== 'receipt')) return;
+    if (x.type === 'return' ? !x.paperMode : Number(x.baseCredit) > 0) return;
+    const home = String(x.day || ''), rest = String((x.type === 'return' && (retDays[x.id] || {})[k]) || ledgerPartDay(x, byId));
+    const ev = [];
+    let cr = 0, ch = 0;
+    (x.papers || []).forEach(id => {
+      const p = placedById.get(id) || byId.get(id);
+      if (!p || p.kind === 'declared' || !p.docDay) return;
+      const q = r3(paperQtyOn(p, x.type, x.id, k));
+      if (!(q > 0)) return;
+      if (p.kind === 'credit') cr += q; else ch += q;
+      ev.push({ day: String(p.docDay), credit: p.kind === 'credit' ? q : 0, charge: p.kind === 'credit' ? 0 : q, units: x.type === 'return' && p.kind === 'credit' ? q : 0, paper: p.id });
+    });
+    // מה שהניירות זיכו וחייבו כאן הוא בדיוק מה שהחלק מוסיף — אחרת (שיוך לחוסר בקליטה, זיכוי שנרשם ביד) לא מחלקים
+    if (Math.abs(r3(cr) - r3(x.credit)) > 0.0005 || Math.abs(r3(ch) - r3(x.type === 'receipt' ? x.charge : 0)) > 0.0005) return;
+    const swapOf = [];
+    if (x.type === 'return') (lg.swaps || []).forEach(s => {
+      const p = s && s.returnId === x.id && s.a === k && (placedById.get(s.paperId) || byId.get(s.paperId));
+      if (p && p.docDay && Number(s.q) > 0) { ev.push({ day: String(p.docDay), credit: 0, charge: 0, units: Number(s.q), paper: null }); swapOf.push([s, String(p.docDay)]); }
+    });
+    const groups = new Map();
+    ev.forEach(e => {
+      const m = mon(e.day);
+      if (!m || m === mon(rest)) return;
+      const g = groups.get(m) || { day: '', credit: 0, charge: 0, units: 0, papers: [] };
+      g.day = m === mon(home) ? home : (e.day > g.day ? e.day : g.day);
+      g.credit = r3(g.credit + e.credit); g.charge = r3(g.charge + e.charge); g.units = r3(g.units + e.units);
+      if (e.paper && g.papers.indexOf(e.paper) === -1) g.papers.push(e.paper);
+      groups.set(m, g);
+    });
+    if (!groups.size) return;
+    parts[x.type + ':' + x.id + '|' + k] = Array.from(groups.values()).sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
+    swapOf.forEach(([s, d]) => { const g = groups.get(mon(d)); if (g) swaps[s.returnId + '|' + s.a + '|' + s.paperId] = g.day; });
+  }));
+  return { parts, swaps };
+}
 function ledgerMatrixAdjust(lg, from, to, allPapers) {
   const out = [];
   const inRange = d => !!d && d >= from && d <= to;
@@ -17905,16 +17961,25 @@ function ledgerMatrixAdjust(lg, from, to, allPapers) {
   // v153: שורת החזרה שעוברת לחודש של הזיכוי (ledgerReturnLineDays, גם המוצר שהוחלף) — התוספת שלה באותו יום
   const dayOf = x => ledgerPartDay(x, byId);
   const retDays = ledgerReturnLineDays(lg, allPapers);
+  // v189: ניירות מחודש אחר מזה של הנייר המאוחר — כל אחד בחודש שלו (ledgerPartCuts); השאר במקומו, כמו עד 188
+  const cuts = ledgerPartCuts(lg, allPapers).parts;
+  const r3 = n => Math.round((Number(n) || 0) * 1000) / 1000;
   Object.keys(lg.products || {}).forEach(k => (lg.products[k].parts || []).forEach(x => {
     let billed = 0, credit = 0;
     if (x.type === 'receipt') { billed = Number(x.charge) || 0; credit = (Number(x.credit) || 0) - (Number(x.baseCredit) || 0); }
     else if (x.type === 'return' || x.type === 'link') credit = (Number(x.credit) || 0) - (Number(x.approved) || 0);
     else if (x.type === 'paper') { const g = Number(x.gap0 != null ? x.gap0 : x.gap) || 0; if (g > 0) billed = g; else credit = -g; }
     else return;
+    const cs = (x.type === 'return' || x.type === 'receipt') ? cuts[x.type + ':' + x.id + '|' + k] || [] : [];
+    // מה שיוצא — ביום שלו; ממה שנשאר מוריד אותו (גם מתחת לאפס: מה שאושר ביד בשורת ההחזרה נשאר כולו בחלק שלא זז)
+    cs.forEach(c => {
+      billed = r3(billed - c.charge); credit = r3(credit - c.credit);
+      if ((c.charge || c.credit) && inRange(c.day)) out.push({ key: k, line: lineOf(k), day: c.day, billed: c.charge, credit: c.credit, papers: c.papers.slice() });
+    });
     if (!billed && !credit) return;
     const day = x.type === 'paper' ? String(x.day) : (x.type === 'return' && (retDays[x.id] || {})[k]) || dayOf(x);
     if (!inRange(day)) return;
-    out.push({ key: k, line: lineOf(k), day, billed, credit, papers: (x.papers || []).slice() });
+    out.push({ key: k, line: lineOf(k), day, billed, credit, papers: (x.papers || []).filter(id => !cs.some(c => c.papers.indexOf(id) !== -1)) });
   }));
   // "כן, זה תיקון": זיכוי שלא צולם — כל השורות שלו, ביום שלו (נייר החיוב שבגללו נשאל נספר במלואו למעלה)
   // v130: תיקון שזוהה מול חוסר בקליטה (נייר קטן שנקלט) — ביום של הקליטה, כמו החיוב שהוא מבטל
@@ -23592,7 +23657,7 @@ function rangeReturnMovedHtml(d) {
 // v128: מה הניירות מוסיפים לטווח. המאזן כאן מתחיל ב-ledgerFrom ולא בחודש הסגור — הניירות של חודש שנסגר
 // נשארים בו. days — אילו ניירות נספרו בכל יום (לפירוט היומי). כשל בחישוב — בלי ניירות, ונאמר.
 function rangePaperAdjust(from, to) {
-  const empty = { adjust: [], days: {}, count: 0, failed: false, retDays: {}, declDays: {} };
+  const empty = { adjust: [], days: {}, count: 0, failed: false, retDays: {}, declDays: {}, retCuts: {} };
   if (!from || !to || to < ledgerFrom) return empty;
   try {
     const all = papers.filter(p => p && !p.deleted).concat(paperPendingLocal());
@@ -23612,14 +23677,25 @@ function rangePaperAdjust(from, to) {
     // שבו הוא נרשם, כמו ledgerMatrixAdjust: מה שחסר במוצר שהוחזר — ביום ההחזרה; הזיכוי על המוצר שבמקומו — ביום
     // ההחזרה, ונייר מחודש אחר — ביום הנייר (שורת נייר שלא שייכת להחזרה — תמיד ביום הנייר)
     const inR = d => !!d && d >= from && d <= to;
+    // v189: ניירות של אותה שורה מכמה חודשים — כל נייר בחודש שלו (ledgerPartCuts); גם ה"הוחזר" של מה שזוכה בהם
+    const cut = ledgerPartCuts(lg, all);
     const swaps = (lg.swaps || []).filter(s => s.settled || s.accepted).map(s => {
       // v142: כמו dayOf — יום הצילום של נייר שהתאריך שלו לא נקרא היטב נספר כמו יום מודפס
       const rd = String((lg.docDays || {})[s.returnId] || ''), pd = String(((lg.placed || []).find(x => x.id === s.paperId) || {}).docDay || '');
       const bd = s.over ? (pd && pd.slice(0, 7) !== rd.slice(0, 7) ? pd : rd) : pd;
       // v153: המוצר שהוחזר (a) נספר ביום שבו זוכה במקומו — אותו יום כמו בשורת ההחזרה (ledgerReturnLineDays)
-      const ad = (retDays[s.returnId] || {})[s.a] || rd;
+      // v189: החלפה מחודש אחר מזה של שאר השורה — ביום שבו נספרות היחידות שלה
+      const ad = cut.swaps[s.returnId + '|' + s.a + '|' + s.paperId] || (retDays[s.returnId] || {})[s.a] || rd;
       return { a: s.a, b: s.b, q: Number(s.q) || 0, same: !!s.settled, aIn: inR(ad), bIn: inR(bd) };
     }).filter(s => s.aIn || s.bIn);
+    // {returnId: {productKey: [{day, units}]}} — ה"הוחזר" שיוצא משורת ההחזרה לחודש של הנייר שזיכה אותו (receiptRangeData)
+    const retCuts = {};
+    Object.keys(cut.parts).forEach(pk => {
+      const m = /^return:(.*)\|([^|]*)$/.exec(pk);
+      if (!m) return;
+      const list = cut.parts[pk].filter(c => c.units > 0).map(c => ({ day: c.day, units: c.units }));
+      if (list.length) (retCuts[m[1]] = retCuts[m[1]] || {})[m[2]] = list;
+    });
     // v187: "ברמן זיכתה — אין נייר" — היחידות שהתשובה סגרה, לכל החזרה ומוצר, לפי היום שנאמר שברמן זיכתה בו:
     // {returnId: {productKey: [{day, units}]}}. ההחזרה הולכת אחרי הזיכוי שלה (v153) — גם היחידות האלה (receiptRangeData)
     const declDays = {};
@@ -23629,7 +23705,7 @@ function rangePaperAdjust(from, to) {
       const at = list.find(x => x.day === c.day);
       if (at) at.units = Math.round((at.units + c.units) * 1000) / 1000; else list.push({ day: c.day, units: c.units });
     });
-    return { adjust, days, count: seen.size, failed: false, swaps, retDays, declDays };
+    return { adjust, days, count: seen.size, failed: false, swaps, retDays, declDays, retCuts };
   } catch (e) { console.error('range papers failed', e); return { ...empty, failed: true }; }
 }
 function receiptRangeData(from, to) {
@@ -23647,12 +23723,14 @@ function receiptRangeData(from, to) {
   // v187: "ברמן זיכתה — אין נייר" (pp.declDays) — אותו כלל: היחידות שהתשובה סגרה נספרות ביום שנאמר שברמן זיכתה בו, גם
   // ה"הוחזר" שלהן וגם הזיכוי (ledgerMatrixAdjust). רק הן: שאר השורה נשאר ביום שלו (או ביום של הנייר שלו), עם מה שנרשם
   // בו. בלי זה החודש של ההחזרה היה ממשיך לכתוב "חסרו ועדיין לא זוכו", והחודש של הזיכוי — "התקבלו מעבר למה שחויב".
+  // v189: שורה שזוכתה בניירות מכמה חודשים (pp.retCuts, מ-ledgerPartCuts) — אותו כלל לכל נייר: מה שזוכה בנייר מהחודש של
+  // ההחזרה נשאר ביום שלה, מה שזוכה בנייר מחודש אחר — ביום של הנייר; השאר הולך אחרי הנייר המאוחר, כמו עד 188.
   const inT = t => t >= fromT && t <= toT, dayT = d => new Date(d + 'T12:00:00').getTime();
   const q3 = n => Math.round((Number(n) || 0) * 1000) / 1000;
   const rets = [], retMoved = { out: [], in: [] };
   rangeDocsMerged('returns').forEach(r => {
-    const moved = (pp.retDays || {})[r.id], decl = (pp.declDays || {})[r.id], own = inT(effT(r));
-    if (!moved && !decl) { if (own) rets.push(r); return; }
+    const moved = (pp.retDays || {})[r.id], decl = (pp.declDays || {})[r.id], cutR = (pp.retCuts || {})[r.id], own = inT(effT(r));
+    if (!moved && !decl && !cutR) { if (own) rets.push(r); return; }
     const day0 = String(ledgerReturnDay(r) || todayStr());
     const items = [], outUnits = {}, inUnits = {};
     // שורה, או חלק ממנה: ביום של ההחזרה (md ריק), או ביום שבו זוכתה
@@ -23663,6 +23741,8 @@ function receiptRangeData(from, to) {
     };
     const left = {};
     Object.keys(decl || {}).forEach(k => { left[k] = decl[k].map(x => ({ day: x.day, units: x.units })); });
+    // (מה שזוכה בנייר מהחודש של ההחזרה — ביום שלה: day ריק)
+    Object.keys(cutR || {}).forEach(k => { left[k] = (left[k] || []).concat(cutR[k].map(x => ({ day: x.day === day0 ? '' : x.day, units: x.units }))); });
     (Array.isArray(r.items) ? r.items : []).forEach(l => {
       if (!l) return;
       const key = ledgerLineKey(l).key, md = moved && moved[key];
