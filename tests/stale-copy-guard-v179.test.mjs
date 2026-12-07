@@ -176,10 +176,13 @@ test('עותק עדכני: רושם את הגרסה שלו בענן, ורק אז
 });
 
 test('עותק ישן יותר מהגרסה שכבר נפתחה מול הענן: לא מנקה, לא מוריד את המספר, ומציג "יש גרסה חדשה"', async () => {
-  const r = app({ store: { [ROOT + 'config/app']: { latestVersion: 185 } } });
+  // גרסה אחת מעל העותק הזה. (עד v185 היה כתוב כאן 185 — מספר שהיה "עתידי" כשהבדיקה נכתבה ב-179, והפסיק להיות כזה
+  // כשהאפליקציה הגיעה אליו; מעכשיו המספר נגזר מהגרסה של הדף)
+  const NEWER = V + 1;
+  const r = app({ store: { [ROOT + 'config/app']: { latestVersion: NEWER } } });
   r.run('globalThis.pruned = 0; pruneOnLoad = () => { pruned++; };');
   assert.equal(await r.run('startMaintenance()'), false);
-  assert.deepEqual(plain(r, '[copyCurrent, latestVersion, pruned, __commits.length]'), [false, 185, 0, 0]);
+  assert.deepEqual(plain(r, '[copyCurrent, latestVersion, pruned, __commits.length]'), [false, NEWER, 0, 0]);
   assert.match(r.node('minVersionBanner').innerHTML, /יש גרסה חדשה של האפליקציה — <button[^>]*>רענן עכשיו<\/button>/);
   // minAppVersion שהוגדר ביד ממשיך לעבוד כמו קודם
   const manual = app();
