@@ -109,7 +109,8 @@ test('הצילום: הנייר מאושר לבד, השורה במחיר 0.01 ל�
   const open = r.open();
   assert.deepEqual(open.map(i => [i.kind, i.key, i.state]), [['returnedNotCredited', 'code_649', 'problem']]);
   assert.equal(open[0].text, MISSING);
-  assert.equal(open[0].detail, '6 לחמניות כוסמין: הוחזרו 3, זוכו 0. בנייר הזיכוי 99318 מ-4.10 — שורה במחיר אפסי לא נספרה: לחמניות כוסמין ×3 (₪0.01). אם הנהג הביא עוד תעודת זיכוי — צלם אותה בכפתור "צלם נייר מהנהג" למעלה, וזה ייסגר לבד.');
+  assert.equal(open[0].detail, '6 לחמניות כוסמין: הוחזרו 3, זוכו 0. בנייר הזיכוי 99318 מ-4.10 — שורה במחיר אפסי לא נספרה: לחמניות כוסמין ×3 (₪0.01). אם הנהג הביא עוד תעודת זיכוי — צלם אותה בכפתור "צלם נייר מהנהג" למעלה, וזה ייסגר לבד. ברמן כבר זיכתה ואין נייר לצלם? לחץ "ברמן זיכתה — אין נייר".'); // v187: וגם מה עושים כשאין נייר
+  assert.deepEqual(open[0].actions, ['ברמן זיכתה — אין נייר']);
   assert.ok(!r.items().some(i => i.kind === 'unproven' || i.kind === 'swap' || i.kind === 'creditedNotReturned'));
   assert.equal(r.run(`returnStateNow(returns[0])`), 'open');
   assert.deepEqual(r.j('openIssuesList().map(x => [x.state, x.text])'), [['problem', MISSING]], 'בהתראה העליונה');

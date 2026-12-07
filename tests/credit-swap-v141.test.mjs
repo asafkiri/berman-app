@@ -117,7 +117,7 @@ test('חוסר חלקי בתעודת הזיכוי — חוסר מיד: בהתר�
   const open = r.open();
   assert.deepEqual(open.map(i => [i.kind, i.key, i.units, i.state]), [['returnedNotCredited', 'code_451', 2, 'problem']]);
   assert.equal(open[0].text, 'חסר זיכוי על חלה קלועה ברמן ×2 מההחזרה של 3.10 — לבקש זיכוי מהנהג');
-  assert.match(open[0].detail, /^חלה קלועה ברמן: הוחזרו 2, זוכו 0\. אם הנהג הביא עוד תעודת זיכוי — צלם אותה בכפתור "צלם נייר מהנהג" למעלה, וזה ייסגר לבד\.$/);
+  assert.match(open[0].detail, /^חלה קלועה ברמן: הוחזרו 2, זוכו 0\. אם הנהג הביא עוד תעודת זיכוי — צלם אותה בכפתור "צלם נייר מהנהג" למעלה, וזה ייסגר לבד\. ברמן כבר זיכתה ואין נייר לצלם\? לחץ "ברמן זיכתה — אין נייר"\.$/); // v187
   assert.deepEqual(r.j('openIssuesList().map(x => [x.state, x.text])'), [['problem', open[0].text]], 'החוסר בהתראה העליונה');
   assert.match(strip(r.run('openIssuesBannerContentHtml({})')), /דבר אחד לטיפול מול ברמן.*חסר זיכוי על חלה קלועה ברמן ×2/);
   assert.match(r.run('pendingReturnsBannerHtml()'), /bg-rose-600[\s\S]*יש פער בזיכוי בתעודת חזרות/);
