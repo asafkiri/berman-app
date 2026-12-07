@@ -6,7 +6,8 @@
 //   ו-100 ×13 מתקזז כתיקון של ברמן שזוהה לבד (v130; כמו "כן, זה תיקון"). גם כש-141 נקלט כנייר משלוח קטן.
 //   השורה העליונה מראה את הניירות (עד 189 גם הפירוט היומי — שירד ב-190).
 // - סגירת חודש: כפתור רק לחודש מלא שעבר ובתוך המאזן; הכתיבה ל-config/app; המאזן מתחיל ביום שאחרי,
-//   והמרכזת של החודש הסגור לא משתנה; "פתח מחדש" מחזיר את הסגירה הקודמת.
+//   והמרכזת של החודש הסגור לא משתנה; "פתח מחדש" מחזיר את הסגירה הקודמת. מ-192: חוסר פתוח (כאן 1231 ×2) — לפני
+//   הסגירה שאלה עליו (openMonthCloseAsk); הבדיקות כאן עונות "עובר לחודש הבא", שאינו משנה את המרכזת של החודש הסגור.
 // - כרטיס החזרה: בלי "אישור"; נייר שסגר — "זוכתה, אין מה לעשות"; "הכל זוכה במלואו" רק בבדיקה הידנית
 //   ורק לתעודה שעוד לא אומתה.
 // הרצה: node --test tests/month-papers.test.mjs
@@ -101,26 +102,39 @@ function withConfig(r, cfg = {}) {
 const cfg = r => JSON.parse(JSON.stringify(r.context.testCfg));
 const flush = async () => { for (let i = 0; i < 20; i++) await new Promise(res => setImmediate(res)); };
 const ok = async r => { await r.events.get('confirmOk:click')(); await flush(); };
+// v192: חלון השאלה על החוסרים (document.createElement('div') — בבדיקה תמיד אותו צומת); mc — לחיצה על כפתור בו (data-mc)
+const mc = async (r, v, i) => { await r.events.get('new-div:click')({ target: { closest: s => s === '[data-mc]' ? { dataset: { mc: v, ...(i == null ? {} : { i: String(i) }) } } : null } }); await flush(); };
+// סגירה בכפתור: עם חוסרים — "עובר לחודש הבא" על כל אחד ו"סגור"; בלי — "סגור חודש" בחלון האישור, כמו עד 191
+const closeCarry = async (r, day) => { const n = r.run(`ledgerCloseLeaving('${day}').owed.length`); r.run(`closeLedgerMonth('${day}')`);
+  if (!n) return ok(r);
+  for (let i = 0; i < n; i++) await mc(r, 'carry', i);
+  await mc(r, 'save'); };
 
 test('סגירת חודש: רק חודש מלא שעבר; טרנזקציה על config; המאזן ממשיך ביום שאחרי; המרכזת של החודש לא משתנה; פתיחה מחדש', async () => {
   const r = withConfig(app([L.papers.p141, L.papers.p142], { today: '2026-11-03' }));
   const octBefore = r.month('2026-10-01', '2026-10-31');
   const box = from => r.run(`monthCloseHtml(receiptRangeData('${from}', monthLastDay('${from.slice(0, 7)}')))`);
   assert.match(box('2026-10-01'), /data-role="rc-month-close" data-day="2026-10-31"/);
-  assert.match(box('2026-10-01'), /פריט אחד פתוח במאזן ייצא ממנו בסגירה/);
+  // v192: הפריט הפתוח (1231 ×2) הוא חוסר — לפני הסגירה תופיע עליו שאלה (עד 191: "פריט אחד פתוח במאזן ייצא ממנו בסגירה")
+  assert.match(box('2026-10-01'), /יש חוסר פתוח — לפני הסגירה תופיע עליו שאלה: זוכה, או עובר לנובמבר\./);
+  assert.doesNotMatch(box('2026-10-01'), /ייצא/);
   assert.equal(r.run(`monthCloseHtml(receiptRangeData('2026-11-01', '2026-11-30'))`), '', 'החודש הנוכחי — לא');
   assert.equal(r.run(`monthCloseHtml(receiptRangeData('2026-10-01', '2026-10-20'))`), '', 'חלק מחודש — לא');
   assert.equal(r.run(`monthCloseHtml(receiptRangeData('2026-08-01', '2026-08-31'))`), '', 'לפני תחילת המאזן — לא');
   r.run(`closeLedgerMonth('2026-10-31')`);
-  assert.match(r.node('confirmMsg').textContent, /המאזן ימשיך מ-.*פריט אחד פתוח ייצא/);
+  assert.equal(r.node('new-div').id, 'monthCloseOverlay', 'v192: השאלה על החוסר — במקום חלון האישור');
+  assert.match(r.node('new-div').innerHTML, /המאזן ימשיך מ-1\.11\.2026\. יש חוסר פתוח/);
   assert.equal(r.context.testWrites.length, 0, 'כלום לפני האישור');
-  await ok(r);
-  const w = r.context.testWrites.at(-1);
-  assert.deepEqual([w.op, w.mode, w.day, w.expect], ['ledger-close', 'close', '2026-10-31', '']);
-  assert.deepEqual([cfg(r).ledgerClosedThrough, cfg(r).ledgerClosedHistory], ['2026-10-31', []]);
+  await mc(r, 'carry', 0);
+  assert.equal(r.context.testWrites.length, 0, 'תשובה — עוד לא סגירה');
+  await mc(r, 'save');
+  const w = JSON.parse(JSON.stringify(r.context.testWrites.at(-1))); // (נוצר בתוך ה-vm — עותק רגיל, כדי להשוות כאן)
+  assert.deepEqual([w.op, w.mode, w.day, w.expect, w.carry], ['ledger-close', 'close', '2026-10-31', '', [{ key: 'code_1231', from: '2026-09-01' }]]);
+  assert.deepEqual([cfg(r).ledgerClosedThrough, cfg(r).ledgerClosedHistory, cfg(r).ledgerCarried], ['2026-10-31', [], [{ key: 'code_1231', from: '2026-09-01', through: '2026-10-31' }]]);
   assert.equal(r.run('ledgerClosedThrough'), '2026-10-31');
   assert.equal(r.run('currentLedger().start'), '2026-11-01');
-  assert.equal(r.run('currentLedger().count'), 0, 'הפריטים של אוקטובר יצאו מהמאזן');
+  assert.deepEqual(JSON.parse(r.run(`JSON.stringify(currentLedger().items.map(i => [i.kind, i.state, i.units]))`)), [['carriedShort', 'problem', 2]],
+    'הפריטים של אוקטובר יצאו מהמאזן — חוץ מהחוסר, שעבר לנובמבר');
   assert.deepEqual(r.month('2026-10-01', '2026-10-31'), octBefore, 'המרכזת של אוקטובר — עם הניירות שלו, כמו שהושוותה');
   assert.match(box('2026-10-01'), /נסגר מול החשבונית ✓[\s\S]*data-role="rc-month-reopen" data-day="2026-10-31"/);
   // הקליטה של 4.10 שהניירות סגרו — נשארת סגורה אחרי סגירת החודש (הסטטוס מהמאזן המלא)
@@ -131,22 +145,32 @@ test('סגירת חודש: רק חודש מלא שעבר; טרנזקציה על 
   r.run(`reopenLedgerMonth('2026-10-31')`);
   await ok(r);
   assert.equal(cfg(r).ledgerClosedThrough, '');
+  assert.deepEqual(cfg(r).ledgerCarried, [], 'מה שעבר בסגירה שנפתחה — נמחק');
   assert.equal(r.run('ledgerClosedThrough'), '');
   assert.equal(r.run('currentLedger().count'), 1, 'הפריט חזר (1231 ×2)');
+  assert.deepEqual(JSON.parse(r.run(`JSON.stringify(currentLedger().items.filter(i => i.state === 'problem').map(i => i.kind))`)), ['chargedTwice'], 'כמו שהיה לפני הסגירה');
 });
 
 test('סגירות אחת אחרי השנייה, ופתיחה מחדש חוזרת לאחרונה שלפניה — גם כמה פעמים', async () => {
   const r = withConfig(app([], { today: '2026-12-02' }), { ledgerClosedThrough: '2026-09-30' });
   r.run(`ledgerClosedThrough = '2026-09-30';`);
   const step = async code => { r.run(code); await ok(r); };
-  await step(`closeLedgerMonth('2026-10-31')`);
-  await step(`closeLedgerMonth('2026-11-30')`);
+  // v192: באוקטובר שלושה חוסרים (344 ×2 ו-238 ×1 מההחזרה של 4.10, 233 ×1 בקליטה של 4.10) — עוברים לנובמבר, ובסגירת
+  // נובמבר נשאלים שוב ועוברים לדצמבר; כל סגירה זוכרת את שלה, ו"פתח מחדש" חוזר גם אליהן
+  const carried = () => cfg(r).ledgerCarried.map(e => e.key + '>' + e.through).sort();
+  const three = ['code_233', 'code_238', 'code_344'];
+  await closeCarry(r, '2026-10-31');
+  assert.deepEqual(carried(), three.map(k => k + '>2026-10-31'));
+  await closeCarry(r, '2026-11-30');
   assert.deepEqual([cfg(r).ledgerClosedThrough, cfg(r).ledgerClosedHistory], ['2026-11-30', ['2026-09-30', '2026-10-31']]);
+  assert.deepEqual(carried(), three.map(k => k + '>2026-10-31').concat(three.map(k => k + '>2026-11-30')).sort());
+  assert.ok(cfg(r).ledgerCarried.every(e => e.from === '2026-10-01'), 'פתוחים מאז תחילת המאזן החי בסגירה הראשונה');
   await step(`reopenLedgerMonth('2026-11-30')`);
   assert.equal(r.run('ledgerClosedThrough'), '2026-10-31');
+  assert.deepEqual(carried(), three.map(k => k + '>2026-10-31'));
   assert.match(r.run(`monthCloseHtml(receiptRangeData('2026-10-01', '2026-10-31'))`), /data-role="rc-month-reopen"/);
   await step(`reopenLedgerMonth('2026-10-31')`);
-  assert.deepEqual([cfg(r).ledgerClosedThrough, cfg(r).ledgerClosedHistory], ['2026-09-30', []], 'ספטמבר נשאר סגור');
+  assert.deepEqual([cfg(r).ledgerClosedThrough, cfg(r).ledgerClosedHistory, cfg(r).ledgerCarried], ['2026-09-30', [], []], 'ספטמבר נשאר סגור');
 });
 
 test('סגירה ישנה (טלפון אחר כבר סגר חודש מאוחר יותר) לא כותבת אחורה; ניסיון חוזר של סגירה שנשמרה — בלי כתיבה', async () => {
@@ -255,8 +279,10 @@ test('החזרה שנייר סגר נשארת סגורה אחרי סגירת ה�
   r.run(`openReturnUnsendConfirm('ret_t1')`);
   assert.ok(r.toasts.some(t => /כבר זיכה את התעודה הזאת בנייר/.test(t)));
   assert.match(r.run('pendingReturnsBannerHtml()'), /יש 2 תעודות חזרות/, 'רק שתי הפתוחות');
-  r.run(`closeLedgerMonth('2026-10-31')`); await ok(r);
+  // v192: שתי ההחזרות שעוד ממתינות לתעודת זיכוי — נשאלות, ועוברות לנובמבר
+  await closeCarry(r, '2026-10-31');
   assert.equal(r.run('ledgerClosedThrough'), '2026-10-31');
+  assert.deepEqual(cfg(r).ledgerCarried.map(e => e.key).sort(), ['code_233', 'code_238']);
   assert.equal(r.run(`returnStateNow(returns[0])`), 'done');
   assert.match(r.run('retVerifyRowHtml(returns[0])'), /ההחזרה זוכתה\. אין מה לעשות/);
   assert.match(r.run('pendingReturnsBannerHtml()'), /יש 2 תעודות חזרות/, 'לא חוזרת לבאנר');

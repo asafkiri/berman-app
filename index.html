@@ -897,7 +897,7 @@ let sharedReceiptScanToken = null;
 
 let receivingDigitsMissTimer = null;
 let receivingDigitsMissNotified = '';
-const APP_VERSION = '191'; // "דברים לטיפול מול ברמן" אחרי סגירת חודש: קליטה מחודש שנסגר מול החשבונית לא חוזרת לתיבה האדומה (עד 190 חזרה לפי הרישום שלה, גם כשנייר כבר סגר אותה — "5 דברים לטיפול" אחרי "סגור את נובמבר")
+const APP_VERSION = '192'; // סגירת חודש עם חוסר פתוח: שאלה על כל חוסר — "זוכה" (נרשם שברמן זיכתה בחשבונית של החודש) או "עובר לחודש הבא" (נשאר במאזן ובתיבה האדומה עם "עבר מ<החודש>"). עד 191 הסגירה הוציאה אותו בלי שאלה
 // מאותחל לפני ההתחברות: גם נפילה מיידית לעבודה מקומית יכולה לצייר את המסך.
 let ledgerLoadingSources = null;
 let ledgerFailedSources = new Set();
@@ -1686,6 +1686,7 @@ function startListeners() {
     ledgerFrom = dayOk(d.ledgerFrom) ? d.ledgerFrom : LEDGER_FROM_DEFAULT;
     ledgerClosedThrough = dayOk(d.ledgerClosedThrough) ? d.ledgerClosedThrough : '';
     ledgerClosedHistory = (Array.isArray(d.ledgerClosedHistory) ? d.ledgerClosedHistory : []).filter(dayOk);
+    ledgerCarried = ledgerCarriedClean(d.ledgerCarried); // v192
     minAppVersion = Number(d.minAppVersion) || 0;
     // v179: גרסה חדשה יותר נפתחה במכשיר אחר בזמן שהדף הזה פתוח — הוא כבר לא העותק העדכני
     latestVersion = Math.max(latestVersion, Number(d.latestVersion) || 0);
@@ -17322,6 +17323,14 @@ function paperLedger(opts) {
   });
   // gap0 — מה שהנייר חייב/זיכה כפי שמודפס (gap משתנה אחר כך מול "כן, זה תיקון" ו"מקבל את ההחלפה"; המרכזת צריכה את המודפס)
   loose.forEach(x => push(x.k, { type: 'paper', id: x.p.id, day: String(x.p.docDay), gap: x.sign * x.q, gap0: x.sign * x.q, kind: x.p.kind, papers: [x.p.id] }));
+  // v192: חוסר שעבר לחודש הבא בסגירת החודש (ledgerCarriedParts) — החלקים של המוצר מהחודש שנסגר, כפי שהמאזן המלא רואה אותם
+  // עכשיו (of — התעודה או הנייר שהם שלו). רק מלפני תחילת המאזן הזה: מה שבתוכו כבר כאן בעצמו. הם לא נייר ולא תעודה של
+  // התקופה — שום שיוך, החלפה או תיקון לא נשען עליהם; הם רק במאזן של המוצר.
+  (opts.carried || []).forEach(c => {
+    if (!c || !c.key || !(String(c.day || '') < start) || !Number(c.gap)) return;
+    note(c.key, c.name || '', c.code || '');
+    push(c.key, { type: 'carried', of: c.of, id: c.id, day: String(c.day), gap: Number(c.gap), from: c.from || '', wait: !!c.wait, papers: [] });
+  });
   // v130: תיקון של ברמן מזוהה לבד — שורת חיוב n על X שלא הגיעה, ובאותו יום נייר זיכוי סמוך (נומרטור ±3) שהוא
   // משלים (הנייר הראשי של ההחזרה לא צולם) וזיכה n על Y שכבר זוכה ברישום — כאילו ענו "כן, זה תיקון" (בלי שאלה).
   // רק זוג חד-משמעי: לשורת החיוב מועמדת אחת, ושורת הזיכוי מתאימה רק לה. אחרת — לא מנחשים: החיוב נשאר
@@ -17663,20 +17672,29 @@ function paperLedger(opts) {
     });
     return m;
   };
+  // v192: גם על חוסר בקליטה (standsFor.receiptId) ועל נייר חיוב שאין לו קליטה (standsFor.paperId): "זוכה" בסגירת החודש, ו"ברמן
+  // זיכתה — אין נייר" על חוסר שעבר לחודש הבא. אותם כללים בדיוק; declCredits — עם receiptId / paperId במקום returnId.
   declared.filter(p => p.declare === 'credited').sort((a, b) => (Number(a.timestamp) || 0) - (Number(b.timestamp) || 0) || String(a.id).localeCompare(String(b.id))).forEach(p => {
-    const rid = p.standsFor && p.standsFor.returnId;
-    if (!rid || !byId.has('return:' + rid)) { states[p.id] = rid && retsAll.some(rt => rt.id === rid && ledgerReturnDay(rt) < start) ? 'outside' : 'superseded'; return; }
+    const sf = p.standsFor || {};
+    const tt = sf.returnId ? 'return' : sf.receiptId ? 'receipt' : sf.paperId ? 'paper' : null, rid = sf.returnId || sf.receiptId || sf.paperId;
+    const here = tt === 'paper' ? Object.keys(gaps).some(k => gaps[k].some(x => x.type === 'paper' && x.id === rid)) : !!(tt && byId.has(tt + ':' + rid));
+    if (!here) {
+      const before = tt === 'return' ? retsAll.some(rt => rt.id === rid && ledgerReturnDay(rt) < start)
+        : tt === 'receipt' ? recsAll.some(rc => rc.id === rid && storedReceiptDate(rc) < start)
+        : tt === 'paper' ? papers.some(q => q.id === rid && String(q.docDay || '') < start) : false;
+      states[p.id] = before ? 'outside' : 'superseded'; return;
+    }
     let used = 0;
     (Array.isArray(p.rows) ? p.rows : []).filter(Boolean).forEach(r => {
       const k = paperRowKey(r).key, q = r3(r.qty), parts = gaps[k] || [];
-      const own = parts.find(x => x.type === 'return' && x.id === rid);
+      const own = parts.find(x => x.type === tt && x.id === rid && (tt !== 'paper' || x.gap > 0));
       if (!own || !(q > 0)) return;
       const expl = openSwapParts(k, parts), rest = x => r3(x.gap - (expl.get(x) || 0));
       const u = r3(Math.min(q, rest(own), parts.reduce((a, x) => a + rest(x), 0)));
       if (!(u > 0)) return;
       own.gap = r3(own.gap - u); own.declared = r3((own.declared || 0) + u);
       if ((own.papers || []).indexOf(p.id) === -1) own.papers = (own.papers || []).concat([p.id]);
-      declCredits.push({ id: p.id, key: k, units: u, day: String(p.docDay || ''), returnId: rid });
+      declCredits.push({ id: p.id, key: k, units: u, day: String(p.docDay || ''), ...(tt === 'return' ? { returnId: rid } : tt === 'receipt' ? { receiptId: rid } : { paperId: rid }) });
       used = r3(used + u);
     });
     if (!used) states[p.id] = 'superseded';
@@ -17709,10 +17727,11 @@ function paperLedger(opts) {
     if (!rnet) return;
     const sign = rnet > 0 ? 1 : -1;
     let left = Math.abs(rnet);
-    parts.filter(x => rest(x) * sign > 0).sort((a, b) => String(b.day).localeCompare(String(a.day))).forEach(x => {
+    // v192: חלק שעבר מחודש שנסגר מקזז (גם עודף בקליטה אחרת של אותו חודש), אבל עודף שלו לבדו אינו פריט — רק חוסר עובר
+    parts.filter(x => rest(x) * sign > 0 && !(sign < 0 && x.type === 'carried')).sort((a, b) => String(b.day).localeCompare(String(a.day))).forEach(x => {
       if (left <= 0) return;
       const units = Math.min(left, Math.abs(rest(x))); left -= units;
-      items.push(ledgerClassify(k, x, units, sign, { recs, rets, base, docOf, mainOf, placed, gaps, asOf, papers, pendingRets, unsureDays }));
+      items.push(ledgerClassify(k, x, units, sign, { recs, recsAll, rets, base, docOf, mainOf, placed, gaps, asOf, papers, pendingRets, unsureDays }));
     });
   });
   // ===== v182: עודף זיכוי שאין מה לבדוק בו ואין מה לבקש עליו — לידיעה, לא לטיפול =====
@@ -17763,7 +17782,9 @@ function paperLedger(opts) {
   // אותה החזרה — פריט אחד: "חסרים בתעודת הזיכוי …" או "ממתינה לתעודת זיכוי", עם רשימת המוצרים
   const grouped = [], groupAt = {};
   items.forEach(it => {
-    const g = (it.kind === 'returnedNotCredited' || it.kind === 'returnNotCreditedYet') && it.part && it.part.type === 'return' ? it.kind + '|' + it.state + '||' + it.part.id : null;
+    // v192: וחוסר שעבר לחודש הבא — פריט אחד לכל תעודה (או נייר) שהוא שלה
+    const g = (it.kind === 'returnedNotCredited' || it.kind === 'returnNotCreditedYet') && it.part && it.part.type === 'return' ? it.kind + '|' + it.state + '||' + it.part.id
+      : it.kind === 'carriedShort' && it.part ? it.kind + '|' + it.state + '||' + it.part.of + ':' + it.part.id : null;
     if (!g) { grouped.push(it); return; }
     if (groupAt[g] == null) { groupAt[g] = grouped.length; grouped.push({ ...it, id: g, keys: [{ key: it.key, units: it.units }] }); }
     else grouped[groupAt[g]].keys.push({ key: it.key, units: it.units });
@@ -17981,8 +18002,14 @@ function ledgerSwapPrice(a, b, days) {
   } catch (e) { return 'unknown'; }
 }
 function ledgerClassify(k, x, units, sign, c) {
-  const base = { id: k + '|' + x.type + '|' + x.id, key: k, units, part: x };
+  const base = { id: k + '|' + x.type + '|' + (x.type === 'carried' ? x.of + ':' : '') + x.id, key: k, units, part: x };
   if (sign > 0) {
+    // v192: חוסר שעבר לחודש הבא בסגירת החודש — לטיפול. החזרה שעוד לא הגיע לה שום נייר זיכוי — ממתינה, כמו כל החזרה
+    if (x.type === 'carried') {
+      // המשלוחים מאז ההחזרה — מכל הקליטות (recsAll): גם אלה שבסוף החודש שנסגר, לפני תחילת המאזן החי
+      const late = !x.wait || ledgerDeliveriesSince(c.recsAll || c.recs, x.day, c.asOf) >= LEDGER_RETURN_CREDIT_DELIVERIES;
+      return { ...base, kind: 'carriedShort', state: late ? 'problem' : 'pending' };
+    }
     if (x.type === 'receipt') {
       // העודף בקליטה קודמת של אותו מוצר כבר חויב בנייר נפרד, בכמות הזו לפחות — זה חיוב כפול
       const twice = (c.gaps[k] || []).some(o => o.type === 'receipt' && o.id !== x.id && o.day <= x.day && o.day >= ledgerAddDays(x.day, -7) && o.charge >= units);
@@ -18104,6 +18131,17 @@ function ledgerItemText(it, lg, papers) {
       return { text: 'חויבת פעמיים על ' + q(it.key, it.units) + ' — לבקש זיכוי מהנהג',
         detail: 'העודף מהקליטה של ' + ledgerDayShort(prev && prev.day) + ' כבר חויב ב' + paperLabel(prevPaper) + ', ובתעודה של ' + d + ' חויבו שוב: חויבו ' + mtxQty(x.billed) + ', נספרו ' + mtxQty(x.received) + '.' + LEDGER_PHOTO_HINT,
         actions: [] };
+    }
+    // v192: חוסר שעבר לחודש הבא בסגירת החודש (ledgerCarriedParts) — אותו משפט כמו בחודש שלו, עם "עבר מ<החודש>"
+    case 'carriedShort': {
+      const from = 'עבר מ' + ledgerMonthName(x.day) + ': ';
+      const wait = it.state === 'pending';
+      const what = x.of === 'receipt' ? 'חוסר בקליטה של ' + d + ': ' + list
+        : x.of === 'return' ? (wait ? 'ההחזרה מ-' + d + ' (' + list + ') — ממתינה לתעודת זיכוי' : 'חסר זיכוי על ' + list + ' מההחזרה של ' + d)
+        : x.of === 'paper' ? paperLabel(P(x.id)) + ' מחייב ' + list + ' שלא קיבלת' : list;
+      return { text: from + what + (wait ? '' : ' — לבקש זיכוי מהנהג'),
+        detail: 'בסגירת החודש מול החשבונית נרשם שהזיכוי עוד לא הגיע, ושהוא עובר לחודש הבא.' + ' כשיגיע נייר זיכוי — צלם אותו בכפתור "צלם נייר מהנהג" למעלה, וזה ייסגר לבד. ' + LEDGER_CREDITED_HINT,
+        actions: [{ role: 'ledger-credited', label: LEDGER_CREDITED_LABEL }] };
     }
     case 'returnedNotCredited': {
       // v141: חוסר — מתחיל ב"חסר זיכוי", עם כמה הוחזר וכמה זוכה בכל מוצר (חוסר חלקי בתעודת הזיכוי — מיד, לא "ממתין")
@@ -18238,6 +18276,7 @@ let papers = [];
 let ledgerFrom = LEDGER_FROM_DEFAULT;   // config/app.ledgerFrom
 let ledgerClosedThrough = '';           // config/app.ledgerClosedThrough — חודש שנסגר מול החשבונית
 let ledgerClosedHistory = [];           // v128: config/app.ledgerClosedHistory — הסגירות שלפניה ("פתח מחדש" חוזר לאחרונה)
+let ledgerCarried = [];                 // v192: config/app.ledgerCarried — חוסרים שעברו לחודש הבא בסגירה (ledgerCarriedActive)
 let minAppVersion = 0;                  // config/app.minAppVersion — גרסה ישנה יותר מבקשת רענון
 let ledgerCache = null;
 let ledgerFullCache = null;               // v128: fullLedger()
@@ -18278,8 +18317,73 @@ function currentLedgerStart() {
 }
 function currentLedger() {
   // מצבת מחיקה (נייר שנמחק לסל) אינה נייר — לא נספרת ולא מסתירה צילום חדש באותו מספר
-  if (!ledgerCache) ledgerCache = paperLedger({ recs: receipts, rets: returns, papers: papers.filter(p => p && !p.deleted).concat(paperPendingLocal()), from: currentLedgerStart(), closedThrough: ledgerClosedThrough, asOf: todayStr(), ...ledgerPre(ledgerLiveStart()) });
+  // v192: וחוסר שעבר לחודש הבא בסגירה (ledgerCarriedParts) — נשאר במאזן החי
+  if (!ledgerCache) { const live = ledgerLiveStart(); ledgerCache = paperLedger({ recs: receipts, rets: returns, papers: papers.filter(p => p && !p.deleted).concat(paperPendingLocal()), from: currentLedgerStart(), closedThrough: ledgerClosedThrough, asOf: todayStr(), ...ledgerPre(live), carried: ledgerCarriedParts(live) }); }
   return ledgerCache;
+}
+// ===== v192: חוסר שעבר לחודש הבא בסגירת החודש =====
+// 7.12.2026, בעל העסק, אחרי 191 (קליטה מחודש שנסגר לא חוזרת לתיבה האדומה): "רגע אז אם יהיה חוסר אמתי? … מזה אומר סגרנו?
+// שזיכו אתנו על החוסר לא? … יש חוסר פתוח — האם זיכו? או להעביר את הזיכוי שמגיע לחודש הבא?". עד 191 הסגירה הוציאה מהמאזן
+// כל מה שהיה פתוח בחודש, והחלון רק מנה כמה פריטים ייצאו. מעכשיו כל חוסר שהסגירה מוציאה — ברמן חייבת עליו זיכוי — נשאל לפני
+// הסגירה (openMonthCloseAsk): "זוכה" — ברמן זיכתה בחשבונית של החודש (תשובה "ברמן זיכתה — אין נייר" מהיום האחרון של החודש,
+// ולכן היא נספרת במרכזת שלו, כמו נייר זיכוי מאותו יום); "עובר לחודש הבא" — החודש נסגר, והחוסר נשאר במאזן ובתיבה האדומה,
+// עם "עבר מ<החודש>", עד שמגיע נייר זיכוי או שעונים עליו "ברמן זיכתה — אין נייר".
+// config/app.ledgerCarried — [{ key, from, through }]: המוצר, מאיזה יום הוא נשאר פתוח, ובאיזו סגירה (ledgerClosedThrough)
+// זה נאמר. בתוקף רק מה שנאמר בסגירה הנוכחית: בסגירה הבאה נשאלים שוב על מה שעוד פתוח, ו"פתח מחדש" חוזר לסגירה שלפניה
+// ולמה שעבר בה.
+function ledgerCarriedClean(v) {
+  const ok = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
+  return (Array.isArray(v) ? v : []).filter(e => e && typeof e.key === 'string' && e.key && ok(e.from) && ok(e.through)).map(e => ({ key: e.key, from: e.from, through: e.through }));
+}
+function ledgerCarriedActive() {
+  if (!ledgerClosedThrough) return [];
+  const out = [], at = {};
+  ledgerCarried.forEach(e => {
+    if (!e || e.through !== ledgerClosedThrough) return;
+    if (at[e.key] == null) { at[e.key] = out.length; out.push({ key: e.key, from: e.from }); }
+    else if (e.from < out[at[e.key]].from) out[at[e.key]].from = e.from;
+  });
+  return out;
+}
+// המאזן החי מקבל, לכל מוצר שעבר, את החלקים שלו מאותם ימים — כפי שהמאזן המלא רואה אותם עכשיו: אחרי כל נייר (גם מהחודש
+// החדש) ואחרי כל תשובה. כך המוצר נשאר כמו שהיה לפני הסגירה: עודף בקליטה אחרת של אותו חודש עדיין מקזז, זיכוי שהגיע אחר כך
+// סוגר (נייר ששויך לתעודה — כאן; נייר בלי שיוך — מתקזז מולו במאזן החי), וזיכוי חלקי מקטין. החלק של החלפה פתוחה (ברמן זיכתה
+// מוצר אחר במקומו) אינו חוסר ולא עובר — ההחלפה נשארה בחודש שנסגר. wait — החזרה שעוד לא הגיע לה שום נייר זיכוי: ממתינה,
+// כמו כל החזרה (4 ביקורים של הנהג).
+function ledgerCarriedParts(liveStart) {
+  const act = ledgerCarriedActive();
+  if (!act.length || !liveStart || !(liveStart > ledgerFrom)) return [];
+  const full = fullLedger(), r3 = n => Math.round((Number(n) || 0) * 1000) / 1000, out = [];
+  const open = (full.swaps || []).filter(s => s && !s.accepted && !s.settled);
+  act.forEach(e => {
+    const pr = full.products && full.products[e.key];
+    if (!pr) return;
+    (pr.parts || []).forEach(x => {
+      const day = String((x && x.day) || '');
+      if (!x || !(day >= e.from && day <= ledgerClosedThrough && day < liveStart)) return;
+      const sw = open.reduce((a, s) => a + (s.a === e.key && x.type === 'return' && x.id === s.returnId && x.gap > 0 ? Number(s.q) || 0 : 0)
+        - (s.b === e.key && x.gap < 0 && (s.over ? x.type === 'return' && x.id === s.returnId : x.type === 'paper' && x.id === s.paperId) ? Number(s.q) || 0 : 0), 0);
+      const gap = r3(x.gap - sw);
+      if (!gap) return;
+      out.push({ key: e.key, name: pr.name, code: pr.code, of: x.type, id: x.id, day, gap, from: e.from, wait: x.type === 'return' && !x.paperMode && !x.verifiedShort });
+    });
+  });
+  return out;
+}
+// "עבר מאוקטובר" — שם החודש בלבד
+function ledgerMonthName(day) {
+  const s = String(day || '');
+  if (!/^\d{4}-\d{2}/.test(s)) return 'החודש הקודם';
+  const [y, m] = s.split('-').map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString('he-IL', { month: 'long' });
+}
+// התעודות שיש בהן חוסר שעבר ועוד פתוח במאזן החי — הכרטיס שלהן בהיסטוריה לא "נסגר עם החודש" (ledgerDocStatus)
+let ledgerCarriedDocMemo = null;
+function ledgerCarriedDocIds() {
+  if (!ledgerCarriedActive().length) return new Set();
+  let lg; try { lg = currentLedger(); } catch (e) { return new Set(); }
+  if (!ledgerCarriedDocMemo || ledgerCarriedDocMemo.lg !== lg) ledgerCarriedDocMemo = { lg, ids: new Set((lg.items || []).filter(it => it.kind === 'carriedShort' && it.part).map(it => it.part.id)) };
+  return ledgerCarriedDocMemo.ids;
 }
 // v184: מה שהמאזן החי צריך לדעת על מה שלפניו (paperLedger, opts.pre ו-opts.knownFrom): הניירות כפי שהמאזן המלא שיבץ
 // אותם (fullLedger, שמור — אותו חישוב משמש גם את הכרטיסים), ומאיזה יום הם ידועים (תחילת המאזן המלא). גם ל"מה תעשה
@@ -20562,8 +20666,12 @@ function ledgerDeclarationText(p, lg) {
     // אחרי סגירת החודש של ההחזרה היא (ואולי המוצר) כבר לא במאזן החי: השם מהמאגר, והיום מההחזרה עצמה
     const pn = k => { if (lg.products[k] && lg.products[k].name) return lg.products[k].name; const pr = products.find(x => x && x.id === k); return (pr && pr.name) || nm(k); };
     const rday = id => { if (day(id)) return day(id); const rt = returns.find(x => x && x.id === id); return rt ? ' מ-' + ledgerDayShort(ledgerReturnDay(rt)) : ''; };
-    return 'אישרת: ברמן זיכתה על ' + rows.map(r => pn(paperRowKey(r).key) + ' ×' + mtxQty(r.qty)).join(', ') + ' בלי נייר' +
-      (p.standsFor && p.standsFor.returnId ? ' (ההחזרה' + rday(p.standsFor.returnId) + ')' : '') + ' — נספר ב-' + ledgerDayShort(p.docDay) +
+    // v192: גם על חוסר בקליטה ועל נייר חיוב (חוסר שעבר לחודש הבא, או "זוכה" בסגירת החודש)
+    const sf = p.standsFor || {};
+    const rcDay = id => { const rc = receipts.find(x => x && x.id === id); return rc ? ' של ' + ledgerDayShort(storedReceiptDate(rc)) : ''; };
+    const src = sf.returnId ? ' (ההחזרה' + rday(sf.returnId) + ')' : sf.receiptId ? ' (החוסר בקליטה' + rcDay(sf.receiptId) + ')' : sf.paperId ? ' (' + paperLabel((paperFind(sf.paperId) || {}).paper) + ')' : '';
+    return (p.atClose ? 'בסגירת ' + ledgerMonthName(p.atClose) + ' אישרת' : 'אישרת') + ': ברמן זיכתה על ' + rows.map(r => pn(paperRowKey(r).key) + ' ×' + mtxQty(r.qty)).join(', ') + ' בלי נייר' +
+      src + ' — נספר ב-' + ledgerDayShort(p.docDay) +
       (lg.states[p.id] === 'counted' && used < all ? ' · רק ' + mtxQty(used) + ' יח׳ לפי התשובה, השאר כבר בנייר שצולם' : '');
   }
   if (p.declare === 'ack-offset') {
@@ -20610,9 +20718,32 @@ function ledgerCreditedItem(itemId) {
   let lg = null, it = null;
   try { lg = currentLedger(); it = lg.items.find(x => x.id === itemId) || null; } catch (e) {}
   if (!it && itemId) { try { const f = fullLedger(), x = f.items.find(i => i.id === itemId); if (x) { lg = f; it = x; } } catch (e) {} }
-  if (!it || it.kind !== 'returnedNotCredited' || it.waitPaper || !it.part || it.part.type !== 'return' || !it.part.paperMode) return null;
+  // v192: וגם חוסר שעבר לחודש הבא (carriedShort) — בקליטה, בהחזרה, או בנייר חיוב שאין לו קליטה
+  const carried = !!(it && it.kind === 'carriedShort' && it.part && ['receipt', 'return', 'paper'].indexOf(it.part.of) !== -1 && it.part.id);
+  if (!it || (!carried && (it.kind !== 'returnedNotCredited' || it.waitPaper || !it.part || it.part.type !== 'return' || !it.part.paperMode))) return null;
   const keys = (it.keys || [{ key: it.key, units: it.units }]).filter(z => z && z.key && Number(z.units) > 0);
-  return keys.length ? { lg, it, keys } : null;
+  // min — התאריך הראשון שאפשר לומר שברמן זיכתה בו: יום התעודה. בחוסר שעבר — היום שאחרי החודש שנסגר: בסגירה נאמר שעד אז
+  // לא זוכה, וזיכוי מיום שבחודש הסגור היה משנה את המרכזת שלו
+  const day = String(it.part.day || ''), live = carried ? ledgerLiveStart() : '';
+  return keys.length ? { lg, it, keys, of: carried ? it.part.of : 'return', id: it.part.id, day, min: live > day ? live : day } : null;
+}
+// v192: "מההחזרה של 28.10" / "מהחוסר בקליטה של 5.10" / "מנייר החיוב … " — מאיפה החוסר, לחלון האישור
+function ledgerCreditedSource(of, id, day) {
+  if (of === 'receipt') return 'מהחוסר בקליטה של ' + ledgerDayShort(day);
+  if (of === 'paper') { const f = paperFind(id); return 'מ' + paperLabel(f && f.paper); }
+  return 'מההחזרה של ' + ledgerDayShort(day);
+}
+function ledgerCreditedStandsFor(of, id) { return of === 'receipt' ? { receiptId: id } : of === 'paper' ? { paperId: id } : { returnId: id }; }
+// השורות של התשובה — מוצר וכמות לכל אחד (keys: [{ key, units }]), כמו שורות של נייר זיכוי
+function ledgerCreditedRows(keys) {
+  return keys.map((z, i) => { const prod = products.find(p => p.id === z.key); return { line: i + 1, itemCode: prod ? productCode(prod) : '', productId: z.key, qty: z.units, ...(prod ? {} : { description: String(z.key).replace(/^n:/, '') }) }; });
+}
+// המזהה קבוע לתעודה ולמוצרים (v187). להחזרה — בדיוק כמו ב-187; לקליטה ולנייר — עם הסוג לפניו
+function ledgerCreditedId(of, id, keys) {
+  const base = 'decl_cred_' + ledgerShortHash((of === 'return' ? '' : of + ':') + id + '|' + keys.slice().sort().join('|'));
+  let out = base;
+  for (let n = 2; papers.some(p => p && !p.deleted && p.id === out); n++) out = base + '_' + n;
+  return out;
 }
 function ledgerCreditedRedraw() {
   ledgerInvalidate(); refreshLedgerBar();
@@ -20630,7 +20761,8 @@ function openLedgerCredited(itemId) {
   const lg = f.lg, nm = k => (lg.products[k] && lg.products[k].name) || String(k || '').replace(/^code_/, '');
   const label = z => nm(z.key) + ' ×' + mtxQty(z.units);
   const many = f.keys.length > 1;
-  const retDay = String(f.it.part.day || ''), today = todayStr();
+  const retDay = f.min, today = todayStr(); // v192: בחוסר שעבר — לא לפני היום שאחרי החודש שנסגר
+  const src = ledgerCreditedSource(f.of, f.id, f.day); // v192: גם חוסר בקליטה, ונייר חיוב
   const old = document.getElementById('ledgerCreditedOverlay'); if (old) old.remove();
   const ov = document.createElement('div');
   ov.id = 'ledgerCreditedOverlay';
@@ -20639,9 +20771,9 @@ function openLedgerCredited(itemId) {
   ov.innerHTML = '<div class="bg-white w-full max-w-sm rounded-2xl p-4 shadow-2xl">' +
     '<div id="ledgerCreditedTitle" class="font-black text-slate-800 text-lg mb-1"><i class="fa-solid fa-circle-check text-emerald-600" aria-hidden="true"></i> ' + htmlEscape(LEDGER_CREDITED_LABEL) + '</div>' +
     (many
-      ? '<div class="text-sm text-slate-700 font-bold leading-snug mb-2">על מה ברמן זיכתה, מההחזרה של ' + htmlEscape(ledgerDayShort(retDay)) + ', בלי נייר זיכוי?</div>' +
+      ? '<div class="text-sm text-slate-700 font-bold leading-snug mb-2">על מה ברמן זיכתה, ' + htmlEscape(src) + ', בלי נייר זיכוי?</div>' +
         '<div class="mb-3 border border-slate-200 rounded-xl">' + f.keys.map(z => '<label class="flex items-center gap-3 px-3 min-h-[44px] text-sm font-black text-slate-800 border-b border-slate-100 last:border-0"><input type="checkbox" data-lc-key="' + htmlEscape(z.key) + '" checked class="w-5 h-5 shrink-0 accent-emerald-600"><span class="min-w-0">' + htmlEscape(label(z)) + '</span></label>').join('') + '</div>'
-      : '<div class="text-sm text-slate-700 font-bold leading-snug mb-3">לרשום שברמן זיכתה על <b>' + htmlEscape(label(f.keys[0])) + '</b> מההחזרה של ' + htmlEscape(ledgerDayShort(retDay)) + ', בלי נייר זיכוי?</div>') +
+      : '<div class="text-sm text-slate-700 font-bold leading-snug mb-3">לרשום שברמן זיכתה על <b>' + htmlEscape(label(f.keys[0])) + '</b> ' + htmlEscape(src) + ', בלי נייר זיכוי?</div>') +
     '<label for="ledgerCreditedDay" class="block text-xs text-slate-600 font-black mb-1">מתי ברמן זיכתה?</label>' +
     '<input id="ledgerCreditedDay" type="date" value="' + htmlEscape(today) + '"' + (retDay ? ' min="' + htmlEscape(retDay) + '"' : '') + ' max="' + htmlEscape(today) + '" class="w-full h-11 text-center font-black border-2 border-slate-200 rounded-xl outline-none focus:border-blue-500">' +
     '<div class="text-[11px] text-slate-500 font-bold leading-snug mt-1 mb-3">הזיכוי ייספר במרכזת בחודש של התאריך הזה, כמו נייר זיכוי מאותו יום.</div>' +
@@ -20673,17 +20805,16 @@ function openLedgerCredited(itemId) {
 async function saveLedgerCredited(itemId, day, only) {
   const f = ledgerCreditedItem(itemId);
   if (!f) { ledgerCreditedRedraw(); return { ok: false, why: 'gone' }; }
-  const rid = f.it.part.id, retDay = String(f.it.part.day || ''), today = todayStr();
+  const rid = f.id, retDay = f.min, today = todayStr();
   const keys = Array.isArray(only) ? f.keys.filter(z => only.indexOf(z.key) !== -1) : f.keys;
   if (!keys.length) return { ok: false, why: 'none' };
   day = String(day || '').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day > today || (retDay && day < retDay)) return { ok: false, why: 'day' };
   const lg = f.lg, nm = k => (lg.products[k] && lg.products[k].name) || String(k || '').replace(/^code_/, '');
-  const rows = keys.map((z, i) => { const prod = products.find(p => p.id === z.key); return { line: i + 1, itemCode: prod ? productCode(prod) : '', productId: z.key, qty: z.units, ...(prod ? {} : { description: String(z.key).replace(/^n:/, '') }) }; });
-  const base = 'decl_cred_' + ledgerShortHash(rid + '|' + keys.map(z => z.key).sort().join('|'));
-  let id = base;
-  for (let n = 2; papers.some(p => p && !p.deleted && p.id === id); n++) id = base + '_' + n;
-  const ok = await saveLedgerDeclaration(id, { declare: 'credited', docDay: day, rows, standsFor: { returnId: rid } });
+  const rows = ledgerCreditedRows(keys);
+  const id = ledgerCreditedId(f.of, rid, keys.map(z => z.key));
+  // v192: החזרה — standsFor.returnId (כמו ב-187); חוסר שעבר מקליטה או מנייר חיוב — receiptId / paperId
+  const ok = await saveLedgerDeclaration(id, { declare: 'credited', docDay: day, rows, standsFor: ledgerCreditedStandsFor(f.of, rid) });
   ledgerCreditedRedraw();
   return ok ? { ok: true, id, list: keys.map(z => nm(z.key) + ' ×' + mtxQty(z.units)).join(', ') } : { ok: false, why: 'save' };
 }
@@ -20713,7 +20844,8 @@ function ledgerDocStatus(id) {
   const open0 = pick(v.open), pending0 = pick(v.pending);
   // v128: תעודה מחודש שנסגר מול החשבונית — מה שהיה פתוח בה כבר לא לטיפול (הסגירה קיבלה אותו)
   const day = String((lg.docDays || {})[id] || '');
-  const closedMonth = !!(ledgerClosedThrough && day && day <= ledgerClosedThrough);
+  // v192: אלא אם בסגירה נאמר שהחוסר בה עובר לחודש הבא, והוא עוד פתוח — אז הוא עדיין לטיפול
+  const closedMonth = !!(ledgerClosedThrough && day && day <= ledgerClosedThrough) && !ledgerCarriedDocIds().has(id);
   const open = closedMonth ? [] : open0, pending = closedMonth ? [] : pending0;
   // v141: extra — זיכוי על מוצר שלא הוחזר, בנייר של ההחזרה (לא פותח אותה מחדש; מוצג בכרטיס ונספר כעודף)
   const extra = closedMonth ? [] : pick(v.extra);
@@ -21202,6 +21334,7 @@ function openIssuesList() {
       if (it.swap && it.swap.returnId) return it.swap.returnId;
       if (it.pair && it.pair.returnId) return it.pair.returnId;
       if (p.type === 'return' && ['returnedNotCredited', 'returnNotCreditedYet', 'creditedNotReturned'].indexOf(it.kind) !== -1) return p.id;
+      if (it.kind === 'carriedShort' && p.of === 'return') return p.id; // v192: חוסר שעבר מהחזרה — לכרטיס שלה
       const pl = p.type === 'paper' && it.kind === 'creditedNotReturned' ? (lg.placed || []).find(x => x.id === p.id) : null;
       return pl && pl.attach && pl.attach.type === 'return' ? pl.attach.id : null;
     };
@@ -21309,6 +21442,10 @@ function paperUiClick(t) {
   if (role === 'paper-conflict-keep') { paperResolveConflict(t.dataset.cap, true); return true; }
   if (role === 'paper-conflict-drop') { paperResolveConflict(t.dataset.cap, false); return true; }
   // v187: "בטל את האישור" גם בכרטיס ההחזרה — מציירים את ההיסטוריה מחדש
+  // v192: "זוכה" שנאמר בסגירת חודש שעדיין סגור — משנים אותו רק אחרי "פתח מחדש": בלי זה החוסר היה נעלם בשקט (החודש סגור,
+  // והחוסר לא עבר לחודש הבא)
+  const declAtClose = role === 'ledger-undo' ? papers.find(p => p && p.id === id && p.declare === 'credited' && p.atClose && ledgerClosedThrough && String(p.atClose) <= ledgerClosedThrough) : null;
+  if (declAtClose) { showToast('התשובה נשמרה בסגירת ' + monthLabelHe(String(declAtClose.atClose).slice(0, 7)) + ' — כדי לשנות אותה, לפתוח את החודש מחדש (במרכזת של החודש)', null, null, 4000); return true; }
   if (role === 'ledger-undo') { undoLedgerDeclaration(id).then(() => { if (currentView === 'ledger') renderLedger(); else if (currentView === 'receiptsHistory') renderReceiptsHistory(); refreshLedgerBar(); }); return true; }
   // v126: "לקליטה" — התעודה כבר נקראה; היא נכנסת לקליטה כפי שנקראה, בלי קריאה חדשה ובלי להקליד
   if (role === 'ledger-start-receiving') {
@@ -22894,21 +23031,35 @@ async function executeLedgerCloseTask(task) {
     const cur = snap.exists() ? (snap.data() || {}) : {};
     const ct = day(cur.ledgerClosedThrough);
     const hist = (Array.isArray(cur.ledgerClosedHistory) ? cur.ledgerClosedHistory : []).map(day).filter(Boolean);
+    // v192: החוסרים שעברו לחודש הבא — לכל סגירה שעוד קיימת (הנוכחית ואלה שלפניה, ש"פתח מחדש" חוזר אליהן). סגירה כותבת את
+    // מה שעובר בה (task.carry); פתיחה מחדש מוחקת את מה שעבר בסגירה שנפתחה
+    const carried = ledgerCarriedClean(cur.ledgerCarried);
     if (task.mode === 'close') {
-      if (ct === task.day) return { ledgerClosedThrough: ct, ledgerClosedHistory: hist };
+      if (ct === task.day) {
+        // כבר סגור עד היום הזה — ניסיון חוזר של הפעולה הזו, או טלפון אחר שסגר את אותו חודש בדיוק באותו זמן: מה שענו כאן
+        // "עובר" ועוד לא רשום בסגירה הזו — נוסף (בלי כפילות), כדי שהחוסר לא ייעלם בלי שאלה
+        const add = ledgerCarriedClean((Array.isArray(task.carry) ? task.carry : []).map(e => ({ ...e, through: task.day })))
+          .filter(e => !carried.some(c => c.key === e.key && c.through === e.through));
+        if (!add.length) return { ledgerClosedThrough: ct, ledgerClosedHistory: hist, ledgerCarried: carried };
+        tx.set(ref, { ledgerCarried: carried.concat(add) }, { merge: true });
+        return { ledgerClosedThrough: ct, ledgerClosedHistory: hist, ledgerCarried: carried.concat(add) };
+      }
       if (ct !== (task.expect || '') || (ct && ct >= task.day)) throw staleLedgerClose();
-      const data = { ledgerClosedThrough: task.day, ledgerClosedHistory: (ct ? hist.concat([ct]) : hist).slice(-24), ledgerClosedAt: task.at, ledgerClosedBy: task.by || '' };
+      const nextHist = (ct ? hist.concat([ct]) : hist).slice(-24), keep = new Set(nextHist);
+      const carry = carried.filter(e => keep.has(e.through)).concat(ledgerCarriedClean((Array.isArray(task.carry) ? task.carry : []).map(e => ({ ...e, through: task.day }))));
+      const data = { ledgerClosedThrough: task.day, ledgerClosedHistory: nextHist, ledgerCarried: carry, ledgerClosedAt: task.at, ledgerClosedBy: task.by || '' };
       tx.set(ref, data, { merge: true });
       return data;
     }
     // פתיחה מחדש: רק כשהחודש הזה הוא הסגירה הנוכחית; חוזרים לסגירה הקודמת שלפניו
-    if (ct !== task.day) { if (ct === (task.back || '')) return { ledgerClosedThrough: ct, ledgerClosedHistory: hist }; throw staleLedgerClose(); }
-    const rest = hist.filter(d => d < task.day);
-    const data = { ledgerClosedThrough: rest.length ? rest[rest.length - 1] : '', ledgerClosedHistory: rest.slice(0, -1), ledgerClosedAt: task.at, ledgerClosedBy: task.by || '' };
+    if (ct !== task.day) { if (ct === (task.back || '')) return { ledgerClosedThrough: ct, ledgerClosedHistory: hist, ledgerCarried: carried }; throw staleLedgerClose(); }
+    const rest = hist.filter(d => d < task.day), keep = new Set(rest);
+    const data = { ledgerClosedThrough: rest.length ? rest[rest.length - 1] : '', ledgerClosedHistory: rest.slice(0, -1), ledgerCarried: carried.filter(e => keep.has(e.through)), ledgerClosedAt: task.at, ledgerClosedBy: task.by || '' };
     tx.set(ref, data, { merge: true });
     return data;
   });
   ledgerClosedThrough = out.ledgerClosedThrough || ''; ledgerClosedHistory = out.ledgerClosedHistory || [];
+  ledgerCarried = ledgerCarriedClean(out.ledgerCarried); // v192
   ledgerInvalidate();
 }
 function staleReturnApprove() {
@@ -23576,7 +23727,8 @@ function rangePaperAdjust(from, to) {
     // {returnId: {productKey: [{day, units}]}}. ההחזרה הולכת אחרי הזיכוי שלה (v153) — גם היחידות האלה (receiptRangeData)
     const declDays = {};
     (lg.declCredits || []).forEach(c => {
-      if (!(c.units > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(String(c.day))) return;
+      // v192: רק החזרה — לחוסר בקליטה (או בנייר חיוב) אין "הוחזר" שעובר עם הזיכוי
+      if (!c.returnId || !(c.units > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(String(c.day))) return;
       const byKey = declDays[c.returnId] = declDays[c.returnId] || {}, list = byKey[c.key] = byKey[c.key] || [];
       const at = list.find(x => x.day === c.day);
       if (at) at.units = Math.round((at.units + c.units) * 1000) / 1000; else list.push({ day: c.day, units: c.units });
@@ -23714,19 +23866,28 @@ function monthCloseHtml(d) {
   const end = d.to, name = monthLabelHe(month);
   if (end < ledgerFrom || end >= todayStr()) return '';
   if (ledgerClosedThrough && ledgerClosedThrough >= end) {
+    // v192: מה שעבר בסגירה הזו לחודש הבא ועוד פתוח
+    const car = ledgerClosedThrough === end ? ledgerCarriedOpenCount() : 0;
     return '<div class="mb-3 bg-emerald-50 border-2 border-emerald-200 rounded-xl p-3 text-emerald-900"><div class="font-black text-sm"><i class="fa-solid fa-lock"></i> ' + htmlEscape(name) + ' נסגר מול החשבונית ✓</div>' +
       '<div class="text-[11px] font-bold mt-1">המאזן מתחיל מ-' + dDisp(ledgerLiveStart()) + '. ניירות ופריטים עד ' + dDisp(ledgerClosedThrough) + ' כבר לא בו.</div>' +
+      (car ? '<div data-carried-note class="text-[11px] font-black text-rose-700 mt-1">' + (car === 1 ? 'חוסר אחד עבר' : car + ' חוסרים עברו') + ' ל' + htmlEscape(ledgerMonthName(ledgerAddDays(end, 1))) + ' — במאזן ובתיבה האדומה עד שיזוכו.</div>' : '') +
       (ledgerClosedThrough === end ? '<button data-role="rc-month-reopen" data-day="' + end + '" class="btn-tap w-full min-h-[44px] mt-2 bg-white border-2 border-emerald-300 text-emerald-800 rounded-xl py-2 font-black text-sm"><i class="fa-solid fa-lock-open"></i> פתח מחדש</button>' : '') + '</div>';
   }
-  const open = ledgerOpenRemovedBy(end);
+  // v192: חוסרים (owed) — לפני הסגירה תופיע שאלה על כל אחד; שאר הפריטים הפתוחים (other) — כמו עד 191: רק כמה ייצאו
+  const lv = ledgerCloseLeaving(end), owed = lv.owed.length, open = lv.other.length, next = ledgerMonthName(ledgerAddDays(end, 1));
   return '<div class="mb-3 bg-white border-2 border-slate-200 rounded-xl p-3"><div class="font-black text-slate-800 text-sm"><i class="fa-solid fa-lock text-slate-500"></i> השווית את ' + htmlEscape(name) + ' לחשבונית?</div>' +
-    '<div class="text-[11px] font-bold text-slate-500 mt-1">סגור את החודש — המאזן ימשיך מ-' + dDisp(ledgerAddDays(end, 1)) + ', והחודש הזה כבר לא יופיע בו.' + (open ? ' <span class="text-rose-700">' + (open === 1 ? 'פריט אחד פתוח במאזן ייצא ממנו' : open + ' פריטים פתוחים במאזן ייצאו ממנו') + ' בסגירה.</span>' : '') + '</div>' +
+    '<div class="text-[11px] font-bold text-slate-500 mt-1">סגור את החודש — המאזן ימשיך מ-' + dDisp(ledgerAddDays(end, 1)) + ', והחודש הזה כבר לא יופיע בו.' +
+      (owed ? ' <span class="text-rose-700">' + (owed === 1 ? 'יש חוסר פתוח — לפני הסגירה תופיע עליו שאלה' : 'יש ' + owed + ' חוסרים פתוחים — לפני הסגירה תופיע שאלה על כל אחד') + ': זוכה, או עובר ל' + htmlEscape(next) + '.</span>' : '') +
+      (open ? ' <span class="text-rose-700">' + (open === 1 ? 'פריט אחד פתוח במאזן ייצא ממנו' : open + ' פריטים פתוחים במאזן ייצאו ממנו') + ' בסגירה.</span>' : '') + '</div>' +
     '<button data-role="rc-month-close" data-day="' + end + '" class="btn-tap w-full min-h-[44px] mt-2 bg-slate-800 text-white rounded-xl py-2.5 font-black text-sm"><i class="fa-solid fa-lock"></i> סגור את ' + htmlEscape(name) + ' מול החשבונית</button></div>';
 }
 function closeLedgerMonth(day) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(day || ''))) return;
-  const name = monthLabelHe(day.slice(0, 7)), open = ledgerOpenRemovedBy(day), expect = ledgerClosedThrough;
+  const name = monthLabelHe(day.slice(0, 7)), expect = ledgerClosedThrough;
   if (expect && expect >= day) { showToast(name + ' כבר סגור', null, null, 2400); return; }
+  // v192: יש חוסרים שהסגירה מוציאה — קודם שאלה על כל אחד (openMonthCloseAsk). בלי חוסרים — כמו עד 191
+  const lv = ledgerCloseLeaving(day), open = lv.other.length;
+  if (lv.owed.length) { openMonthCloseAsk(day, lv); return; }
   showConfirm('לסגור את ' + name + '?',
     'המאזן ימשיך מ-' + dDisp(ledgerAddDays(day, 1)) + '. ניירות ופריטים עד ' + dDisp(day) + ' ייצאו ממנו (המרכזת של החודש לא משתנה).' +
       (open ? ' שים לב: ' + (open === 1 ? 'פריט אחד פתוח ייצא' : open + ' פריטים פתוחים ייצאו') + ' מהמאזן בלי טיפול.' : '') + ' אפשר לפתוח מחדש.',
@@ -23743,7 +23904,10 @@ function reopenLedgerMonth(day) {
   if (!day || ledgerClosedThrough !== day) return;
   const name = monthLabelHe(day.slice(0, 7));
   const rest = ledgerClosedHistory.filter(d => d < day), back = rest.length ? rest[rest.length - 1] : '';
-  showConfirm('לפתוח את ' + name + ' מחדש?', 'הניירות והפריטים של ' + name + ' יחזרו למאזן' + (back ? ' (עד ' + dDisp(back) + ' נשאר סגור)' : '') + '.', 'פתח מחדש', async () => {
+  // v192: "זוכה" שנאמר בסגירה הוא עובדה על החשבונית — נשאר; את התשובה אפשר לבטל במאזן אחרי הפתיחה
+  const kept = papers.some(p => p && !p.deleted && p.declare === 'credited' && p.atClose === day);
+  showConfirm('לפתוח את ' + name + ' מחדש?', 'הניירות והפריטים של ' + name + ' יחזרו למאזן' + (back ? ' (עד ' + dDisp(back) + ' נשאר סגור)' : '') + '.' +
+    (kept ? ' מה שסימנת "זוכה" בסגירה נשאר רשום — אפשר לבטל אותו במאזן, ב"התשובות שלך".' : ''), 'פתח מחדש', async () => {
     if (ledgerClosedThrough !== day) { showToast('סגירת החודשים השתנתה בינתיים — בדוק שוב', null, null, 3000); calcReceiptRange(); return; }
     const ok = await runCloudTask('reopen ledger month', { op: 'ledger-close', mode: 'reopen', day, back, at: Date.now(), by: deviceName || '', operationId: makeOperationId('reopen_month') });
     if (!ok) { calcReceiptRange(); return; }
@@ -23763,6 +23927,133 @@ function ledgerOpenRemovedBy(day) {
     const after = ids(paperLedger({ recs: receipts, rets: returns, papers: papers.filter(p => p && !p.deleted).concat(paperPendingLocal()), from, closedThrough: day, asOf: todayStr(), ...ledgerPre(start) }));
     return Array.from(now).filter(id => !after.has(id)).length;
   } catch (e) { return 0; }
+}
+// ===== v192: הסגירה שואלת על כל חוסר שהיא מוציאה — "זוכה" או "עובר לחודש הבא" =====
+// חוסר — פריט שברמן חייבת עליו זיכוי: חוסר בקליטה, חיוב כפול, חסר זיכוי בהחזרה (גם החזרה שעוד ממתינה לתעודת זיכוי), נייר
+// חיוב בלי קליטה, וחוסר שכבר עבר מסגירה קודמת. שאלה אחת לכל מוצר בכל תעודה. שאר הפריטים הפתוחים (עודף זיכוי לבדיקה, נייר
+// שלא נקרא, תעודה שצולמה ולא נקלטה, החלפה) — כמו עד 191: נספרים, ויוצאים בסגירה.
+const LEDGER_OWED_KINDS = ['chargedNotReceived', 'chargedTwice', 'returnedNotCredited', 'returnNotCreditedYet', 'paperChargeNotReceived', 'carriedShort'];
+// מה שסגירה עד day מוציאה מהמאזן החי — אותו חישוב כמו ledgerOpenRemovedBy: המאזן עכשיו מול המאזן שאחריה (בלי שום חוסר
+// שעובר — גם מה שעבר בסגירה קודמת נשאל שוב). owed: [{ qid, it, key, units, of, id, day }]; other — שאר הפריטים הפתוחים
+function ledgerCloseLeaving(day) {
+  try {
+    const now = currentLedger();
+    const from = currentLedgerStart(), start = day >= from ? ledgerAddDays(day, 1) : from;
+    const after = paperLedger({ recs: receipts, rets: returns, papers: papers.filter(p => p && !p.deleted).concat(paperPendingLocal()), from, closedThrough: day, asOf: todayStr(), ...ledgerPre(start) });
+    const all = new Set(after.items.map(it => it.id)), open = new Set(after.items.filter(it => it.state === 'problem' || it.state === 'question').map(it => it.id));
+    const owed = [], other = [];
+    now.items.forEach(it => {
+      const x = it.part || {}, of = it.kind === 'carriedShort' ? x.of : x.type;
+      if (it.state !== 'info' && !all.has(it.id) && LEDGER_OWED_KINDS.indexOf(it.kind) !== -1 && ['receipt', 'return', 'paper'].indexOf(of) !== -1 && x.id) {
+        (it.keys || [{ key: it.key, units: it.units }]).forEach(z => {
+          if (z && z.key && Number(z.units) > 0) owed.push({ qid: it.id + '#' + z.key, it, key: z.key, units: Number(z.units), of, id: x.id, day: String(x.day || '') });
+        });
+        return;
+      }
+      if ((it.state === 'problem' || it.state === 'question') && !open.has(it.id)) other.push(it);
+    });
+    return { now, owed, other };
+  } catch (e) { console.error('month close check failed', e); return { now: null, owed: [], other: [] }; }
+}
+// כמה חוסרים שעברו לחודש הבא עוד פתוחים במאזן החי (לכרטיס "נסגר מול החשבונית ✓")
+function ledgerCarriedOpenCount() {
+  if (!ledgerCarriedActive().length) return 0;
+  let lg; try { lg = currentLedger(); } catch (e) { return 0; }
+  return (lg.items || []).filter(it => it.kind === 'carriedShort').reduce((a, it) => a + (it.keys ? it.keys.length : 1), 0);
+}
+// השאלה על חוסר אחד, בקצרה: "חוסר בקליטה של 5.10: לחמניות ×2" (וחוסר שכבר עבר — "עבר מאוקטובר: …")
+function ledgerOwedText(q, lg) {
+  const nm = k => (lg && lg.products[k] && lg.products[k].name) || String(k || '').replace(/^code_/, '');
+  const what = nm(q.key) + ' ×' + mtxQty(q.units), d = ledgerDayShort(q.day);
+  const pre = q.it && q.it.kind === 'carriedShort' ? 'עבר מ' + ledgerMonthName(q.day) + ': ' : '';
+  if (q.of === 'receipt') return pre + (q.it && q.it.kind === 'chargedTwice' ? 'חויבת פעמיים על ' + what + ' (בקליטה של ' + d + ')' : 'חוסר בקליטה של ' + d + ': ' + what);
+  // החזרה שעוד ממתינה לתעודת זיכוי (לא עברו 4 משלוחים) — כמו במאזן: "ממתינה", לא "חסר"
+  if (q.of === 'return') return pre + (q.it && q.it.state === 'pending' ? 'ההחזרה מ-' + d + ' (' + what + ') — ממתינה לתעודת זיכוי' : 'חסר זיכוי על ' + what + ' מההחזרה של ' + d);
+  return pre + paperLabel((paperFind(q.id) || {}).paper) + ' מחייב ' + what + ' שלא קיבלת';
+}
+// החלון: לכל חוסר — "זוכה" או "עובר ל<החודש הבא>"; "סגור" רק אחרי שכל חוסר קיבל תשובה. "זוכה" — ברמן זיכתה בחשבונית של
+// החודש: תשובה "ברמן זיכתה — אין נייר" מהיום האחרון שלו (נספרת במרכזת שלו, כמו נייר זיכוי מאותו יום). "עובר" — החודש
+// נסגר, והחוסר נשאר במאזן ובתיבה האדומה. לחיצה מחוץ לחלון, או "ביטול" — לא נרשם דבר.
+function mcAnswerClass(kind, on) {
+  return 'btn-tap flex-1 min-h-[44px] rounded-xl px-2 py-2 text-xs font-black border-2 ' + (!on ? 'bg-white border-slate-200 text-slate-600'
+    : kind === 'credited' ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-amber-500 border-amber-500 text-white');
+}
+function openMonthCloseAsk(day, lv) {
+  const name = monthLabelHe(day.slice(0, 7)), mName = ledgerMonthName(day), next = ledgerMonthName(ledgerAddDays(day, 1)), expect = ledgerClosedThrough;
+  const qs = lv.owed, ans = {};
+  const old = document.getElementById('monthCloseOverlay'); if (old) old.remove();
+  const ov = document.createElement('div');
+  ov.id = 'monthCloseOverlay';
+  ov.className = 'fixed inset-0 bg-black/50 z-[70] flex items-center justify-center p-4';
+  ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'monthCloseTitle');
+  const row = (q, i) => '<div data-mc-row="' + i + '" class="py-2.5 border-b border-slate-100 last:border-0">' +
+    '<div class="text-sm font-black text-slate-800 leading-snug">' + htmlEscape(ledgerOwedText(q, lv.now)) + '</div>' +
+    '<div class="flex gap-2 mt-1.5"><button data-mc="credited" data-i="' + i + '" aria-pressed="false" class="' + mcAnswerClass('credited', false) + '">זוכה</button>' +
+    '<button data-mc="carry" data-i="' + i + '" aria-pressed="false" class="' + mcAnswerClass('carry', false) + '">עובר ל' + htmlEscape(next) + '</button></div></div>';
+  ov.innerHTML = '<div class="bg-white w-full max-w-sm rounded-2xl p-4 shadow-2xl max-h-[90vh] overflow-y-auto">' +
+    '<div id="monthCloseTitle" class="font-black text-slate-800 text-lg mb-1"><i class="fa-solid fa-lock text-slate-500" aria-hidden="true"></i> לסגור את ' + htmlEscape(name) + '?</div>' +
+    '<div class="text-sm text-slate-700 font-bold leading-snug mb-2">המאזן ימשיך מ-' + dDisp(ledgerAddDays(day, 1)) + '. ' +
+      (qs.length === 1 ? 'יש חוסר פתוח — ברמן זיכתה עליו בחשבונית של ' + htmlEscape(mName) + '?' : 'יש ' + qs.length + ' חוסרים פתוחים — על מה ברמן זיכתה בחשבונית של ' + htmlEscape(mName) + '?') + '</div>' +
+    '<div class="border border-slate-200 rounded-xl px-3 mb-2">' + qs.map(row).join('') + '</div>' +
+    '<div class="text-[11px] text-slate-500 font-bold leading-snug mb-2">"זוכה" — נרשם שברמן זיכתה, ונספר במרכזת של ' + htmlEscape(mName) + ' כמו נייר זיכוי מ-' + htmlEscape(ledgerDayShort(day)) + '. "עובר ל' + htmlEscape(next) +
+      '" — החוסר נשאר במאזן ובתיבה האדומה, עד שיגיע נייר זיכוי או שיסומן "' + htmlEscape(LEDGER_CREDITED_LABEL) + '".</div>' +
+    (lv.other.length ? '<div class="text-[11px] text-rose-700 font-bold leading-snug mb-2">' + (lv.other.length === 1 ? 'עוד פריט אחד פתוח במאזן ייצא ממנו' : 'עוד ' + lv.other.length + ' פריטים פתוחים במאזן ייצאו ממנו') + ' בלי טיפול.</div>' : '') +
+    '<div class="flex gap-2"><button data-mc="save" class="btn-tap flex-1 min-h-[44px] bg-slate-800 text-white rounded-xl py-2.5 font-black">סגור את ' + htmlEscape(mName) + '</button>' +
+    '<button data-mc="close" class="btn-tap flex-1 min-h-[44px] bg-slate-100 text-slate-600 rounded-xl py-2.5 font-black">ביטול</button></div>' +
+  '</div>';
+  let busy = false;
+  ov.addEventListener('click', async e => {
+    const b = e.target.closest('[data-mc]'); if (!b && e.target !== ov) return;
+    if (busy) return;
+    if (!b || b.dataset.mc === 'close') { ov.remove(); return; }
+    if (b.dataset.mc === 'credited' || b.dataset.mc === 'carry') {
+      const i = Number(b.dataset.i); ans[i] = b.dataset.mc;
+      ov.querySelectorAll('[data-mc-row="' + i + '"] [data-mc]').forEach(x => { const on = x.dataset.mc === ans[i]; x.setAttribute('aria-pressed', on ? 'true' : 'false'); x.className = mcAnswerClass(x.dataset.mc, on); });
+      return;
+    }
+    const left = qs.filter((q, i) => !ans[i]).length;
+    if (left) { showToast((left === 1 ? 'נשאר חוסר אחד בלי תשובה' : 'נשארו ' + left + ' חוסרים בלי תשובה') + ' — זוכה, או עובר ל' + next, null, null, 2800); return; }
+    busy = true;
+    let res; try { res = await saveMonthClose(day, expect, qs, ans); } catch (err) { console.error('month close failed', err); res = { ok: false, why: 'save' }; }
+    busy = false;
+    ov.remove();
+    if (res.ok) {
+      showToast(name + ' נסגר מול החשבונית ✓' + (res.carried ? ' · ' + (res.carried === 1 ? 'חוסר אחד עבר' : res.carried + ' חוסרים עברו') + ' ל' + next : ' — המאזן ממשיך מ-' + dDisp(ledgerAddDays(day, 1))), null, null, 3500);
+    } else if (res.why === 'changed' || res.why === 'stale') showToast(res.why === 'changed' ? 'המאזן השתנה בינתיים — לחץ שוב על "סגור"' : 'סגירת החודשים השתנתה בינתיים — בדוק שוב', null, null, 3000);
+    // (שמירה שנכשלה — ההודעה כבר מהשמירה עצמה, כמו בסגירה בלי חוסרים)
+    calcReceiptRange();
+  });
+  document.body.appendChild(ov);
+}
+// השמירה. קודם בודקים שוב: אותה סגירה (expect), ואותם חוסרים בדיוק — אחרת לא נשמר כלום. אחר כך "זוכה": תשובה אחת לכל
+// תעודה (כל המוצרים שלה שזוכו), מהיום האחרון של החודש — אם אחת לא נשמרה, החודש לא נסגר. ואז הסגירה עצמה, עם המוצרים
+// שעוברים: מאיזה יום הם נשארים פתוחים — תחילת המאזן החי עכשיו, או (מוצר שכבר עבר בסגירה הקודמת) מאז.
+async function saveMonthClose(day, expect, qs, ans) {
+  if (ledgerClosedThrough !== expect) return { ok: false, why: 'stale' };
+  const lv = ledgerCloseLeaving(day);
+  if (lv.owed.length !== qs.length || !lv.owed.every(q => qs.some(o => o.qid === q.qid && o.units === q.units))) return { ok: false, why: 'changed' };
+  const docs = new Map();
+  qs.forEach((q, i) => {
+    if (ans[i] !== 'credited') return;
+    const k = q.of + ':' + q.id, d = docs.get(k) || { of: q.of, id: q.id, keys: [] };
+    if (!d.keys.some(z => z.key === q.key)) d.keys.push({ key: q.key, units: q.units });
+    docs.set(k, d);
+  });
+  for (const d of docs.values()) {
+    const ok = await saveLedgerDeclaration(ledgerCreditedId(d.of, d.id, d.keys.map(z => z.key)),
+      { declare: 'credited', docDay: day, rows: ledgerCreditedRows(d.keys), standsFor: ledgerCreditedStandsFor(d.of, d.id), atClose: day });
+    if (!ok) { ledgerInvalidate(); refreshLedgerBar(); return { ok: false, why: 'save' }; }
+  }
+  const act = ledgerCarriedActive(), live = ledgerLiveStart(), carry = [];
+  qs.forEach((q, i) => {
+    if (ans[i] !== 'carry' || carry.some(c => c.key === q.key)) return;
+    const prev = act.find(e => e.key === q.key);
+    carry.push({ key: q.key, from: prev && prev.from < live ? prev.from : live });
+  });
+  const ok = await runCloudTask('close ledger month', { op: 'ledger-close', mode: 'close', day, expect, carry, at: Date.now(), by: deviceName || '', operationId: makeOperationId('close_month') });
+  ledgerInvalidate(); refreshLedgerBar();
+  if (!ok) return { ok: false, why: 'save' };
+  return { ok: true, credited: qs.filter((q, i) => ans[i] === 'credited').length, carried: qs.filter((q, i) => ans[i] === 'carry').length };
 }
 let lastRangeData = null;
 let rangeRenderToken = 0;
