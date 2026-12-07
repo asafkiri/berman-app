@@ -158,7 +158,8 @@ async function open(options = {}, init = null) {
     await page.locator('#app button[data-role="rc-calc"]').click();
     await page.locator('#rcRangeResult > button[data-role="mtx-print"]').waitFor();
   };
-  // "טבלה מלאה — כל החודש בפריסה אחת": הכרטיס הסגור שבסוף "פירוט לפי מוצר" (עד 185 הכפתור היה בתוכו) — פותחים אותו
+  // "טבלה מלאה — כל החודש בפריסה אחת": הכרטיס הסגור שבתחתית המרכזת (עד 185 הכפתור היה בתוכו; עד 189 הוא ישב בסוף
+  // "פירוט לפי מוצר", שנמחק ב-190) — פותחים אותו
   const openFull = async () => {
     const full = page.locator('#rcRangeResult details', { hasText: 'טבלה מלאה — כל החודש בפריסה אחת' }).last();
     await full.locator('> summary').click();
@@ -204,17 +205,22 @@ try {
       // כל שאר חלקי התוצאה שעל המסך: איפה הם מתחילים
       others: [...res.children].filter(el => el !== b && el.getClientRects().length).map(el => el.getBoundingClientRect().top),
       titleSize: parseFloat(getComputedStyle(b.querySelector('span span')).fontSize), calcSize: parseFloat(getComputedStyle(calc).fontSize),
-      full: { top: full.getBoundingClientRect().top, open: full.open, buttons: full.querySelectorAll('button').length } };
+      full: { top: full.getBoundingClientRect().top, open: full.open, buttons: full.querySelectorAll('button').length },
+      // v190: "סגור את ספטמבר 2026 מול החשבונית" — מיד מתחת לכפתור
+      close: box(res.querySelector('button[data-role="rc-month-close"]').parentElement), closeNext: res.children[1] === res.querySelector('button[data-role="rc-month-close"]').parentElement };
   });
   assert.equal(place.first, true, 'הדבר הראשון בתיבת התוצאה');
+  assert.equal(place.closeNext, true, 'v190: מיד אחריו — כרטיס סגירת החודש');
+  assert.ok(place.close.top - place.b.bottom <= 16, 'צמוד לכפתור: ' + Math.round(place.close.top - place.b.bottom));
   assert.equal(place.inCard, false, 'לא בתוך כרטיס נפתח');
   assert.ok(place.b.top >= place.calc.bottom && place.b.top - place.calc.bottom <= 40, 'מיד מתחת ל"חשב סכום": ' + Math.round(place.b.top - place.calc.bottom) + ' נקודות');
   assert.ok(place.others.length >= 5 && place.others.every(top => top >= place.b.bottom), 'כל שאר התוצאה — הספירה, הסכום, ההסבר והפירוט — מתחתיו');
   assert.ok(Math.abs(place.b.w - place.inner) <= 1 && place.b.w >= 280, 'ברוחב מלא של התוצאה: ' + place.b.w + ' מתוך ' + place.inner);
   assert.ok(place.b.h >= 64 && place.b.h >= place.calc.h * 1.5, 'גבוה מ"חשב סכום" שמעליו: ' + place.b.h + ' מול ' + place.calc.h);
   assert.ok(place.titleSize > place.calcSize, 'והכותרת שלו בכתב גדול יותר: ' + place.titleSize + ' מול ' + place.calcSize);
-  // המקום הישן: הכרטיס "טבלה מלאה" — סגור, יותר ממסך שלם למטה, ובלי כפתור משלו
-  assert.ok(place.full.top - place.b.bottom > 860, 'הכרטיס "טבלה מלאה" רחוק יותר ממסך שלם מתחת לכפתור: ' + Math.round(place.full.top - place.b.bottom));
+  // המקום הישן: הכרטיס "טבלה מלאה" — סגור, מתחת לכפתור ולסגירת החודש, ובלי כפתור משלו. (עד 189 הוא ישב יותר ממסך שלם
+  // למטה, בסוף "פירוט לפי מוצר"; מ-190 הפירוט נמחק והוא קרוב יותר — אבל הכפתור עדיין הדבר הראשון.)
+  assert.ok(place.full.top > place.close.bottom && place.close.top >= place.b.bottom, 'הסדר: הכפתור, סגירת החודש, ואז "טבלה מלאה": ' + JSON.stringify([place.b, place.close, place.full.top]));
   assert.deepEqual([place.full.open, place.full.buttons], [false, 0]);
   await button.scrollIntoViewIfNeeded();
   await page.screenshot({ path: shots + '/berman-v186-top.png' });

@@ -32,8 +32,8 @@ function fakeCanvas() {
 }
 
 // האפליקציה עם החודש. calc — התאריכים בשדות ולחיצה על "חשב סכום", כמו במסך; מחזיר את ה-HTML של תיבת התוצאה.
-// settle — מה שהלחיצה מפעילה ברקע (תעודות של חודש ישן, שורת החשבונית) והציור החוזר שאחריו. db = null — בלי ענן
-// (כמו בעבודה מקומית): הרקע לא פונה לרשת, שורת החשבונית של החודש ריקה, והציור החוזר עדיין קורה.
+// settle — מה שהלחיצה מפעילה ברקע (תעודות של חודש ישן; עד 189 גם שורת החשבונית) והציור החוזר שאחריו. db = null — בלי
+// ענן (כמו בעבודה מקומית): הרקע לא פונה לרשת.
 function app() {
   const r = runtime({ data: { ...fixture(), products: withId(MONTH.products), promos: withId(MONTH.promos) }, globals: { Blob, File } });
   r.context.testMonth = structuredClone({ receipts: withId(MONTH.receipts), returns: withId(MONTH.returns) });
@@ -70,12 +70,13 @@ test('אחרי "חשב סכום" הכפתור "תמונה להדפסה" הוא �
   assert.equal(b.at, 0, 'התוצאה מתחילה בכפתור');
   assert.equal(count(h, 'data-role="mtx-print"'), 1, 'כפתור אחד');
   assert.equal(b.text, 'תמונה להדפסה כל הטבלה על דף A4');
-  // אחריו — כל מה שהיה קודם, באותו סדר: שורת הספירה, הסכום, ההסבר, הפירוט לפי מוצר והטבלה המלאה
-  const order = ['24 תעודות קליטה · 11 תעודות החזרה · 25 מוצרים', 'צפוי בחשבונית ברמן', 'איך הגענו לסכום?', '<details', 'פירוט לפי מוצר — כמו בחשבונית המפורטת', FULL, '<table'].map(x => h.indexOf(x));
+  // אחריו — מ-190 קודם "סגור את ספטמבר 2026 מול החשבונית" (עלה לכאן מתחתית התוצאה, לבקשת בעל העסק), ואז שאר התוצאה
+  // באותו סדר: שורת הספירה, הסכום, ההסבר והטבלה המלאה ("פירוט לפי מוצר" ירד ב-190 — tests/summary-layout-v190.test.mjs)
+  const order = ['השווית את ספטמבר 2026 לחשבונית?', 'data-role="rc-month-close"', '24 תעודות קליטה · 11 תעודות החזרה · 25 מוצרים', 'צפוי בחשבונית ברמן', 'איך הגענו לסכום?', FULL, '<table'].map(x => h.indexOf(x));
   assert.ok(order.every(i => i >= b.end), 'הכול אחרי הכפתור: ' + order);
   assert.deepEqual(order, [...order].sort((x, y) => x - y), 'הסדר של שאר התוצאה לא השתנה: ' + order);
-  assert.ok(h.slice(b.end).startsWith('<div class="text-[11px] font-bold text-slate-500 mb-2">24 תעודות קליטה'), 'מיד אחרי הכפתור — שורת הספירה');
-  // הציור החוזר שבא מהרקע (שורת החשבונית של החודש) משאיר כפתור אחד, באותו מקום
+  assert.ok(h.slice(b.end).startsWith('<div class="mb-3 bg-white border-2 border-slate-200 rounded-xl p-3"><div class="font-black text-slate-800 text-sm"><i class="fa-solid fa-lock text-slate-500"></i> השווית את ספטמבר 2026 לחשבונית?'), 'מיד אחרי הכפתור — סגירת החודש (v190)');
+  // הציור החוזר שבא מהרקע משאיר כפתור אחד, באותו מקום
   await r.settle();
   const again = r.result();
   assert.equal(printButton(again).at, 0); assert.equal(count(again, 'data-role="mtx-print"'), 1);
@@ -113,7 +114,8 @@ test('הכי בולט: כפתור מלא ברוחב התוצאה, גבוה מ"ח
   assert.ok(!calc.some(c => /^text-(lg|xl|2xl|3xl)$/.test(c)), 'ל"חשב סכום" אין כתב מוגדל');
   // אין במרכזת עוד כפתור כזה: לא כפתור נוסף עם כתב כזה גדול, ולא כפתור כחול נוסף ברוחב מלא
   const buttons = [...(card + h).matchAll(/<button [^>]*class="([^"]*)"[^>]*>(.*?)<\/button>/g)].map(m => ({ classes: m[1].split(' '), inner: m[2] }));
-  assert.ok(buttons.length > 5, 'כל כפתורי המרכזת: ' + buttons.length);
+  // (מ-190: חודש שעבר, החודש הנוכחי, חשב סכום, תמונה להדפסה וסגירת החודש — "השווה" ו"אמץ" ירדו עם מה שנמחק)
+  assert.ok(buttons.length >= 5, 'כל כפתורי המרכזת: ' + buttons.length);
   assert.equal(buttons.filter(x => x.classes.includes('py-4')).length, 1, 'הכפתור הגבוה היחיד');
   assert.equal(buttons.filter(x => /text-(xl|2xl|3xl)/.test(x.classes.join(' ') + ' ' + x.inner)).length, 1, 'הכפתור היחיד עם כתב מוגדל');
   assert.equal(buttons.filter(x => x.classes.includes('w-full') && x.classes.includes('bg-blue-600')).length, 1, 'הכפתור הכחול המלא היחיד');
@@ -162,11 +164,12 @@ test('שום חישוב לא השתנה, ושום דבר לא נכתב לענן'
   const d = r.j('({ rows: lastRangeData.matrix.list.length, days: lastRangeData.matrix.days.length, total: lastRangeData.matrix.total, inc: lastRangeData.matrix.totalInc })');
   assert.deepEqual(d, { rows: 25, days: 29, total: 14316.09, inc: 16892.99 });
   assert.ok(h.includes('₪14,316.09') && h.includes('₪16,892.99'), 'הסכום שבמסך');
-  // התוצאה בלי הכפתור — בדיוק מה שהחלקים שלה מחזירים, באותו סדר (מה שהיה ב-185)
-  const rest = r.run(`(() => { const d = lastRangeData; return '<div class="text-[11px] font-bold text-slate-500 mb-2">' + d.recs.length + ' תעודות קליטה · ' + d.rets.length + ' תעודות החזרה · ' + d.matrix.list.length + ' מוצרים</div>' +
-    rangeReturnMovedHtml(d) + supplierPaymentModeCardsHtml(d) + supplierCalculationStepsHtml(d) + rangeProductMatrixHtml(d) + rangeDailyHtml(d) +
-    (d.openCnt ? '<div class="text-[11px] text-rose-700/80 font-bold mt-2 bg-rose-50 rounded-lg p-2"><i class="fa-solid fa-clipboard-question"></i> ' + d.openCnt + ' תעודות פתוחות בטווח — חוסרים שטרם זוכו מסומנים בטבלה לפי מוצר</div>' : '') +
-    supplierStatementVerifyHtml(d) + monthCloseHtml(d); })()`);
+  // התוצאה בלי הכפתור — בדיוק מה שהחלקים שלה מחזירים, באותו סדר (מ-190: סגירת החודש ראשונה; בלי הפירוט היומי,
+  // בלי "סה״כ החשבונית", ו"פירוט לפי מוצר" הוא רק המקרא, המבצע והטבלה המלאה)
+  const rest = r.run(`(() => { const d = lastRangeData; return monthCloseHtml(d) + '<div class="text-[11px] font-bold text-slate-500 mb-2">' + d.recs.length + ' תעודות קליטה · ' + d.rets.length + ' תעודות החזרה · ' + d.matrix.list.length + ' מוצרים</div>' +
+    rangeReturnMovedHtml(d) + supplierPaymentModeCardsHtml(d) + supplierCalculationStepsHtml(d) + rangeProductMatrixHtml(d) +
+    (d.openCnt ? '<div class="text-[11px] text-rose-700/80 font-bold mt-2 bg-rose-50 rounded-lg p-2"><i class="fa-solid fa-clipboard-question"></i> ' + d.openCnt + ' תעודות פתוחות בטווח — חוסרים שטרם זוכו מסומנים בתמונה להדפסה ובטבלה המלאה</div>' : ''); })()`);
+  assert.ok(r.run('monthCloseHtml(lastRangeData)').includes('rc-month-close'), 'ספטמבר נסגר מכאן (היום 5.10.2026)');
   assert.equal(h, r.run('rangePrintButtonHtml(lastRangeData)') + rest);
   await r.open();
   assert.equal(r.visible('mtxPrintModal'), true);
