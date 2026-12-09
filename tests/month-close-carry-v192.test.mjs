@@ -218,7 +218,7 @@ test('"זוכה": תשובה "ברמן זיכתה" מ-31.10 נשמרת, והחו
   assert.match(w[0].path.at(-1), /^decl_cred_/);
   const { timestamp, ...data } = w[0].data;
   assert.ok(timestamp > 0);
-  assert.deepEqual(data, { schema: 1, kind: 'declared', state: 'accepted', docDay: OCT, deviceName: '', writtenBy: '192', declare: 'credited',
+  assert.deepEqual(data, { schema: 1, kind: 'declared', state: 'accepted', docDay: OCT, deviceName: '', writtenBy: r.run('APP_VERSION'), declare: 'credited',
     rows: [{ line: 1, itemCode: '1231', productId: 'code_1231', qty: 2 }], standsFor: { receiptId: RC }, atClose: OCT, id: w[0].path.at(-1) });
   assert.deepEqual(w[1].carry, [], 'שום חוסר לא עובר');
   assert.deepEqual(r.cfg().ledgerCarried, []);

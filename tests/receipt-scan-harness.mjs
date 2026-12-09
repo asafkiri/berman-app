@@ -102,7 +102,9 @@ export function runtime({ storage = new Map(), data = fixture(), realCloudTasks 
   vm.runInContext(moduleSource, context, { filename: 'index.html', timeout: 5000 });
   context.testData = structuredClone(data); context.testWrites = writes; context.testToasts = toasts;
   const run = script => vm.runInContext(script, context, { timeout: 5000 });
-  run(`products = testData.products; promos = testData.promos;
+  // These fixtures exercise a receipt already on the work screen.
+  run(`currentView = 'receiving'; mainMode = 'receiving';
+    products = testData.products; promos = testData.promos;
     showToast = text => testToasts.push(text);
     const auditOriginalAnalyzer = aiRunAnalyzer; aiRunAnalyzer = async () => {};`);
   // v136: בלי הסנכרון בלייב האפליקציה עצמה עורכת תמיד ושומרת ישר לענן (טלפון אחד) — הבדיקות רצות על הקוד האמיתי.

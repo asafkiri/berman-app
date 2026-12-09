@@ -50,7 +50,13 @@ window.fetch=async()=>{window.__paid=(window.__paid||0)+1;throw Error('Unexpecte
 window.t={state:()=>({items:structuredClone(returnsList),sync:returnsEvents?.state(),nav:window.__navigation,requests:window.__paid||0}),scan:id=>addReturn(id),flush:()=>returnsEvents.flush(),open:()=>openReturnsSend(),send:()=>performSend({name:'בדיקה',phone:'0500000000'}),show:()=>setView('returns'),offline:x=>{window.__offline=x;if(!x)window.dispatchEvent(new Event('online'));}};
 ${receivingStart}
 window.t.finishReceiving=async()=>{receiptNoDoc=true;pendingReceipt={lines:receiptList.map(x=>({...x,price:5,lineTotal:x.qty*5})),ex:45,calculatedEx:45,noDoc:true,status:'open',noteParts:[]};await confirmReceipt();};window.t.receiving=()=>structuredClone(receiptList);window.t.receive=(id,n)=>{receiptOpened=true;addReceiptQtyToTop(products.find(p=>p.id===id),n);saveReceiptDraft();};
-${start}setView('returns');window.t.ready=true;
+${start}
+if ('${app}' === 'berman') {
+  if (currentView !== 'home') throw Error('Expected the main menu on launch');
+  renderView();
+  document.getElementById('segReturns').click();
+} else setView('returns');
+window.t.ready=true;
 `;
 const css=`.hidden{display:none!important}.flex{display:flex}.fixed{position:fixed}.inset-0{inset:0}.w-full{width:100%}.flex-1{flex:1}.min-w-0{min-width:0}.flex-wrap{flex-wrap:wrap}.grid{display:grid}.grid-cols-2{grid-template-columns:1fr 1fr}.items-center{align-items:center}.justify-center{justify-content:center}.max-w-3xl{max-width:48rem}.mx-auto{margin-inline:auto}body{margin:0;font:16px Arial}button,input{font:inherit;padding:8px;max-width:100%;box-sizing:border-box}img{max-width:100%}main{padding:10px}#draftHandoffBanner{padding:10px}header{padding:8px}footer{bottom:0;max-width:100%}[id$=Modal]{background:#0008;z-index:50}[id$=Modal]>div{background:white;max-height:90vh;overflow:auto;padding:16px;box-sizing:border-box}input{min-width:0}`;
 const body=html.replace(/<script\s+src="https:[^"]+"><\/script>/g,'').replace(/<link[^>]+(?:href="https:[^"]+"|rel="(?:manifest|preconnect)")[^>]*>/g,'').replace(/<script type="module">[\s\S]*?<\/script>/,()=>'<script type="module">'+setup+source+replay+'</script>').replace('</head>','<style>'+css+'</style></head>');
@@ -61,6 +67,20 @@ async function phone(){const c=await browser.newContext({viewport:{width:390,hei
 const qty=(p,id,n)=>p.waitForFunction(([id,n])=>(window.t.state().items.find(x=>x.productId===id)?.qty||0)===n,[id,n]);
 try{const a=await phone(),b=await phone();
  await a.evaluate(()=>t.receive('milk',9));await b.evaluate(()=>t.receive('bread',4));
+ if(app==='berman'){
+   await a.click('#brandHome');
+   assert.ok(await a.locator('#draftHint').isVisible());
+   await a.click('#segManage');
+   assert.equal(await a.locator('#app [data-role=rc-history]').count(),0);
+   await a.click('#brandHome');
+   await a.click('#btnHistory');
+   await a.goBack();
+   await a.click('#segReceiving');
+   await a.click('#quickReturns');
+   await a.click('#quickReceiving');
+   await a.click('#brandHome');
+   await a.click('#segReturns');
+ }
  await new Promise(r=>setTimeout(r,350));
  assert.deepEqual(await a.evaluate(()=>t.receiving().map(x=>[x.productId,x.qty])),[['milk',9]]);
  assert.deepEqual(await b.evaluate(()=>t.receiving().map(x=>[x.productId,x.qty])),[['bread',4]]);

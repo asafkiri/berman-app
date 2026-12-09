@@ -290,7 +290,7 @@ test(supplier+': manual scan failure and an interrupted reload offer photo recov
  assertManualScreen(b);assert.ok(b.node('app').innerHTML.includes('data-role="'+repair+'"'));
  b.click(repair);
  // v126: שלב הצילום הוא כפתור הניירות; "עמוד אחרי עמוד" מחזיר את כרטיס הצילום של v125
- if(supplier==='berman'){assert.ok(b.node('app').innerHTML.includes('צלם נייר מהנהג'));assert.ok(!b.node('app').innerHTML.includes('type="file"'),'v126: מצלמה רק בפס העליון');b.click('rc-entry-photo-multi');}
+ if(supplier==='berman'){assert.ok(b.node('app').innerHTML.includes('תעודת משלוח שתצלם תפתח קליטה אוטומטית'));assert.ok(!b.node('app').innerHTML.includes('type="file"'),'v126: מצלמה רק בפס העליון');b.click('rc-entry-photo-multi');}
  assert.ok(b.node('app').innerHTML.includes('data-role="'+photoRole(!lineCheckOnly)+'"'));
 });
 // v171: "מעבר לקליטה בסריקת מוצרים" ירד — הסריקה היא חלק מהבדיקה שורה-שורה. הקישור אינו במסך, והתפקיד הישן אינו משנה דבר.

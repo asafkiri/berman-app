@@ -80,8 +80,8 @@ test('setView("returnsHistory") is only a compatibility alias — it lands on th
   assert.match(page, /קליטות, חזרות והניירות מהנהג יחד · פתח קודם את מה שדורש טיפול/);
   assert.doesNotMatch(page, /<h2[^>]*>תעודות קליטה<\/h2>/, 'the old receipts-only heading is gone');
   // ההיסטוריה המאוחדת היא מסך משני — סרגל "חזרה" מוצג, לשוניות המצב לא
-  assert.equal(rt.node('modeTabs').style.display, 'none');
-  assert.equal(rt.node('backBar').classList.contains('hidden'), false);
+  assert.equal(rt.node('homeMenu').hidden, true);
+  assert.equal(rt.node('backToOrder').hidden, false);
 });
 
 test('renderReturnsHistory and rvOrigin are gone; the only "returnsHistory" left in the source is the alias inside setView', () => {
@@ -257,7 +257,7 @@ test('every "returns history" entry point lands on the unified screen', async ()
   const rt = open([verifiedReturn()]);
   rt.run("setView('returns')");
   assert.equal(rt.run('currentView'), 'returns');
-  assert.match(html(rt), /<button data-role="ret-history"[^>]*><i class="fa-solid fa-clock-rotate-left text-blue-600"><\/i> היסטוריית תעודות — קליטות וחזרות<\/button>/);
+  assert.match(html(rt), /<button data-role="ret-history"[^>]*><i class="fa-solid fa-clock-rotate-left text-blue-600"><\/i> היסטוריית תעודות<\/button>/);
   assert.doesNotMatch(html(rt), />היסטוריית חזרות</);
   await rt.click('ret-history');
   assert.equal(rt.run('currentView'), 'receiptsHistory');
@@ -593,4 +593,45 @@ test('v115: a verified card has exactly one "בטל אימות" button — the l
   await rt.run('Promise.resolve()');
   assert.equal(rt.run("returns.find(x => x.id === 'ret_ok').credited"), false);
   assert.match(cardOf(html(rt), 'ret_ok'), /ממתינה לאימות זיכוי/);
+});
+
+
+test('home keeps the receiving draft across shortcuts and offers documents once outside management', async () => {
+  const rt = open([]);
+  const tap = id => rt.events.get(id + ':click')();
+  const view = () => rt.run('currentView');
+  rt.run("setView('home')");
+  assert.equal(rt.node('homeMenu').hidden, false);
+  assert.equal(rt.node('draftHint').hidden, true);
+  await tap('segReceiving');
+  assert.equal(view(), 'receiving');
+  assert.match(rt.node('ledgerBar').innerHTML, /data-role="paper-photo"/);
+  assert.match(rt.node('ledgerBar').innerHTML, /data-role="paper-gallery"/);
+  assert.match(html(rt), /data-role="rc-open-nodoc"/);
+  rt.run("receiptOpened = true; receiptNoDoc = true; receiptList = [{productId:'code_101', name:'לחם', qty:3}]");
+  await tap('quickReturns');
+  assert.equal(view(), 'returns');
+  await tap('quickReceiving');
+  await tap('workReceipts');
+  assert.equal(view(), 'receiptsHistory');
+  await tap('backToOrder');
+  assert.equal(view(), 'receiving');
+  await tap('brandHome');
+  const menu = html(rt);
+  rt.run('renderReceiving()');
+  assert.equal(view(), 'home');
+  assert.equal(html(rt), menu);
+  assert.equal(rt.node('draftHint').hidden, false);
+  assert.equal(rt.node('ledgerBar').innerHTML, '');
+  await tap('segManage');
+  assert.equal(view(), 'manage');
+  assert.equal(rt.node('workReceipts').hidden, true);
+  assert.equal(roleCount(html(rt), 'rc-history'), 0);
+  for (const role of ['rc-prices','rc-promos','rc-analysis']) assert.equal(roleCount(html(rt), role), 1);
+  await tap('brandHome');
+  rt.run("receiptHistoryFilter = 'done'");
+  await tap('btnHistory');
+  assert.equal(view(), 'receiptsHistory');
+  assert.equal(rt.run('receiptHistoryFilter'), 'all');
+  assert.equal(rt.run('receiptList[0].qty'), 3);
 });

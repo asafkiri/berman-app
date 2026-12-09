@@ -14,7 +14,7 @@ test('מקום אחד: "צלם נייר מהנהג" בפס העליון → "ק�
   const r = app(delivery(), { storage });
   r.run(`currentView = 'receiving'; mainMode = 'receiving'; renderReceiving(); refreshLedgerBar();`);
   let html = r.node('app').innerHTML;
-  assert.match(html, /אין קליטה פתוחה/); assert.match(html, /צלם נייר מהנהג" למעלה/);
+  assert.match(html, /תעודת משלוח שתצלם תפתח קליטה אוטומטית/);
   assert.doesNotMatch(html, /type="file"|data-role="rc-open-photo"|data-role="paper-photo"/, 'במסך הקליטה אין מצלמה — רק בפס העליון');
   assert.match(r.node('ledgerBar').innerHTML, /data-role="paper-photo"/); assert.match(r.node('ledgerBar').innerHTML, /צלם נייר מהנהג/);
   assert.match(html, /קבלת סחורה בלי נייר/);

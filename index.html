@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="ברמן">
-    <meta name="theme-color" content="#92400e">
+    <meta name="theme-color" content="#ffffff">
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
@@ -31,7 +31,6 @@
       body { font-family: 'Heebo', sans-serif; padding-bottom:calc(7rem + env(safe-area-inset-bottom)); }
       header { padding-top:env(safe-area-inset-top); }
       #cartWrap { bottom:calc(1.5rem + env(safe-area-inset-bottom)); }
-      #backBar { padding-bottom:calc(.75rem + env(safe-area-inset-bottom)); }
       button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline:3px solid #60a5fa; outline-offset:2px; }
       input[type="number"]::-webkit-outer-spin-button,
       input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
@@ -112,42 +111,98 @@
         #mtxPrintSheet img { display:block; width:99%; height:auto; margin:0 auto; break-inside:avoid; break-after:page; page-break-after:always; }
         #mtxPrintSheet img:last-child { break-after:auto; page-break-after:auto; }
       }
+      /* Main menu and compact work navigation */
+      body.t-home {background:#f3f6fa}
+      .t-bar, #homeMenu {--ink:#16263f; --line:#d5dfea; --surface:white; --muted:#334e6a}
+      html.dark .t-bar, html.dark #homeMenu {--ink:#f1f5f9; --line:#475569; --surface:#1e293b; --muted:#cbd5e1}
+      .t-bar {color:var(--ink); background:var(--surface); border-bottom:1px solid var(--line)}
+      .t-bar [hidden], #homeMenu[hidden], #homeMenu [hidden], .t-home .t-work, .t-home #searchWrap {display:none!important}
+      .t-top,.t-links {display:flex; align-items:center; gap:10px; max-width:48rem; margin:auto; padding:0 16px}
+      .t-top {min-height:52px}
+      .t-home .t-top {min-height:72px; max-width:540px}
+      .t-bar button,#homeMenu button {min-height:44px; touch-action:manipulation; display:flex; align-items:center; gap:8px; font-weight:750}
+      .t-brand {display:flex; align-items:center; font-size:26px; font-weight:800; gap:12px; margin-right:4px}
+      .t-logo {display:grid; place-items:center; width:42px; height:42px; border-radius:12px; background:#984c12; color:white}
+      .t-net {display:flex; align-items:center; gap:6px; margin-inline-start:auto; font-size:13px; color:var(--muted); white-space:nowrap}
+      #onlineDot {width:9px; height:9px; box-shadow:none}
+      #onlineDot.bg-green-400 {background:#159268}
+      #btnSettings {width:44px; justify-content:center}
+      .t-switch {margin-inline-start:auto; color:#185ada}
+      #quickReturns {color:#087f5b}
+      .dark #quickReturns {color:#6ee7b7}
+      .dark #quickReceiving {color:#93c5fd}
+      .t-links {justify-content:space-between; color:var(--muted)}
+      #workTitle {font-weight:800; font-size:18px; color:var(--ink)}
+      #workTitle:not(:empty) {padding-block:6px}
+      #homeMenu,.t-home #app {max-width:540px; margin:auto; padding-inline:18px}
+      #homeMenu {display:grid; gap:14px; padding-top:24px; color:var(--ink)}
+      #homeMenu .t-main {min-height:92px; padding:14px 27px 14px 20px; gap:20px; border-radius:19px; color:white; font-size:27px; font-weight:800}
+      .t-main svg:last-child,#btnHistory svg:last-child {margin-inline-start:auto}
+      #draftHint {display:block; text-align:right; font-size:14px; font-weight:500}
+      #segReceiving {background:#185ada}
+      #segReturns {background:#087f5b}
+      #btnHistory,.t-small button {background:var(--surface); border:1px solid var(--line); border-radius:14px}
+      #homeMenu #btnHistory {min-height:66px; margin-top:8px; padding-inline:29px 20px; gap:22px; font-size:20px}
+      .t-small {display:grid; grid-template-columns:1fr 1fr; gap:11px}
+      #homeMenu .t-small button {min-height:48px; justify-content:center; font-size:15px; color:var(--muted)}
+      .t-home #app {padding-top:16px}
+      .t-home #app button[data-role] {min-height:46px; padding:10px 13px; font-size:15px; text-align:right; box-shadow:none; margin-bottom:9px}
+      .t-home #app button[data-role] span:first-child {white-space:normal}
+      .t-home #app button[data-role] span:last-child {white-space:nowrap}
+      .t-home #app .bg-rose-600[data-role=ret-history] {background:#fff2f2; border:1px solid #f4cccc; color:#b63039}
+      .t-home #app .bg-amber-400[data-role=ret-history] {background:#fff8e6; border:1px solid #efd9a0; color:#825000}
+      .t-home #app [data-role=ret-history] span:last-child {background:transparent}
+      .t-home #ledgerBar:empty, #sharedReceivingBanner:empty {display:none}
+      .t-local {font-size:13px; text-align:center; color:#53677f; margin-bottom:6px}
+      .dark .t-local {color:#cbd5e1}
+      #ledgerBar .gallery-label {display:none}
+      .t-secondary-camera #ledgerBar [data-role=paper-photo] {background:white; color:#185ada; border:1px solid #bed3f9; box-shadow:none}
+      .dark .t-secondary-camera #ledgerBar [data-role=paper-photo] {background:#1e293b; color:#bfdbfe; border-color:#475569}
+      #app [data-role=ret-scan] {background:#087f5b; color:white; box-shadow:none}
+      .photo-start #ledgerBar>div {flex-direction:column; gap:9px}
+      .photo-start #ledgerBar [data-role=paper-photo] {min-height:64px; font-size:20px; background:#185ada; box-shadow:none}
+      .photo-start #ledgerBar [data-role=paper-gallery] {min-height:46px; font-size:15px; gap:8px; border-width:1px; font-weight:700}
+      .photo-start #ledgerBar .gallery-label {display:inline}
+      .photo-start #ledgerBar,.photo-start #app,.photo-start #sharedReceivingBanner {max-width:540px}
+      .photo-start .entry-options>div:first-child {margin-top:0; padding-top:0; border-top:none}
+      .entry-more>summary, #sharedReceivingBanner .saved-copy>summary {display:flex; align-items:center; min-height:44px; cursor:pointer; font-size:14px}
+      .entry-more>summary::after, .saved-copy>summary::after {content:'⌄'; margin-inline-start:auto}
+      .entry-more[open]>summary::after,.saved-copy[open]>summary::after {transform:rotate(180deg)}
+      .entry-more>button {font-size:14px}
+      @media(max-width:410px) {
+        .t-top {gap:5px; padding-inline:9px}
+        .t-top button {gap:4px; font-size:14px}
+        .t-net {font-size:11px; gap:4px}
+      }
+      @media(max-width:355px) { .t-switch svg {display:none} }
+      @media(max-width:370px) {
+        .t-top,.t-links {padding-inline:10px; gap:5px}
+        .t-top button {font-size:14px; gap:4px}
+        .t-net {font-size:11px; gap:4px}
+        #homeMenu,.t-home #app {padding-inline:12px}
+        #homeMenu .t-main {padding-inline:18px 14px; gap:12px; font-size:24px}
+        #homeMenu #btnHistory {padding-inline:23px 14px; gap:14px}
+      }
     </style>
 </head>
-<body class="bg-slate-50 text-slate-800 pb-28">
-
-    <!-- כותרת -->
-    <header class="sticky top-0 z-30 bg-gradient-to-l from-amber-900 to-amber-700 text-white shadow-lg">
-      <div class="max-w-3xl mx-auto px-4 h-16 flex items-center justify-between">
-        <div class="flex items-center gap-2.5 cursor-pointer min-w-0" id="brandHome">
-          <div class="w-10 h-10 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center font-black text-2xl shrink-0">🍞</div>
-          <div class="flex flex-col min-w-0">
-            <h1 class="text-lg font-black leading-none truncate">קליטת ברמן</h1>
-            <div class="flex items-center gap-1.5 mt-1">
-              <span id="onlineDot" class="inline-flex rounded-full h-2.5 w-2.5 bg-green-400 shadow-[0_0_6px_rgba(74,222,128,.8)]"></span>
-              <span id="onlineText" class="text-xs text-amber-50/90 font-medium" aria-live="polite">בודק חיבור…</span>
-            </div>
-          </div>
-        </div>
-        <div class="flex gap-1 shrink-0">
-          <button id="btnDark" class="btn-tap w-11 h-11 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center border border-white/15" title="מצב כהה" aria-label="החלף מצב כהה"><i id="darkIcon" class="fa-solid fa-moon"></i></button>
-          <button id="btnNotes" class="btn-tap relative w-11 h-11 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center border border-white/15" title="הערות ותזכורות" aria-label="הערות ותזכורות"><i class="fa-solid fa-note-sticky"></i><span id="notesBadge" class="hidden absolute -top-1.5 -left-1.5 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[10px] font-black rounded-full flex items-center justify-center border-2 border-amber-700">0</span></button>
-          <button id="btnHistory" class="btn-tap w-11 h-11 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center border border-white/15" title="היסטוריה" aria-label="פתח היסטוריה"><i class="fa-solid fa-clock-rotate-left"></i></button>
-          <button id="btnSettings" class="btn-tap w-11 h-11 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center border border-white/15" title="הגדרות" aria-label="פתח הגדרות"><i class="fa-solid fa-gear"></i></button>
-        </div>
+<body class="t-home bg-slate-50 text-slate-800 pb-28">
+    <header class="t-bar sticky top-0 z-30">
+      <div class="t-top">
+        <h1 id="homeBrand" class="t-brand"><span class="t-logo"><span aria-hidden="true">🍞</span></span>ברמן</h1>
+        <button id="brandHome" class="t-work"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg> תפריט ראשי</button>
+        <button id="quickReturns" class="t-switch t-work" hidden><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 10l6 6 M4 10h10a7 7 0 0 1 7 7v3"/></svg> החזרה יבש</button>
+        <button id="quickReceiving" class="t-switch t-work" hidden><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 17V5h12v12H8m-6 0h2m10-9h4l4 5v4h-2m-6 0h2m-1.7-4H22 M8 17.5a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M20 17.5a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg> קליטה</button>
+        <span class="t-net" role="status">
+          <span id="onlineDot" class="rounded-full bg-green-400"></span>
+          <span id="onlineText">בודק חיבור…</span>
+        </span>
+        <button id="btnSettings" class="btn-tap" aria-label="הגדרות" title="הגדרות"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.6 3.6 10.2 2h3.6l.6 1.6 1.9.8 1.6-.7 2.5 2.5-.7 1.6.8 1.9 1.5.6v3.5l-1.5.6-.8 1.9.7 1.6-2.5 2.5-1.6-.7-1.9.8-.6 1.5h-3.6l-.6-1.5-1.9-.8-1.6.7-2.5-2.5.7-1.6-.8-1.9-1.5-.6v-3.5l1.5-.6.8-1.9-.7-1.6 2.5-2.5 1.6.7z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0"/></svg></button>
       </div>
-
-      <!-- לשוניות מצב -->
-      <div id="modeTabs" class="max-w-3xl mx-auto px-4 pb-2">
-        <div class="flex bg-white/10 rounded-xl p-1 border border-white/15">
-          <button id="segOrder" style="display:none" class="flex-1 py-2 rounded-lg text-sm font-black flex items-center justify-center gap-1.5"><i class="fa-solid fa-cart-shopping text-xs"></i> הזמנה</button>
-          <button id="segReceiving" class="flex-1 py-2 rounded-lg text-sm font-black flex items-center justify-center gap-1.5"><i class="fa-solid fa-truck-ramp-box text-xs"></i> קליטה</button>
-          <button id="segReturns" class="flex-1 py-2 rounded-lg text-sm font-black flex items-center justify-center gap-1.5"><i class="fa-solid fa-rotate-left text-xs"></i> החזרה יבש</button>
-          <!-- v227: ניהול הוא טאב קבוע בשורה — לא כרטיס מתקפל בתוך הקליטה -->
-          <button id="segManage" class="flex-1 py-2 rounded-lg text-sm font-black flex items-center justify-center gap-1.5"><i class="fa-solid fa-screwdriver-wrench text-xs"></i> ניהול</button>
-        </div>
-      </div>
-
+      <nav class="t-links t-work" aria-label="ניווט במסך העבודה">
+        <span id="workTitle"></span>
+        <button id="backToOrder" hidden></button>
+        <button id="workReceipts" hidden><i class="fa-solid fa-file-lines" aria-hidden="true"></i> תעודות</button>
+      </nav>
       <!-- חיפוש -->
       <div id="searchWrap" class="max-w-3xl mx-auto px-4 pb-3">
         <div class="relative">
@@ -157,6 +212,16 @@
         </div>
       </div>
     </header>
+    <nav id="homeMenu" aria-label="תפריט ראשי">
+      <button id="segOrder" hidden>הזמנה</button>
+      <button id="segReceiving" class="btn-tap t-main"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 17V5h12v12H8m-6 0h2m10-9h4l4 5v4h-2m-6 0h2m-1.7-4H22 M8 17.5a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M20 17.5a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg> <span>קליטת סחורה<small id="draftHint" hidden>המשך קליטה פתוחה</small></span> <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button>
+      <button id="segReturns" class="btn-tap t-main"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 10l6 6 M4 10h10a7 7 0 0 1 7 7v3"/></svg> החזרה יבש <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button>
+        <button id="btnHistory" class="btn-tap" title="היסטוריית תעודות" aria-label="היסטוריית תעודות"><svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2h10l4 4v16H5z M14 2v5h5 M9 11h6 M9 15h6 M9 18h3"/></svg> תעודות <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button>
+      <div class="t-small">
+        <button id="btnNotes" class="btn-tap"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 3h16v12l-6 6H4z M14 21v-6h6 M8 8h8 M8 12h5"/></svg> הערות <span id="notesBadge" class="hidden bg-rose-600 text-white text-xs rounded-full px-2">0</span></button>
+        <button id="segManage" class="btn-tap"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3h6v7H3V3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></svg> ניהול</button>
+      </div>
+    </nav>
 
     <!-- תוכן ראשי -->
     <div id="sharedReceivingBanner" class="max-w-3xl mx-auto px-4 pt-3" aria-live="polite"></div>
@@ -171,13 +236,6 @@
       <button id="cartBtn" class="btn-tap pointer-events-auto hidden items-center gap-3 px-8 py-4 rounded-full shadow-2xl bg-blue-600 text-white">
         <i class="fa-solid fa-paper-plane text-lg"></i>
         <span class="font-black text-lg"><span id="cartLabel">סיום הזמנה</span> (<span id="cartCount">0</span>)</span>
-      </button>
-    </div>
-
-    <!-- סרגל חזרה (במסכים שאינם הזמנה) -->
-    <div id="backBar" class="hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 p-3 flex justify-center z-20">
-      <button id="backToOrder" class="btn-tap bg-blue-100 text-blue-700 px-6 py-3 rounded-xl font-black flex items-center gap-2 w-full max-w-sm justify-center">
-        <i class="fa-solid fa-chevron-right"></i> חזרה להזמנה
       </button>
     </div>
 
@@ -761,8 +819,8 @@ const INITIAL_PRODUCTS = []; // הקטלוג נזרע לענן מ-BERMAN_CATALOG
 // ===== מצב =====
 let products = [], contacts = [], history = [], notes = [], trash = [], actionLog = [];
 let orderState = {};
-let currentView = 'receiving';
-let mainMode = 'receiving'; // תנובה: קליטה בלבד — אין מסך הזמנות
+let currentView = 'home';
+let mainMode = 'home';
 let returnsList = [];
 // v24: שתי רשימות חזרה חיות זו לצד זו — השבועית (מוצרים+ארגזים) והיומית
 // (לרוב ארגזים, בכל יום אספקה). returnsList הוא תמיד הרשימה הפעילה;
@@ -897,7 +955,7 @@ let sharedReceiptScanToken = null;
 
 let receivingDigitsMissTimer = null;
 let receivingDigitsMissNotified = '';
-const APP_VERSION = '192'; // סגירת חודש עם חוסר פתוח: שאלה על כל חוסר — "זוכה" (נרשם שברמן זיכתה בחשבונית של החודש) או "עובר לחודש הבא" (נשאר במאזן ובתיבה האדומה עם "עבר מ<החודש>"). עד 191 הסגירה הוציאה אותו בלי שאלה
+const APP_VERSION = '193'; // תפריט ראשי וקליטה
 // מאותחל לפני ההתחברות: גם נפילה מיידית לעבודה מקומית יכולה לצייר את המסך.
 let ledgerLoadingSources = null;
 let ledgerFailedSources = new Set();
@@ -1770,26 +1828,35 @@ function setView(v, navOpts) {
   if (v === 'receiving' && sharedReceiving?.ready && sharedReceiptLastView === 'reconcile' && reconcileData) v = 'reconcile';
   currentView = v;
   movingId = null;
-  if (v === 'order' || v === 'returns' || v === 'receiving' || v === 'manage') mainMode = v;
+  if (['home','order','returns','receiving','manage'].includes(v)) mainMode = v;
   if (v === 'reconcile') mainMode = 'receiving';
   if (!navOpts.fromPop) {
     try {
-      const state = { bermanView: v };
-      if (navOpts.replace) history.replaceState(state, '', location.href);
-      else history.pushState(state, '', location.href);
+      const state = { bermanView: v, mainMode };
+      if (navOpts.replace) window.history.replaceState(state, '', location.href);
+      else window.history.pushState(state, '', location.href);
     } catch (e) {}
   }
   renderView();
   window.scrollTo({ top: 0 });
 }
-function updateModeTabs() {
-  const o = $('segOrder'), r = $('segReturns'), c = $('segReceiving'), m = $('segManage'); if (!o || !r || !c) return;
-  const base = 'flex-1 py-2 rounded-lg text-sm font-black flex items-center justify-center gap-1.5 whitespace-nowrap ';
-  const act = 'bg-white text-emerald-700 shadow', off = 'text-white/75';
-  o.className = base + (mainMode === 'order' ? act : off);
-  r.className = base + (mainMode === 'returns' ? act : off);
-  c.className = base + (mainMode === 'receiving' ? act : off);
-  if (m) m.className = base + (mainMode === 'manage' ? act : off);
+function backTarget() {
+  return ['trash','health','backup','actionLog','contacts'].includes(currentView) ? 'settings' : mainMode;
+}
+function updateNavigation(isMain) {
+  const home = currentView === 'home';
+  if (currentView !== 'receiving') document.body.classList.remove('photo-start');
+  document.body.classList.toggle('t-home', home);
+  document.body.classList.toggle('t-secondary-camera', ['returns','manage','receiptsHistory','ledger'].includes(currentView));
+  $('homeMenu').hidden = !home;
+  $('homeBrand').hidden = !home;
+  $('quickReturns').hidden = currentView !== 'receiving';
+  $('quickReceiving').hidden = currentView !== 'returns';
+  $('workReceipts').hidden = currentView !== 'receiving' && currentView !== 'order';
+  const back = !home && !isMain && currentView !== 'reconcile' && backTarget() !== 'home';
+  $('backToOrder').hidden = !back;
+  $('workTitle').hidden = back;
+  $('workTitle').textContent = ({receiving:'קליטת סחורה',returns:'החזרה יבש',order:'הזמנה'})[currentView] || '';
 }
 function renderView() {
   const isOrder = currentView === 'order';
@@ -1798,12 +1865,9 @@ function renderView() {
   const isManage = currentView === 'manage'; // v227
   const isMain = isOrder || isReturns || isReceiving || isManage;
   $('searchWrap').style.display = isOrder ? '' : 'none';
-  $('modeTabs').style.display = isMain ? '' : 'none';
-  // v46: במסך ההשוואה הפוטר הדביק ("חזור לסריקה") יושב מעל הסרגל הגלובלי —
-  // מסתירים את "חזרה להזמנה" כדי שלא יציץ מתחתיו ככפתור כפול.
-  $('backBar').classList.toggle('hidden', isMain || currentView === 'reconcile');
-  updateModeTabs();
-  if (isOrder) renderOrder();
+  updateNavigation(isMain);
+  if (currentView === 'home') renderHome();
+  else if (isOrder) renderOrder();
   else if (isReturns) renderReturns();
   else if (isReceiving) renderReceiving();
   else if (isManage) renderManage();
@@ -1834,7 +1898,8 @@ function renderView() {
 }
 function updateBackBarLabel() {
   const b = $('backToOrder'); if (!b) return;
-  const txt = (currentView === 'trash' || currentView === 'health' || currentView === 'backup' || currentView === 'actionLog' || currentView === 'contacts') ? 'חזרה להגדרות' : (mainMode === 'returns' ? 'חזרה להחזרות' : (mainMode === 'manage' ? 'חזרה לניהול' : 'חזרה לקליטה'));
+  const labels = {settings:'חזרה להגדרות', returns:'חזרה להחזרות', manage:'חזרה לניהול', receiving:'חזרה לקליטה', order:'חזרה להזמנה', home:'תפריט ראשי'};
+  const txt = labels[backTarget()];
   b.innerHTML = '<i class="fa-solid fa-chevron-right"></i> ' + txt;
 }
 
@@ -2056,6 +2121,7 @@ function renderSettings() {
     '<div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 mb-4">' +
       '<div class="flex items-center gap-2 mb-2"><i class="fa-solid fa-sliders text-blue-600"></i><h2 class="font-black text-lg text-slate-800">הגדרות מערכת</h2></div>' +
       '<div class="text-[11px] text-slate-400 font-bold mb-3">נשמר בענן — מתעדכן בכל המכשירים · גרסת אפליקציה: ' + APP_VERSION + '</div>' +
+      '<button data-role="cfg-theme" class="btn-tap w-full border border-slate-200 rounded-xl py-3 my-2 font-bold">' + themeLabel() + '</button>' +
       '<div class="mb-2"><label class="block text-xs font-bold text-slate-500 mb-1">שם החנות (מופיע על השלטים)</label><input id="cfgStore" type="text" value="' + storeName.replace(/"/g, '&quot;') + '" class="w-full p-2.5 rounded-lg border-2 border-slate-200 outline-none font-black focus:border-blue-500"></div>' +
       '<div class="flex gap-2 items-end">' +
         '<div class="flex-1"><label class="block text-xs font-bold text-slate-500 mb-1">מע״מ (%)</label><input id="cfgVat" type="text" inputmode="decimal" value="' + r2(VAT * 100) + '" class="w-full p-2.5 rounded-lg border-2 border-slate-200 outline-none text-center font-black focus:border-blue-500"></div>' +
@@ -3268,7 +3334,7 @@ async function toggleHidden(id) {
 
 // ===== מרחב חזרות =====
 function emptyReturnsHtml() {
-  return '<div class="text-center py-8 text-slate-400"><i class="fa-solid fa-rotate-left text-3xl mb-2"></i><div class="font-bold">הרשימה ריקה</div><div class="text-xs mt-1">חפש מוצר למעלה והוסף לרשימת החזרות</div></div>';
+  return '<div class="text-center py-8 text-slate-400"><i class="fa-solid fa-rotate-left text-3xl mb-2"></i><div class="font-bold">הרשימה ריקה</div><div class="text-xs mt-1">סרוק פריט כדי להוסיף אותו להחזרה</div></div>';
 }
 function buildReturnRow(it) {
   // v78: שורה שהוחזרה מפער זיכוי בתעודה קודמת — מסומנת. v123: בלי מחיר —
@@ -3315,7 +3381,7 @@ function pendingReturnsBannerHtml() {
 // עוד לא, כל החזרה ישנה נראתה "חסר זיכוי" ("יש פער בזיכוי ב-7 תעודות חזרות"), והבאנר נשאר כך עד שהמסך צויר מחדש.
 // במסך החזרות, בלי באנר, במקומו כפתור ההיסטוריה.
 function ledgerHistoryButtonHtml() {
-  return '<button data-role="ret-history" class="btn-tap w-full bg-white border-2 border-slate-200 text-slate-700 rounded-xl py-3.5 font-black text-base flex items-center justify-center gap-2 mb-3 shadow-sm"><i class="fa-solid fa-clock-rotate-left text-blue-600"></i> היסטוריית תעודות — קליטות וחזרות</button>';
+  return '<button data-role="ret-history" class="btn-tap w-full bg-white border-2 border-slate-200 text-slate-700 rounded-xl py-3.5 font-black text-base flex items-center justify-center gap-2 mb-3 shadow-sm"><i class="fa-solid fa-clock-rotate-left text-blue-600"></i> היסטוריית תעודות</button>';
 }
 function pendingReturnsBannerInnerHtml() { return pendingReturnsBannerHtml() || (currentView === 'returns' ? ledgerHistoryButtonHtml() : ''); }
 function pendingReturnsBannerBoxHtml() { return '<div id="pendingReturnsBanner">' + pendingReturnsBannerInnerHtml() + '</div>'; }
@@ -6467,9 +6533,17 @@ function commitQty(again) {
   }
 }
 
-// --- מסך התעודה הנוכחית ---
-// --- v227: מסך ניהול — טאב קבוע בשורת המצבים, לצד קליטה/חזרות ---
-// מרכז את כלי המנהל במקום אחד קבוע, כדי שלא יצטרכו להיכנס לקליטה כדי להגיע אליהם.
+// תפריט ראשי וניהול
+function updateHomeDraft() {
+  const pending = localReceivingPending();
+  const hint = $('draftHint');
+  hint.hidden = !pending && receivingDraftEmpty();
+  hint.textContent = pending ? 'השמירה ממתינה לאישור' : 'המשך קליטה פתוחה';
+}
+function renderHome() {
+  updateHomeDraft();
+  app.innerHTML = openIssuesBannerHtml({compact:true}) + pendingReturnsBannerBoxHtml();
+}
 function renderManage() {
   const btn = (role, icon, label, extra) =>
     '<button data-role="' + role + '" class="btn-tap ' + (extra || 'border-slate-200') + ' bg-white border rounded-2xl py-4 px-3 font-black text-slate-700 text-sm flex flex-col items-center justify-center gap-2 shadow-sm"><i class="fa-solid ' + icon + ' text-2xl"></i><span>' + label + '</span></button>';
@@ -6480,8 +6554,7 @@ function renderManage() {
       '<div class="grid grid-cols-2 gap-2">' +
         btn('rc-prices', 'fa-tags text-blue-600', 'מוצרים ומחירים') +
         btn('rc-promos', 'fa-percent text-rose-600', 'מבצעים') +
-        btn('rc-history', 'fa-folder-open text-blue-600', 'תעודות') +
-        btn('rc-analysis', 'fa-chart-simple text-emerald-600', 'ניתוח מוצרים') +
+        btn('rc-analysis', 'fa-chart-simple text-emerald-600', 'ניתוח מוצרים', 'col-span-2 border-slate-200') +
       '</div>' +
     '</div>';
 }
@@ -6541,13 +6614,15 @@ function receivingReadingHtml() {
 // אין קליטה פתוחה: משפט אחד — לאן ללחוץ. מה שכבר נקרא מוצג רק כשיש; כל השאר מקופל ב"עוד אפשרויות"
 function receivingOneButtonCardHtml() {
   const waitsForPaper = !!receiptAttachTarget || receiptList.length > 0;
-  return '<div class="text-center mb-4"><i class="fa-solid fa-truck text-violet-600 text-4xl mb-2" aria-hidden="true"></i><div class="font-black text-slate-800 text-lg">' + (receiptAttachTarget ? 'צירוף התעודה' : receiptList.length ? 'הספירה שמורה — חסרה תעודת המשלוח' : 'אין קליטה פתוחה') + '</div>' +
-      '<div class="text-sm text-slate-600 font-bold mt-1"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i> ' + (waitsForPaper ? 'צלם את התעודה בכפתור "צלם נייר מהנהג" למעלה — היא תצטרף לספירה הזאת.' : 'צלם את הניירות מהנהג בכפתור "צלם נייר מהנהג" למעלה. תעודת המשלוח תפתח כאן את הקליטה לבד.') + '</div></div>' +
+  const hint = waitsForPaper
+    ? '<div class="font-black text-slate-800">' + (receiptAttachTarget ? 'צירוף התעודה' : 'הספירה שמורה — חסרה תעודת המשלוח') + '</div>צלם את התעודה והיא תצטרף לספירה הזאת.'
+    : 'תעודת משלוח שתצלם תפתח קליטה אוטומטית.';
+  return '<div class="text-sm text-slate-600 text-center mb-3">' + hint + '</div>' +
     receivingReadingHtml() + receivingWaitingPhotosHtml() + receivingReadyDeliveryHtml();
 }
 // מה שלא צריך לדעת כדי להתחיל: הקלדה בלי רשת, תאריך אחר, תעודה ארוכה
 function receivingMoreOptionsHtml(dateBox) {
-  return '<details class="mt-4 pt-2 border-t border-slate-200"' + (receiptDocDate ? ' open' : '') + '><summary class="cursor-pointer min-h-[44px] flex items-center text-xs font-black text-slate-500">עוד אפשרויות</summary>' +
+  return '<details class="entry-more mt-4 pt-2 border-t border-slate-200"' + (receiptDocDate ? ' open' : '') + '><summary class="cursor-pointer min-h-[44px] flex items-center text-xs font-black text-slate-500">עוד אפשרויות</summary>' +
     '<button data-role="rc-entry-manual" class="btn-tap w-full min-h-[44px] text-right text-slate-600 py-2 font-black text-xs underline">אין רשת או שהנייר לא קריא — הקלד את המספרים מתחתית התעודה</button>' +
     dateBox +
     '<button data-role="rc-entry-photo-multi" class="btn-tap w-full min-h-[44px] text-right text-slate-600 py-2 font-black text-xs underline mt-1">תעודת משלוח ארוכה שלא נכנסת בצילום אחד — צלם אותה עמוד אחרי עמוד</button></details>';
@@ -8632,6 +8707,7 @@ function receivingDropDeliveryDoc(docIndex) {
 }
 
 function renderReceiving() {
+  if (currentView === 'home') { updateHomeDraft(); return; }
   renderReceivingScreen();
   refreshReceiptLinePending(); // v171: חלון בדיקה שפתוח מעל המסך (בדיקה ממתינה) — תמיד באותו מצב של הנייר כמו המסך שמאחוריו
 }
@@ -8642,6 +8718,7 @@ function renderReceivingScreen() {
   // v107: גם אחרי "צלם את התעודה" מתוך קליטה שכבר נספרה — השורות נשמרות,
   // ושלב הצילום מוצג שוב עד שהנייר נפתח.
   const opened = receiptAttachTarget ? receiptOpened : (receiptOpened || (receiptList.length > 0 && !receiptPhotoStepPending()));
+  if (opened) document.body.classList.remove('photo-start');
   const noDocRecs = receipts.filter(receiptAwaitingDoc);
   const noDocBanner = noDocRecs.length ? '<button data-role="rc-history" class="btn-tap w-full bg-amber-50 border border-amber-300 text-amber-800 rounded-xl py-2.5 px-3 font-bold text-sm flex items-center justify-between gap-2 mb-3"><span><i class="fa-solid fa-file-circle-xmark"></i> ' + (noDocRecs.length === 1 ? 'קליטה אחת בלי תעודה — ממתינה לנייר' : noDocRecs.length + ' קליטות בלי תעודה — ממתינות לנייר') + '</span><span class="text-xs font-black bg-amber-100 px-2 py-0.5 rounded-lg">לצירוף ←</span></button>' : '';
   // v129: במקום "N תעודות עם הפרש פתוח" וכפתור המאזן בפס — מה פתוח מול ברמן, משפט לכל דבר (בזמן ספירה — שורה אחת)
@@ -8657,10 +8734,11 @@ function renderReceivingScreen() {
     const dateBox = '<details class="mt-3 bg-slate-50 border border-slate-200 rounded-xl"' + (receiptDocDate ? ' open' : '') + '><summary class="cursor-pointer px-3 py-2.5 text-sm font-black text-slate-600"><i class="fa-solid fa-calendar-day"></i> תעודה מתאריך אחר</summary><div class="px-3 pb-3"><input id="rcDocDate" type="date" value="' + htmlEscape(receiptDocDate || '') + '" class="w-full h-11 text-center text-sm font-black border-2 border-slate-200 rounded-xl outline-none focus:border-blue-500 bg-white"><button data-role="rc-date-clear" class="btn-tap w-full mt-1.5 py-2.5 rounded-xl font-black text-sm bg-white border-2 border-slate-200 text-slate-600"><i class="fa-solid fa-rotate-left"></i> נקה תאריך — חזרה להיום</button><div class="text-xs text-slate-500 font-bold mt-1">ריק = היום</div></div></details>';
     // v126: כפתור אחד לכל נייר — כשאין צילום ישן שמחכה ואין קריאה (תעודה ארוכה: "עמוד אחרי עמוד")
     const oneButton = photoMode && aiTotalPages() === 0 && !aiScanResponse && !rcMultiPhotoWanted;
+    document.body.classList.toggle('photo-start', currentView === 'receiving' && oneButton);
     const steps = '<div class="grid grid-cols-3 gap-1 mb-4 text-center text-xs font-black"><div class="bg-blue-600 text-white rounded-lg py-2">1 · ' + (oneButton ? 'הניירות מהנהג' : photoMode ? 'צילום התעודה' : 'נתוני תעודה') + '</div><div class="bg-slate-100 text-slate-400 rounded-lg py-2">2 · ' + (oneButton ? 'ספירה' : 'סריקה') + '</div><div class="bg-slate-100 text-slate-400 rounded-lg py-2">3 · בדיקה</div></div>';
     app.innerHTML = banner + pendingReturnsBannerBoxHtml() + topButtons + receivingAttachBannerHtml() + receivingCountedBannerHtml() +
       '<div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm mt-2">' + (oneButton ? '' : steps) +
-        (oneButton ? receivingOneButtonCardHtml() + receivingNoDocGateHtml() + receivingMoreOptionsHtml(dateBox)
+        (oneButton ? receivingOneButtonCardHtml() + '<div class="entry-options">' + receivingNoDocGateHtml() + receivingMoreOptionsHtml(dateBox) + '</div>'
           : photoMode
           ? '<div class="text-center mb-3"><i class="fa-solid fa-camera-retro text-violet-600 text-4xl mb-2"></i><div class="font-black text-slate-800 text-lg">צלם את התעודה</div><div class="text-sm text-slate-500">בזמן שהנייר עוד ביד. "סה"כ כללי" ו"סה"כ שורות" ייקראו ממנו לבד — אין מה להקליד.</div></div>' +
             '<div class="rounded-xl bg-blue-50 border border-blue-200 p-2 text-[11px] font-black text-blue-800 mb-3"><i class="fa-solid fa-expand"></i> כל צילום נפתח בגודל מלא. סובב עד שהכתב ישר ואשר — בלי אישור התמונה לא נשלחת.</div>' +
@@ -15951,9 +16029,9 @@ function receiptsRangeHtml() {
         '<button data-role="rc-month-prev" class="btn-tap bg-slate-100 text-slate-700 rounded-lg py-2 font-black text-xs">חודש שעבר</button>' +
         '<button data-role="rc-month-cur" class="btn-tap bg-slate-100 text-slate-700 rounded-lg py-2 font-black text-xs">החודש הנוכחי</button>' +
       '</div>' +
-      '<div class="flex gap-2 mb-3">' +
-        '<div class="flex-1"><label class="text-[11px] text-slate-400 font-bold block mb-1">מתאריך</label><input id="rcFrom" type="date" class="w-full p-2 rounded-lg border-2 border-slate-200 outline-none text-sm font-bold focus:border-blue-500"></div>' +
-        '<div class="flex-1"><label class="text-[11px] text-slate-400 font-bold block mb-1">עד תאריך</label><input id="rcTo" type="date" class="w-full p-2 rounded-lg border-2 border-slate-200 outline-none text-sm font-bold focus:border-blue-500"></div>' +
+      '<div class="flex flex-wrap gap-2 mb-3">' +
+        '<div class="flex-1 min-w-[136px]"><label class="text-[11px] text-slate-400 font-bold block mb-1">מתאריך</label><input id="rcFrom" type="date" class="w-full p-2 rounded-lg border-2 border-slate-200 outline-none text-sm font-bold focus:border-blue-500"></div>' +
+        '<div class="flex-1 min-w-[136px]"><label class="text-[11px] text-slate-400 font-bold block mb-1">עד תאריך</label><input id="rcTo" type="date" class="w-full p-2 rounded-lg border-2 border-slate-200 outline-none text-sm font-bold focus:border-blue-500"></div>' +
       '</div>' +
       '<button data-role="rc-calc" class="btn-tap w-full bg-amber-500 text-white rounded-xl py-2.5 font-black flex items-center justify-center gap-2"><i class="fa-solid fa-calculator"></i> חשב סכום</button>' +
       '<div id="rcRangeResult" class="hidden mt-3 bg-amber-50 border border-amber-200 rounded-xl p-3"></div>' +
@@ -21264,7 +21342,7 @@ function refreshLedgerBar() {
   // v129: בלי כפתור "מאזן" — מה שפתוח מוסבר במשפטים במסך הקליטה ובניהול (openIssuesBannerHtml)
   el.innerHTML = '<div class="flex gap-2">' +
     '<button data-role="paper-photo" class="btn-tap flex-1 min-w-0 min-h-[48px] bg-blue-600 text-white rounded-xl py-2.5 font-black text-sm flex items-center justify-center gap-1.5 shadow"><i class="fa-solid fa-camera"></i> צלם נייר מהנהג</button>' +
-    '<button data-role="paper-gallery" aria-label="בחר תמונות של ניירות מהגלריה" class="btn-tap shrink-0 min-w-[48px] min-h-[48px] bg-white border-2 border-blue-200 text-blue-700 rounded-xl flex items-center justify-center"><i class="fa-solid fa-images"></i></button></div>';
+    '<button data-role="paper-gallery" aria-label="בחר תמונות של ניירות מהגלריה" class="btn-tap shrink-0 min-w-[48px] min-h-[48px] bg-white border-2 border-blue-200 text-blue-700 rounded-xl flex items-center justify-center"><i class="fa-solid fa-images"></i><span class="gallery-label">בחר תמונות מהגלריה</span></button></div>';
 }
 // ===== v129: מה פתוח מול ברמן — משפט לכל דבר =====
 // במקום "מאזן: N לטיפול" בפס ו"N תעודות עם הפרש פתוח": כל מה שדורש טיפול — מהמאזן (חיוב כפול, זיכוי
@@ -23399,7 +23477,7 @@ function renderReceiptsHistory() {
       (returns.length ? '<div><button data-role="clear-returns-history" class="btn-tap mt-2 text-xs font-bold text-red-500 bg-red-50 px-3 py-2 rounded-lg"><i class="fa-solid fa-trash-can"></i> מחק את כל היסטוריית החזרות</button></div>' : '') +
       '</details>'
     : '';
-  const filterBar = '<div class="flex gap-2 overflow-x-auto pb-2 mb-2">' + filterBtn('open', 'פתוחות') + filterBtn('credit', 'ממתינות לזיכוי') + filterBtn('done', 'הושלמו') + filterBtn('all', 'הכול') + '</div>' +
+  const filterBar = '<div class="flex flex-wrap gap-2 pb-2 mb-2">' + filterBtn('open', 'פתוחות') + filterBtn('credit', 'ממתינות לזיכוי') + filterBtn('done', 'הושלמו') + filterBtn('all', 'הכול') + '</div>' +
     returnsStatus + manageBlock;
   // v127: הניירות מהנהג — תעודות לכל דבר ברשימה
   let paperLg = null, paperAll = [], paperList = [];
@@ -25966,8 +26044,16 @@ $('retMergeModal').addEventListener('click', (e) => {
   if (b.dataset.role === 'ret-merge-cancel') hideRetMergeModal();
   else if (b.dataset.role === 'ret-merge-pick') confirmReturnMergePick(b.dataset.id);
 });
-$('brandHome').addEventListener('click', () => setView('receiving'));
-$('btnHistory').addEventListener('click', () => { if (mainMode === 'returns') receiptHistoryFilter = 'all'; setView(mainMode === 'order' ? 'history' : 'receiptsHistory'); }); // v114: מלשונית החזרות — כל התעודות, בלי מסנן ישן // v114: חזרות/קליטה/ניהול — כולם למסך התעודות המאוחד; הזמנה — להיסטוריית ההזמנות
+$('brandHome').addEventListener('click', () => setView('home'));
+$('quickReturns').addEventListener('click', () => setView('returns'));
+$('quickReceiving').addEventListener('click', () => setView('receiving'));
+$('workReceipts').addEventListener('click', openHistory);
+// v122: מלשונית החזרות כפתור ההיסטוריה מראה את כל התעודות — מסנן שנבחר בביקור קודם במסך התעודות לא מסתיר חזרות
+function openHistory() {
+  if (mainMode === 'returns' || mainMode === 'home') receiptHistoryFilter = 'all';
+  setView(mainMode === 'order' ? 'history' : 'receiptsHistory');
+}
+$('btnHistory').addEventListener('click', openHistory);
 $('segOrder').addEventListener('click', () => setView('order'));
 $('segReturns').addEventListener('click', () => setView('returns'));
 $('segReceiving').addEventListener('click', () => setView('receiving'));
@@ -27227,7 +27313,7 @@ document.getElementById('app').addEventListener('change', (e) => {
   anSelectedKey = null; renderAnalysis(); anLoadData();
 });
 
-$('backToOrder').addEventListener('click', () => setView(['trash', 'health', 'backup', 'actionLog', 'contacts'].includes(currentView) ? 'settings' : mainMode));
+$('backToOrder').addEventListener('click', () => setView(backTarget()));
 $('cartBtn').addEventListener('click', () => { if (mainMode === 'returns') openReturnsSend(); else if (mainMode === 'receiving') receiptFinishFromBar(); else openSendCurrent(); });
 $('promptCancel').addEventListener('click', hidePrompt);
 $('promptOk').addEventListener('click', savePrompt);
@@ -27716,7 +27802,7 @@ app.addEventListener('click', (e) => {
   }
   else if (role === 'pr-create') openProdModal(null, false, t.dataset.code);
   else if (role === 'edit-prod') { const p = products.find(x => x.id === id); if (p) openProdModal(p, false); }
-  else if (role === 'rc-history') setView('receiptsHistory');
+  else if (role === 'rc-history') { receiptHistoryFilter = 'all'; setView('receiptsHistory'); }
   else if (role === 'rc-analysis') { anSelectedKey = null; anQuery = ''; anPreset = 'last'; anWeekPick = ''; setView('analysis'); anLoadData(); } // v230: ניתוח שבועי
   else if (role === 'rc-plus') changeReceiptQty(id, 1);
   else if (role === 'rc-minus') changeReceiptQty(id, -1);
@@ -27776,6 +27862,11 @@ app.addEventListener('click', (e) => {
   else if (role === 'sign-download') downloadSignImage();
   else if (role === 'sign-apply-rec') { if (signMaker) { const s = signMaker.signs[parseInt(id, 10)]; if (s) { const rec = signRecommend(s); if (rec) { if (rec.type === 'pct') s.pct = String(rec.value); else s.price = String(rec.value); renderSignMaker(); } } } }
   else if (role === 'sign-pp') { if (signMaker) { const pp = parseInt(t.dataset.pp, 10); if (signMaker.signs.length > pp) { showToast('בחרת ' + signMaker.signs.length + ' מבצעים — הסר כדי לעבור ל-' + pp + ' בדף', null, null, 2800); } else { signMaker.perPage = pp; signMaker.small = t.dataset.small === '1'; renderSignMaker(); } } }
+  else if (role === 'cfg-theme') {
+    const on = document.documentElement.classList.toggle('dark');
+    try { localStorage.setItem('bm_dark', on ? '1' : '0'); } catch (e) {}
+    t.innerHTML = themeLabel();
+  }
   else if (role === 'cfg-save') saveAppConfig();
   else if (role === 'promo-open') openPromoEdit(id);
   else if (role === 'promo-info') openPromoPopup(id);
@@ -27922,6 +28013,7 @@ function sharedReceivingStatusChanged(status) {
   paperJoinRetry(); // v126: תעודת משלוח שחיכתה לחיבור או לסיום קריאה בטלפון אחר
 }
 function renderSharedReceivingBanner() {
+  if (currentView === 'home') updateHomeDraft();
   const el = $('sharedReceivingBanner'); if (!el) return;
   const visible = currentView === 'receiving' || currentView === 'reconcile';
   el.classList.toggle('hidden', !visible);
@@ -28244,9 +28336,9 @@ function receivingHandoffBannerHtml() {
         '<button data-shared-receiving="local-retry" class="btn-tap block w-full bg-white border rounded-lg p-2 mt-2 font-black">בדוק ונסה לשמור שוב</button>' +
         '<div class="mt-2 text-xs">לא עובר? סגור את האפליקציה, פתח אותה שוב ולחץ כאן שוב.</div>') + '</div>';
   const rows = localReceivingRecoveryList();
-  return waiting + '<div class="text-xs font-bold text-slate-500 mb-2">הקליטה נשמרת בטלפון הזה בלבד. התעודה תישמר בענן בסיום.</div>' +
+  return waiting + '<div class="t-local">הטיוטה בטלפון הזה בלבד. בסיום התעודה תישמר בענן.</div>' +
     ((!receivingDraftEmpty() && (localReceivingPending() || receipts.some(r => r.id === receiptDraftId))) ? '<button data-shared-receiving="local-archive" class="block underline text-xs mb-2">שמור עותק בצד ופנה את המסך</button>' : '') +
-    rows.map((r, i) => '<details class="border rounded-xl p-2 mb-2 text-xs"><summary>' + htmlEscape(r.label) + '</summary>' + localReceivingRecoveryHtml(r) +
+    rows.map((r, i) => '<details class="saved-copy border rounded-xl px-3 mb-2 text-xs"><summary>' + htmlEscape(r.label) + '</summary>' + localReceivingRecoveryHtml(r) +
       (r.payload ? '<button data-shared-receiving="local-recovery" data-session="' + i + '" class="font-bold underline">פתח כשהקליטה הנוכחית ריקה</button>' : '') + '</details>').join('');
 }
 // "המשך אותה כאן" / "החזר אותה לכאן"
@@ -28726,15 +28818,17 @@ window.addEventListener('beforeunload', event => {
 });
 
 // ===== מצב כהה =====
-function applyDarkIcon() { const on = document.documentElement.classList.contains('dark'); $('darkIcon').className = on ? 'fa-solid fa-sun' : 'fa-solid fa-moon'; }
-applyDarkIcon();
-$('btnDark').addEventListener('click', () => { const on = document.documentElement.classList.toggle('dark'); try { localStorage.setItem('bm_dark', on ? '1' : '0'); } catch (e) {} applyDarkIcon(); });
+function themeLabel() {
+  return document.documentElement.classList.contains('dark')
+    ? '<i class="fa-solid fa-sun"></i> מעבר למצב בהיר'
+    : '<i class="fa-solid fa-moon"></i> מעבר למצב כהה';
+}
 
 // ===== סטטוס רשת =====
 function setOnlineUI() {
   isOnline = navigator.onLine;
   $('onlineDot').className = 'inline-flex rounded-full h-2.5 w-2.5 ' + (isOnline ? 'bg-green-400 shadow-[0_0_6px_rgba(74,222,128,.8)]' : 'bg-red-400');
-  $('onlineText').textContent = isOnline ? 'יש אינטרנט' : 'אין אינטרנט';
+  $('onlineText').textContent = isOnline ? 'מחובר' : 'לא מחובר';
 }
 window.addEventListener('online', () => { if (returnsEvents) returnsEvents.flush(); setOnlineUI(); if (cloudFailedWrites.length) retryCloudFailedWrites(); paperFlushPending(); });
 window.addEventListener('offline', setOnlineUI);
@@ -28756,10 +28850,11 @@ document.addEventListener('visibilitychange', () => {
 });
 acquireScreenWakeLock();
 
-try { history.replaceState({ bermanView: currentView }, '', location.href); } catch (e) {}
+try { window.history.replaceState({ bermanView: currentView, mainMode }, '', location.href); } catch (e) {}
 window.addEventListener('popstate', (e) => {
   const v = e.state && e.state.bermanView;
-  setView(v || mainMode || 'receiving', { fromPop: true });
+  if (e.state && e.state.mainMode) mainMode = e.state.mainMode;
+  setView(v || 'home', { fromPop: true });
 });
 
 // סמנטיקה ומקלדת אחידות לחלונות הקופצים המרכזיים.

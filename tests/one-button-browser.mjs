@@ -106,7 +106,7 @@ try{
   // מסך הקליטה: אין מצלמה במסך — רק "צלם נייר מהנהג" בפס העליון
   await a.locator('#ledgerBar [data-role="paper-photo"]').waitFor({state:'visible'});
   assert.equal(await a.locator('#app input[type="file"]').count(),0);
-  assert.match(await a.locator('#app').innerText(),/אין קליטה פתוחה/);
+  assert.match(await a.locator('#app').innerText(),/תעודת משלוח שתצלם תפתח קליטה אוטומטית/);
   assert.ok(await a.evaluate(()=>window.t.scrollOk()),'אין גלילה לצדדים ב-390px');
   await a.screenshot({path:'/tmp/berman-one-button.png',fullPage:true});
   // A מצלם בכפתור שבפס — הצילום נכנס למסך הניירות
