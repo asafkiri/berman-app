@@ -190,7 +190,7 @@
       <div class="t-top">
         <h1 id="homeBrand" class="t-brand"><span class="t-logo"><span aria-hidden="true">🍞</span></span>ברמן</h1>
         <button id="brandHome" class="t-work"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg> תפריט ראשי</button>
-        <button id="quickReturns" class="t-switch t-work" hidden><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 10l6 6 M4 10h10a7 7 0 0 1 7 7v3"/></svg> החזרה יבש</button>
+        <button id="quickReturns" class="t-switch t-work" hidden><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 10l6 6 M4 10h10a7 7 0 0 1 7 7v3"/></svg> החזרות</button>
         <button id="quickReceiving" class="t-switch t-work" hidden><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 17V5h12v12H8m-6 0h2m10-9h4l4 5v4h-2m-6 0h2m-1.7-4H22 M8 17.5a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M20 17.5a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg> קליטה</button>
         <span class="t-net" role="status">
           <span id="onlineDot" class="rounded-full bg-green-400"></span>
@@ -215,7 +215,7 @@
     <nav id="homeMenu" aria-label="תפריט ראשי">
       <button id="segOrder" hidden>הזמנה</button>
       <button id="segReceiving" class="btn-tap t-main"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 17V5h12v12H8m-6 0h2m10-9h4l4 5v4h-2m-6 0h2m-1.7-4H22 M8 17.5a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M20 17.5a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg> <span>קליטת סחורה<small id="draftHint" hidden>המשך קליטה פתוחה</small></span> <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button>
-      <button id="segReturns" class="btn-tap t-main"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 10l6 6 M4 10h10a7 7 0 0 1 7 7v3"/></svg> החזרה יבש <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button>
+      <button id="segReturns" class="btn-tap t-main"><svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 10l6 6 M4 10h10a7 7 0 0 1 7 7v3"/></svg> החזרות <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button>
         <button id="btnHistory" class="btn-tap" title="היסטוריית תעודות" aria-label="היסטוריית תעודות"><svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2h10l4 4v16H5z M14 2v5h5 M9 11h6 M9 15h6 M9 18h3"/></svg> תעודות <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button>
       <div class="t-small">
         <button id="btnNotes" class="btn-tap"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 3h16v12l-6 6H4z M14 21v-6h6 M8 8h8 M8 12h5"/></svg> הערות <span id="notesBadge" class="hidden bg-rose-600 text-white text-xs rounded-full px-2">0</span></button>
@@ -955,7 +955,7 @@ let sharedReceiptScanToken = null;
 
 let receivingDigitsMissTimer = null;
 let receivingDigitsMissNotified = '';
-const APP_VERSION = '193'; // תפריט ראשי וקליטה
+const APP_VERSION = '194'; // החזרות
 // מאותחל לפני ההתחברות: גם נפילה מיידית לעבודה מקומית יכולה לצייר את המסך.
 let ledgerLoadingSources = null;
 let ledgerFailedSources = new Set();
@@ -1856,7 +1856,7 @@ function updateNavigation(isMain) {
   const back = !home && !isMain && currentView !== 'reconcile' && backTarget() !== 'home';
   $('backToOrder').hidden = !back;
   $('workTitle').hidden = back;
-  $('workTitle').textContent = ({receiving:'קליטת סחורה',returns:'החזרה יבש',order:'הזמנה'})[currentView] || '';
+  $('workTitle').textContent = ({receiving:'קליטת סחורה',returns:'החזרות',order:'הזמנה'})[currentView] || '';
 }
 function renderView() {
   const isOrder = currentView === 'order';
@@ -3412,7 +3412,7 @@ function renderReturns() {
       '<button data-role="ret-manual" class="btn-tap w-full bg-white border-2 border-blue-200 text-blue-700 rounded-xl py-2.5 font-black flex items-center justify-center gap-2 mt-3 text-sm"><i class="fa-solid fa-pen-to-square"></i> הוסף מוצר ידני</button>' +
       '<details class="mt-2 bg-slate-50 border border-slate-200 rounded-xl"' + (returnsDocDate ? ' open' : '') + '><summary class="cursor-pointer px-3 py-2.5 text-sm font-black text-slate-600"><i class="fa-solid fa-calendar-day"></i> תעודה מתאריך אחר</summary><div class="px-3 pb-3"><input id="retDocDate" type="date" value="' + htmlEscape(returnsDocDate || '') + '" class="w-full h-11 text-center text-sm font-black border-2 border-slate-200 rounded-xl outline-none focus:border-blue-500 bg-white"><button data-role="ret-date-clear" class="btn-tap w-full mt-1.5 py-2.5 rounded-xl font-black text-sm bg-white border-2 border-slate-200 text-slate-600"><i class="fa-solid fa-rotate-left"></i> נקה תאריך — חזרה להיום</button><div class="text-xs text-slate-500 font-bold mt-1">ריק = היום</div></div></details>' +
     '</div></details>' +
-    '<div class="flex items-center justify-between px-1 mb-2"><div class="font-black text-slate-800">רשימת החזרה יבש</div><div id="returnsCount" class="text-xs text-slate-400">' + returnsList.length + ' סוגים · ' + returnsList.reduce((a, x) => a + (Number(x.qty) || 0), 0) + ' יחידות</div></div>' +
+    '<div class="flex items-center justify-between px-1 mb-2"><div class="font-black text-slate-800">החזרות</div><div id="returnsCount" class="text-xs text-slate-400">' + returnsList.length + ' סוגים · ' + returnsList.reduce((a, x) => a + (Number(x.qty) || 0), 0) + ' יחידות</div></div>' +
     '<div id="returnsListEl" class="space-y-2.5 pb-6">' + (returnsList.length ? returnsList.map(buildReturnRow).join('') : emptyReturnsHtml()) + '</div>';
 }
 function refreshReturnsList() {
