@@ -264,7 +264,7 @@ test('the parts of one photo are confirmed together, rotated together (180° rev
   assert.ok(confirm.c.aiOpenOrientationReview(0, 0, false));
   // v177: מסך האישור מציג את כל התעודה — שני החלקים יחד, לפי הסדר — ולא את החלק הראשון לבדו
   assert.match(confirm.node('aiOrientationLabel').textContent, /^תעודה 1 · כל התעודה · v166 · תעודה ארוכה ב-2 חלקים/);
-  assert.match(confirm.node('aiOrientationHint').textContent, /^זו כל התעודה שצילמת\. היא ארוכה, ולכן תיקרא ב-2 חלקים \(הקו המקווקו\) — שניהם נשלחים יחד\./);
+  assert.match(confirm.node('aiOrientationHint').textContent, /^זו כל התעודה — היא תיקרא ב-2 חלקים \(הקו המקווקו\)\./);
   const shown = confirm.node('aiOrientationParts').innerHTML;
   const made = confirm.c.aiScanDocuments[0].pages;
   assert.ok(shown.indexOf('href="' + made[0].dataUrl + '"') !== -1 && shown.indexOf('href="' + made[0].dataUrl + '"') < shown.indexOf('href="' + made[1].dataUrl + '"'), 'שני החלקים בציור, הראשון למעלה');

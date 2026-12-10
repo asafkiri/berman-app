@@ -178,7 +178,7 @@ test('v122: בלי "נטו לחיוב" — פתיחה, סיום ושמירה ע�
   const r = runtime();
   r.run(`receiptEntryMode = 'manual'; receiptOpened = false; receiptDocDate = '2026-09-09'; openReceivingScanner = () => {};
     globalThis.toasts = []; showToast = t => toasts.push(t); currentView = 'receiving'; mainMode = 'receiving'; renderReceiving();`);
-  assert.match(r.node('app').innerHTML, /שני העוגנים/);
+  assert.match(r.node('app').innerHTML, /לכל תעודה: <b[^>]*>סה"כ כללי<\/b> ו<b[^>]*>סה"כ שורות<\/b> מהשורה התחתונה\./);
   // רק שורות — חסר "סה"כ כללי": נעצר
   r.node('rcNoteLines').value = '5';
   r.click('rc-open');

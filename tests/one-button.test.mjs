@@ -14,7 +14,7 @@ test('מקום אחד: "צלם נייר מהנהג" בפס העליון → "ק�
   const r = app(delivery(), { storage });
   r.run(`currentView = 'receiving'; mainMode = 'receiving'; renderReceiving(); refreshLedgerBar();`);
   let html = r.node('app').innerHTML;
-  assert.match(html, /תעודת משלוח שתצלם תפתח קליטה אוטומטית/);
+  assert.match(html, /צלם את תעודת המשלוח, גם את הסיכום שבסוף\./);
   assert.doesNotMatch(html, /type="file"|data-role="rc-open-photo"|data-role="paper-photo"/, 'במסך הקליטה אין מצלמה — רק בפס העליון');
   assert.match(r.node('ledgerBar').innerHTML, /data-role="paper-photo"/); assert.match(r.node('ledgerBar').innerHTML, /צלם נייר מהנהג/);
   assert.match(html, /קבלת סחורה בלי נייר/);
@@ -91,7 +91,7 @@ test('סורקים בזמן שהניירות נקראים: ספינר, "סיום
   assert.deepEqual(counted.map(l => [l.productId, l.qty]), rows.map(x => [x.id, x.qty]), 'מה שנסרק הוא הספירה');
   // "סיום" בזמן שהנייר נקרא — אומר למה, ולא שומר
   assert.equal(r.run('finishReceiptLinePending()'), false);
-  assert.match(r.run('receiptLineNotice.text'), /הנייר עוד נקרא — אפשר להמשיך לסרוק/);
+  assert.match(r.run('receiptLineNotice.text'), /הנייר עוד נקרא\. אפשר להמשיך לסרוק/);
   r.run('finishReceipt()');
   assert.ok(r.toasts.some(t => /עוד נייר מהנהג נקרא עכשיו/.test(t)));
   assert.equal(r.run('pendingReceipt'), null);

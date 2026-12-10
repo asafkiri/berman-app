@@ -397,7 +397,7 @@
         <div class="mt-2 flex items-stretch gap-2">
         <canvas id="aiOrientationCropMap" width="84" height="63" class="hidden shrink-0 self-center rounded-lg border border-white/20"></canvas>
         <div id="aiOrientationHint" class="flex-1 rounded-xl bg-amber-400/15 border border-amber-300/30 px-3 py-2 text-sm font-black text-amber-100">
-          התמונה נשמרת בשלמותה. ודא שהכותרת למעלה ושהטקסט ישר.
+          ודא שהכתב ישר ולא הפוך.
         </div>
         </div>
       </div>
@@ -484,7 +484,7 @@
     <div id="receiptQuantityModal" role="dialog" aria-modal="true" aria-label="בדיקת כמויות ידנית" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm items-stretch justify-center sm:items-center sm:p-3 z-[70]" dir="rtl">
       <div class="quantity-modal-box bg-white sm:rounded-2xl shadow-2xl w-full sm:max-w-lg flex flex-col h-full sm:h-auto">
         <div class="px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))] border-b border-slate-100 shrink-0"><div class="flex items-center justify-between gap-2"><h3 id="receiptQuantityTitle" tabindex="-1" class="font-black text-xl text-slate-800 outline-none">חוסרים ועודפים</h3><button id="receiptQuantityClose" class="btn-tap p-2 text-slate-600 font-bold" aria-label="סגור בדיקת כמויות">חזרה</button></div>
-          <p id="receiptQuantityIntro" class="text-sm text-slate-600 mt-2">סמן רק את ההפרשים שמצאת. בסיום תאשר ששאר הכמויות תואמות.</p>
+          <p id="receiptQuantityIntro" class="text-sm text-slate-600 mt-2">סמן רק את מה שחסר או עודף.</p>
           <div id="receiptQuantityProgress" class="hidden text-sm font-black text-slate-700 mt-2" role="status" aria-live="polite"></div>
           <input id="receiptQuantitySearch" type="search" placeholder="חפש מוצר, גם אם אינו בתעודה" aria-label="חיפוש מוצר בבדיקה הידנית" class="w-full border-2 border-slate-200 rounded-xl p-3 mt-3 text-base">
         </div>
@@ -955,7 +955,7 @@ let sharedReceiptScanToken = null;
 
 let receivingDigitsMissTimer = null;
 let receivingDigitsMissNotified = '';
-const APP_VERSION = '195'; // פחות מילים
+const APP_VERSION = '196'; // קליטה פשוטה
 // מאותחל לפני ההתחברות: גם נפילה מיידית לעבודה מקומית יכולה לצייר את המסך.
 let ledgerLoadingSources = null;
 let ledgerFailedSources = new Set();
@@ -1404,7 +1404,7 @@ function noteEditorBodyHtml() {
     return '<button data-role="rc-note-kind" data-kind="' + kind + '" id="rcNoteKind_' + kind + '" class="btn-tap flex-1 py-2 rounded-xl border-2 font-black text-xs flex items-center justify-center gap-1.5 ' + tone + '"><i class="fa-solid ' + icon + '"></i> ' + label + '</button>';
   };
   return chips +
-    '<div class="text-xs text-slate-500 font-bold mb-1.5"><i class="fa-solid fa-circle-info"></i> לכל תעודה הקלד את שני המספרים שמודפסים בתחתית: <b class="text-slate-700">סה"כ כללי</b> (סך היחידות) ו<b class="text-slate-700">סה"כ שורות</b>. "נטו לחיוב" — רשות, לזיהוי התעודה בלבד; הכסף מחושב במרכזת החודשית.</div>' +
+    '<div class="text-xs text-slate-500 font-bold mb-1.5"><i class="fa-solid fa-circle-info"></i> לכל תעודה: <b class="text-slate-700">סה"כ כללי</b> ו<b class="text-slate-700">סה"כ שורות</b> מהשורה התחתונה.</div>' +
     // v51: בורר סוג התעודה. במקלדת המספרית של הטלפון אין מינוס, ומינוס
     // מוקלד גם היה נבלע ב-parseNoteVal שדורש מספר חיובי. הבורר הוא גם
     // ההזדמנות לומר את הכלל: מה שיצא פיזית מהחנות שייך למסך החזרות.
@@ -1416,7 +1416,6 @@ function noteEditorBodyHtml() {
       '<div class="flex-1 flex items-center gap-1 border-2 border-slate-200 rounded-xl px-2 focus-within:border-blue-500"><span id="rcNoteSign" class="text-slate-400 font-black">' + (noteEntryKind === 'credit' ? '−₪' : '₪') + '</span><input id="rcNoteInput" type="text" inputmode="decimal" placeholder="נטו לחיוב — רשות, לזיהוי" class="w-full h-11 text-center text-sm font-black outline-none bg-transparent"></div>' +
       '<button data-role="rc-note-add" class="btn-tap px-4 rounded-xl font-black bg-slate-100 text-slate-700 flex items-center gap-1"><i class="fa-solid fa-plus"></i> הוסף</button>' +
     '</div>' +
-    '<div class="text-xs text-slate-500 font-bold mt-1"><i class="fa-solid fa-wand-magic-sparkles"></i> שני העוגנים מודפסים בשורה התחתונה של תעודת ברמן. שים לב: מספרי השורות בתעודה יכולים לדלג — סופרים את מספר השורות בפועל. אם מקלידים סכום, זה "נטו לחיוב" (מעל שורת המע״מ), לא "סה״כ לתשלום".</div>' +
     total;
 }
 // v51: זיכוי מקזז חיוב — הוא לא יכול לעמוד בפני עצמו. נטו אפס או שלילי
@@ -1436,7 +1435,7 @@ function receiptNetProblemText() {
 // הכלל שמפריד בין המסכים, בשורה אחת: האם משהו יצא פיזית מהחנות?
 function noteKindHintHtml(kind) {
   return kind === 'credit'
-    ? '<i class="fa-solid fa-rotate-left"></i> תעודת זיכוי שמבטלת חיוב מאותו משלוח — הנהג חייב על פריט ואז ביטל, ושום דבר לא עזב את החנות. הקלד את המספרים <b>כפי שמודפסים על הנייר</b> (חיוביים); המינוס מתווסף כאן. <b>סחורה שהוחזרה לנהג בפועל שייכת למסך החזרות.</b>'
+    ? '<i class="fa-solid fa-rotate-left"></i> זיכוי שמבטל חיוב מאותו משלוח. הקלד את המספרים <b>כמו בנייר</b> — המינוס מתווסף לבד. <b>סחורה שהוחזרה לנהג — במסך החזרות.</b>'
     : '<i class="fa-solid fa-truck-ramp-box"></i> תעודת משלוח או חשבונית רגילה — סחורה שהגיעה לחנות.';
 }
 // v51: הבורר מתעדכן בלי בנייה מחדש של המסך. refreshReceipt באמצע הקלדה
@@ -6573,26 +6572,26 @@ function receivingPhotoCardHtml() {
     return '<div class="rounded-2xl border-2 border-slate-200 p-3 mb-2">' +
       '<div class="flex items-center justify-between gap-2 mb-1">' +
         '<span class="font-black text-slate-700 text-sm">' + (aiScanDocuments.length > 1 ? 'תעודה ' + (i + 1) : 'התעודה') + '</span>' +
-        (aiScanDocuments.length > 1 ? '<button data-role="rc-photo-doc-remove" data-doc="' + i + '" class="btn-tap text-[11px] font-black text-rose-500">הסר</button>' : '<span class="text-[11px] font-bold text-slate-400">' + doc.pages.length + ' עמודים</span>') +
+        (aiScanDocuments.length > 1 ? '<button data-role="rc-photo-doc-remove" data-doc="' + i + '" class="btn-tap text-[11px] font-black text-rose-500">הסר</button>' : '<span class="text-[11px] font-bold text-slate-400">' + (doc.pages.length === 1 ? 'עמוד אחד' : doc.pages.length + ' עמודים') + '</span>') +
       '</div>' +
       (pages ? '<div class="flex gap-2 overflow-x-auto py-2">' + pages + '</div>' : '') +
       '<input id="aiDocCam_' + i + '" data-role="ai-file" data-doc="' + i + '" type="file" accept="image/*" capture="environment" class="hidden">' +
       '<input id="aiDocFile_' + i + '" data-role="ai-file" data-doc="' + i + '" type="file" accept="image/*" multiple class="hidden">' +
-      '<button data-role="ai-add-photo" data-doc="' + i + '" class="btn-tap w-full bg-slate-100 text-slate-700 rounded-xl py-2.5 font-black text-sm"><i class="fa-solid fa-camera"></i> ' + (doc.pages.length ? 'צלם עמוד נוסף' : 'צלם את התעודה') + '</button>' +
-      '<button data-role="ai-add-photo-gallery" data-doc="' + i + '" class="btn-tap w-full bg-white border border-slate-200 text-slate-500 rounded-xl py-1.5 font-black text-[11px] mt-1.5"><i class="fa-solid fa-images"></i> או: בחר תמונה מהגלריה</button>' +
+      '<button data-role="ai-add-photo" data-doc="' + i + '" class="btn-tap w-full bg-slate-100 text-slate-700 rounded-xl py-2.5 font-black text-sm"><i class="fa-solid fa-camera"></i> ' + (doc.pages.length ? 'הוסף עמוד' : 'צלם את התעודה') + '</button>' +
+      '<button data-role="ai-add-photo-gallery" data-doc="' + i + '" class="btn-tap w-full bg-white border border-slate-200 text-slate-500 rounded-xl py-1.5 font-black text-[11px] mt-1.5"><i class="fa-solid fa-images"></i> בחר תמונה מהגלריה</button>' +
     '</div>';
   }).join('');
   const ready = aiAllPagesOrientationConfirmed();
   return cards +
-    '<button data-role="rc-photo-doc-add" class="btn-tap w-full bg-white border-2 border-dashed border-slate-300 text-slate-500 rounded-xl py-2 font-black text-xs mb-1"><i class="fa-solid fa-plus"></i> עוד תעודת משלוח (חיוב) מאותו משלוח</button>' +
+    '<button data-role="rc-photo-doc-add" class="btn-tap w-full bg-white border-2 border-dashed border-slate-300 text-slate-500 rounded-xl py-2 font-black text-xs mb-1"><i class="fa-solid fa-plus"></i> תעודה נוספת</button>' +
     (aiScanError ? '<div class="rounded-xl bg-rose-50 border border-rose-300 p-2.5 text-xs font-black text-rose-700 mb-2">' + htmlEscape(aiScanError) + '</div>' : '') +
     // v171: הבדיקה שורה-שורה היא הדרך — כפתור אחד, והחלון נפתח מיד (סורקים בזמן שהתעודה נקראת). "התחל קליטה" (סריקה בלי
     // רשימה) ו"פענח תעודה — הכמויות נבדקות ידנית" ירדו. בצירוף נייר לקליטה שמורה הספירה כבר בפנים — רק קוראים את הנייר.
     (receiptAttachTarget
-      ? '<button data-role="rc-open-photo" ' + (ready ? '' : 'disabled') + ' class="btn-tap w-full rounded-2xl py-4 font-black text-lg flex items-center justify-center gap-2 mt-1 ' + (ready ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-400') + '"><i class="fa-solid fa-arrow-left"></i> קרא את התעודה — הבדיקה תרוץ מול הספירה</button>'
-      : '<button data-role="rc-open-photo" ' + (ready ? '' : 'disabled') + ' class="btn-tap w-full rounded-2xl py-4 font-black text-lg flex items-center justify-center gap-2 mt-1 ' + (ready ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-400') + '"><i class="fa-solid fa-list-check" aria-hidden="true"></i> התחל בדיקה שורה-שורה</button>' +
-        '<div class="text-[11px] text-slate-500 font-bold text-center mt-1.5">אפשר לסרוק מוצרים מיד — הרשימה תעלה לבד כשהתעודה תיקרא.</div>') +
-    '<button data-role="rc-entry-manual" class="btn-tap w-full text-slate-400 py-2.5 font-black text-xs underline mt-1">אין רשת או שהנייר לא קריא — הקלד את המספרים מתחתית התעודה</button>';
+      ? '<button data-role="rc-open-photo" ' + (ready ? '' : 'disabled') + ' class="btn-tap w-full rounded-2xl py-4 font-black text-lg flex items-center justify-center gap-2 mt-1 ' + (ready ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-400') + '"><i class="fa-solid fa-arrow-left"></i> קרא את התעודה</button>'
+      : '<button data-role="rc-open-photo" ' + (ready ? '' : 'disabled') + ' class="btn-tap w-full rounded-2xl py-4 font-black text-lg flex items-center justify-center gap-2 mt-1 ' + (ready ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-400') + '"><i class="fa-solid fa-list-check" aria-hidden="true"></i> בדיקה שורה-שורה</button>' +
+        '<div class="text-[11px] text-slate-500 font-bold text-center mt-1.5">אפשר לסרוק מוצרים מיד</div>') +
+    '<button data-role="rc-entry-manual" class="btn-tap w-full text-slate-400 py-2.5 font-black text-xs underline mt-1">הקלד את המספרים מתחתית התעודה</button>';
 }
 // v126: כל נייר מהנהג עולה ממקום אחד — "📷 צלם נייר מהנהג" בפס שמתחת לכותרת, באותו מקום בכל
 // מסך. מסך הקליטה לא מצלם בעצמו: הוא מראה לאן ללחוץ ומה כבר נקרא. תעודת המשלוח מגיעה לכאן כשהיא
@@ -6615,17 +6614,17 @@ function receivingReadingHtml() {
 function receivingOneButtonCardHtml() {
   const waitsForPaper = !!receiptAttachTarget || receiptList.length > 0;
   const hint = waitsForPaper
-    ? '<div class="font-black text-slate-800">' + (receiptAttachTarget ? 'צירוף התעודה' : 'הספירה שמורה — חסרה תעודת המשלוח') + '</div>צלם את התעודה והיא תצטרף לספירה הזאת.'
-    : 'תעודת משלוח שתצלם תפתח קליטה אוטומטית.';
+    ? '<div class="font-black text-slate-800">' + (receiptAttachTarget ? 'צירוף התעודה' : 'הספירה שמורה — חסרה תעודת המשלוח') + '</div>צלם את התעודה, גם את הסיכום שבסוף.'
+    : 'צלם את תעודת המשלוח, גם את הסיכום שבסוף.';
   return '<div class="text-sm text-slate-600 text-center mb-3">' + hint + '</div>' +
     receivingReadingHtml() + receivingWaitingPhotosHtml() + receivingReadyDeliveryHtml();
 }
 // מה שלא צריך לדעת כדי להתחיל: הקלדה בלי רשת, תאריך אחר, תעודה ארוכה
 function receivingMoreOptionsHtml(dateBox) {
   return '<details class="entry-more mt-4 pt-2 border-t border-slate-200"' + (receiptDocDate ? ' open' : '') + '><summary class="cursor-pointer min-h-[44px] flex items-center text-xs font-black text-slate-500">עוד אפשרויות</summary>' +
-    '<button data-role="rc-entry-manual" class="btn-tap w-full min-h-[44px] text-right text-slate-600 py-2 font-black text-xs underline">אין רשת או שהנייר לא קריא — הקלד את המספרים מתחתית התעודה</button>' +
+    '<button data-role="rc-entry-manual" class="btn-tap w-full min-h-[44px] text-right text-slate-600 py-2 font-black text-xs underline">הקלד את המספרים מתחתית התעודה</button>' +
     dateBox +
-    '<button data-role="rc-entry-photo-multi" class="btn-tap w-full min-h-[44px] text-right text-slate-600 py-2 font-black text-xs underline mt-1">תעודת משלוח ארוכה שלא נכנסת בצילום אחד — צלם אותה עמוד אחרי עמוד</button></details>';
+    '<button data-role="rc-entry-photo-multi" class="btn-tap w-full min-h-[44px] text-right text-slate-600 py-2 font-black text-xs underline mt-1">תעודה ארוכה — צלם עמוד אחרי עמוד</button></details>';
 }
 // במסך הספירה: נייר נוסף שנקרא עכשיו (זיכוי, חיוב, או תעודת משלוח נוספת) — שורת מצב בלבד
 function receivingMorePapersInner() {
@@ -6668,13 +6667,13 @@ function receivingReadyDeliveryHtml() {
   const list = receivingAwaitingDeliveryPapers();
   if (!list.length) return '';
   return '<div class="rounded-xl bg-emerald-50 border border-emerald-200 p-2.5 mb-3"><div class="text-xs font-black text-emerald-800 mb-1">' + (list.length === 1 ? 'תעודת משלוח מהיום כבר נקראה:' : 'תעודות משלוח מהיום כבר נקראו:') + '</div>' +
-    list.map(p => '<button data-role="ledger-start-receiving" data-paper="' + htmlEscape(p.id) + '" class="btn-tap w-full min-h-[44px] mt-1 bg-white border-2 border-emerald-300 text-emerald-800 rounded-xl py-2 font-black text-xs"><i class="fa-solid fa-paperclip"></i> צרף: ' + htmlEscape(paperLabel(p)) + ' — בלי לצלם שוב</button>').join('') + '</div>';
+    list.map(p => '<button data-role="ledger-start-receiving" data-paper="' + htmlEscape(p.id) + '" class="btn-tap w-full min-h-[44px] mt-1 bg-white border-2 border-emerald-300 text-emerald-800 rounded-xl py-2 font-black text-xs"><i class="fa-solid fa-paperclip"></i> צרף: ' + htmlEscape(paperLabel(p)) + '</button>').join('') + '</div>';
 }
 function receivingNoDeliveryBoxHtml() {
   return '<div class="rounded-xl bg-amber-50 border-2 border-amber-300 p-3 mb-3">' +
     '<div class="text-xs font-black text-amber-900"><i class="fa-solid fa-triangle-exclamation"></i> עוד אין תעודת משלוח בקליטה</div>' +
     '<ul class="list-disc pr-5 mt-1 space-y-0.5 text-[11px] font-bold text-amber-800">' + (receiptPaperScanProblems.length ? receiptPaperScanProblems : ['בניירות שצולמו לא נמצאה תעודת משלוח']).map(p => '<li>' + htmlEscape(p) + '</li>').join('') + '</ul>' +
-    (receiptPaperScanProblems.some(t => /כבר נקלטה/.test(t)) ? '' : '<div class="text-[11px] font-black text-amber-900 mt-1.5"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i> צלם את תעודת המשלוח בכפתור "צלם נייר מהנהג" למעלה — היא תיכנס לספירה הזאת לבד.</div>') +
+    (receiptPaperScanProblems.some(t => /כבר נקלטה/.test(t)) ? '' : '<div class="text-[11px] font-black text-amber-900 mt-1.5"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i> צלם את תעודת המשלוח בכפתור "צלם נייר מהנהג" למעלה.</div>') +
     receivingReadyDeliveryHtml().replace('mb-3', 'mb-0 mt-2') + receivingReadingHtml() + receivingWaitingPhotosHtml() +
     '<button data-role="rc-notes-edit" class="btn-tap w-full min-h-[44px] mt-1.5 bg-white border-2 border-amber-300 text-amber-800 rounded-xl py-2 font-black text-xs"><i class="fa-solid fa-keyboard"></i> הקלד את המספרים מתחתית התעודה</button>' +
     '<button data-role="rc-nodoc-switch" class="btn-tap w-full min-h-[44px] mt-1.5 bg-white border border-amber-300 text-amber-800 rounded-xl py-2 font-black text-xs"><i class="fa-solid fa-file-circle-xmark"></i> המשך בלי נייר</button>' +
@@ -6688,8 +6687,8 @@ function receivingCountedBannerHtml() {
   if (receiptAttachTarget || !receiptList.length) return '';
   const units = receiptList.reduce((a, l) => a + (Number(l.qty) || 0), 0);
   return '<div class="rounded-2xl bg-blue-50 border-2 border-blue-200 p-3 mb-3 text-[11px] font-bold text-blue-900 leading-relaxed">' +
-    '<div class="font-black text-sm"><i class="fa-solid fa-list-check"></i> ' + receiptList.length + ' שורות · ' + units + ' יח׳ כבר נספרו ונשמרות</div>' +
-    'צלם את תעודת המשלוח בכפתור "צלם נייר מהנהג" למעלה, והבדיקה תרוץ מול הספירה הזאת. אם אין נייר בכל זאת — "קבלת סחורה בלי נייר" למטה ממשיך מאותה ספירה.</div>';
+    '<div class="font-black text-sm"><i class="fa-solid fa-list-check"></i> ' + receiptList.length + ' שורות · ' + units + ' יח׳ כבר נספרו</div>' +
+    'צלם את תעודת המשלוח בכפתור "צלם נייר מהנהג" למעלה.</div>';
 }
 // v107: מתוך שדות העוגנים של קליטה שכבר נספרה ואין לה עדיין מספרים —
 // אפשר לצלם את התעודה במקום להקליד, ובקליטה בלי תעודה גם לחזור אליה.
@@ -6717,7 +6716,7 @@ function receivingAttachBannerHtml() {
   return '<div class="rounded-2xl bg-amber-50 border-2 border-amber-300 p-3 mb-3">' +
     '<div class="font-black text-amber-900 text-sm"><i class="fa-solid fa-paperclip"></i> צירוף תעודה לקליטה מ-' + htmlEscape(receiptAttachTarget.label || '') + '</div>' +
     '<div class="text-[11px] font-bold text-amber-800 leading-relaxed mt-0.5">' + receiptList.length + ' שורות מהספירה כבר בפנים. צלם את התעודה בכפתור "צלם נייר מהנהג" למעלה.</div>' +
-    '<button data-role="rc-attach-cancel" class="btn-tap w-full mt-2 bg-white border border-amber-300 text-amber-800 rounded-xl py-2 font-black text-xs">בטל צירוף — התעודה תחכה לנייר</button>' +
+    '<button data-role="rc-attach-cancel" class="btn-tap w-full mt-2 bg-white border border-amber-300 text-amber-800 rounded-xl py-2 font-black text-xs">בטל צירוף</button>' +
   '</div>';
 }
 // Manual checking supplies only the physical quantities. The paper, pricing,
@@ -6900,12 +6899,12 @@ function receiptPaperGateHtml(gate) {
     '<div class="text-sm font-black text-emerald-800"><i class="fa-solid fa-file-circle-check" aria-hidden="true"></i> ' + (docs.length > 1 ? docs.length + ' תעודות המשלוח נקראו' : 'תעודת המשלוח נקראה') +
       ' · ' + (paperRows === 1 ? 'שורה אחת' : paperRows + ' שורות') + (receiptNoteUnits != null ? ' · ' + htmlEscape(mtxQty(receiptNoteUnits)) + ' יח׳' : '') + '</div>' +
     '<div class="font-black text-lg text-amber-900 leading-tight mt-2">' + receiptPaperGateTitle(gate) + '</div>' +
-    '<div class="text-sm font-bold text-slate-700 mt-1">' + (n === 1 ? 'המוצר הזה מודפס בתעודה, אבל האפליקציה לא זיהתה אותו במאגר לפי קוד הפריט. בוחרים כאן איזה מוצר זה. '
-      : 'המוצרים האלה מודפסים בתעודה, אבל האפליקציה לא זיהתה אותם במאגר לפי קוד הפריט. בוחרים כאן, אחד אחד, איזה מוצר זה. ') +
-      (waiting ? 'מיד אחרי זה הבדיקה שורה-שורה נפתחת לבד, וממשיכים לקלוט את הסחורה.' : 'מיד אחרי זה בוחרים כאן איך לבדוק, וממשיכים לקלוט את הסחורה.') + '</div>' +
+    '<div class="text-sm font-bold text-slate-700 mt-1">' + (n === 1 ? 'המוצר הזה לא זוהה במאגר. בחר איזה מוצר זה'
+      : 'המוצרים האלה לא זוהו במאגר. בחר, אחד אחד, איזה מוצר זה') +
+      (waiting ? ', והבדיקה שורה-שורה תיפתח לבד.' : ', ואז בחר איך לבדוק.') + '</div>' +
     (scannedUnits > 0 ? '<div class="text-sm font-bold text-slate-600 mt-2"><i class="fa-solid fa-barcode" aria-hidden="true"></i> מה שכבר נסרק נשמר: ' + receiptLineProductsText(receiptList.length) + ' · ' + htmlEscape(mtxQty(scannedUnits)) + ' יח׳' +
-      (waiting ? ' — יסומן ברשימה כשהיא תיפתח.' : '.') + '</div>' : '') +
-    '<div class="text-sm font-black text-emerald-800 mt-2">' + (scannedUnits > 0 ? 'שום דבר לא חסר — הבדיקה מול התעודה עוד לא התחילה.' : 'שום דבר לא חסר — עוד לא נספר כלום.') + '</div>' +
+      (waiting ? ' — יסומן ברשימה.' : '.') + '</div>' : '') +
+    '<div class="text-sm font-black text-emerald-800 mt-2">' + (scannedUnits > 0 ? 'שום דבר לא חסר — הבדיקה עוד לא התחילה.' : 'שום דבר לא חסר — עוד לא נספר כלום.') + '</div>' +
     gate.rows.map(receiptGateRowHtml).join('') + receiptGatePickedHtml(true) + '</div>';
 }
 // שורות שהמוצר שלהן נבחר מהמאגר ביד — מקופל, עם "בטל את הבחירה", כדי שבחירה בטעות לא תישאר בלי דרך חזרה
@@ -6966,7 +6965,7 @@ function receiptGateAfterPick(product, created) {
     startReceiptLineCheck();
     return;
   }
-  showToast(what + '. עכשיו בוחרים איך לבדוק — וממשיכים לקלוט.', null, null, 4000);
+  showToast(what + '. עכשיו בחר איך לבדוק.', null, null, 4000);
 }
 function receiptGateStale() {
   showToast('התעודה או המוצר השתנו. בחר שוב מהכרטיס.', null, null, 3800);
@@ -7174,12 +7173,12 @@ function receiptQuantityButtonsHtml() {
   if (gate) return receiptPaperGateHtml(gate);
   if (receiptUsesManualQuantities()) return '<div class="space-y-3 mb-3">' +
     receiptLineCheckButtonHtml('rc-quantity-lines', 'w-full rounded-xl py-4 px-3 text-base') + // v154
-    '<button data-role="rc-quantity-all" class="btn-tap w-full bg-emerald-600 text-white rounded-xl py-4 px-3 font-black text-base">בדקתי ידנית — כל הכמויות תואמות, המשך לקליטה</button>' +
-    '<button data-role="rc-quantity-differences" class="qc-diff btn-tap w-full bg-white border-2 border-blue-300 text-blue-800 rounded-xl py-4 px-3 font-black text-base">בדקתי ידנית — יש חוסרים או עודפים</button>' +
-    '<button data-role="rc-quantity-none" class="btn-tap w-full bg-white border-2 border-rose-300 text-rose-800 rounded-xl py-4 px-3 font-black text-base">לא הגיע כלום — הכל חסר</button></div>' +
+    '<button data-role="rc-quantity-all" class="btn-tap w-full bg-emerald-600 text-white rounded-xl py-4 px-3 font-black text-base">הכל הגיע כמו בתעודה</button>' +
+    '<button data-role="rc-quantity-differences" class="qc-diff btn-tap w-full bg-white border-2 border-blue-300 text-blue-800 rounded-xl py-4 px-3 font-black text-base">יש חוסרים או עודפים</button>' +
+    '<button data-role="rc-quantity-none" class="btn-tap w-full bg-white border-2 border-rose-300 text-rose-800 rounded-xl py-4 px-3 font-black text-base">לא הגיע כלום</button></div>' +
     receiptGatePickedHtml(false); // v172: מה שזוהה ביד מהמאגר, עם "בטל את הבחירה"
   // v132: לפני שנספר משהו — זו ההחלטה הראשונה במסך, אז היא פתוחה, ו"לא הגיע כלום" גדול כמו כפתור הספירה
-  if (!receiptList.length) return quantityChoicesOpenHtml({ all: 'rc-quantity-all', diff: 'rc-quantity-differences', none: 'rc-quantity-none', lines: 'rc-quantity-lines' }, 'או סרוק את מה שהגיע — למטה');
+  if (!receiptList.length) return quantityChoicesOpenHtml({ all: 'rc-quantity-all', diff: 'rc-quantity-differences', none: 'rc-quantity-none', lines: 'rc-quantity-lines' }, '');
   // Once counting has started the scanner is the path, so the manual shortcut
   // folds to one line of the screen until it is actually wanted.
   return '<details data-quantity-picker' + (receiptQuantityPickerOpen ? ' open' : '') +
@@ -7188,19 +7187,18 @@ function receiptQuantityButtonsHtml() {
     '<span>בדקת ידנית את הכמויות מול התעודה?</span><i class="fa-solid fa-chevron-down hist-chevron shrink-0"></i></summary>' +
     receiptLineCheckButtonHtml('rc-quantity-lines', 'w-full mt-2 rounded-xl py-2.5 text-sm') + // v154
     '<div class="flex gap-2 mt-2">' +
-    '<button data-role="rc-quantity-all" class="btn-tap flex-1 bg-emerald-600 text-white rounded-xl py-2.5 font-black text-sm">כל הכמויות תואמות</button>' +
+    '<button data-role="rc-quantity-all" class="btn-tap flex-1 bg-emerald-600 text-white rounded-xl py-2.5 font-black text-sm">הכל הגיע כמו בתעודה</button>' +
     '<button data-role="rc-quantity-differences" class="qc-diff btn-tap flex-1 bg-white border-2 border-blue-300 text-blue-800 rounded-xl py-2.5 font-black text-sm">יש חוסרים או עודפים</button></div>' +
-    '<button data-role="rc-quantity-none" class="btn-tap w-full mt-2 bg-white border-2 border-rose-300 text-rose-800 rounded-xl py-2.5 font-black text-sm">לא הגיע כלום — הכל חסר</button></details>';
+    '<button data-role="rc-quantity-none" class="btn-tap w-full mt-2 bg-white border-2 border-rose-300 text-rose-800 rounded-xl py-2.5 font-black text-sm">לא הגיע כלום</button></details>';
 }
 // v134: שלוש הבחירות הידניות, פתוחות — במסך הקליטה (לפני ספירה) ובמסך הניירות; roles: { all, diff, none }
 function quantityChoicesOpenHtml(roles, hint) {
   return '<div data-quantity-first class="bg-white border-2 border-slate-200 rounded-2xl p-3 mb-3">' +
-    '<div class="text-sm font-black text-slate-800 mb-2">בדקת ידנית את הכמויות מול התעודה?</div>' +
     (roles.lines ? receiptLineCheckButtonHtml(roles.lines, 'w-full min-h-[52px] mb-2 rounded-2xl py-3 px-2 text-base') : '') + // v154
     '<div class="grid grid-cols-2 gap-2">' +
-    '<button data-role="' + roles.all + '" class="btn-tap min-h-[52px] bg-emerald-600 text-white rounded-2xl py-3 px-2 font-black text-base">כל הכמויות תואמות</button>' +
+    '<button data-role="' + roles.all + '" class="btn-tap min-h-[52px] bg-emerald-600 text-white rounded-2xl py-3 px-2 font-black text-base">הכל הגיע כמו בתעודה</button>' +
     '<button data-role="' + roles.diff + '" class="qc-diff btn-tap min-h-[52px] bg-white border-2 border-blue-300 text-blue-800 rounded-2xl py-3 px-2 font-black text-base">יש חוסרים או עודפים</button></div>' +
-    '<button data-role="' + roles.none + '" class="btn-tap w-full min-h-[56px] mt-2 bg-rose-600 text-white rounded-2xl py-4 px-3 font-black text-lg flex items-center justify-center gap-2 shadow-md"><i class="fa-solid fa-ban" aria-hidden="true"></i> לא הגיע כלום — הכל חסר</button>' +
+    '<button data-role="' + roles.none + '" class="btn-tap w-full min-h-[56px] mt-2 bg-rose-600 text-white rounded-2xl py-4 px-3 font-black text-lg flex items-center justify-center gap-2 shadow-md"><i class="fa-solid fa-ban" aria-hidden="true"></i> לא הגיע כלום</button>' +
     (hint ? '<div class="text-[11px] font-bold text-slate-500 text-center mt-2">' + hint + '</div>' : '') + '</div>';
 }
 function receiptQuantityRowsSignature(rows) {
@@ -7263,11 +7261,10 @@ function startReceiptQuantityReview(allMatch) {
     const nums = (aiScanResponse && aiScanResponse.scan && Array.isArray(aiScanResponse.scan.documents) ? aiScanResponse.scan.documents : []).map(d => receiptPaperNumber(d && (d.docNumber ?? d.invoiceNumber))).filter(Boolean);
     const which = nums.length ? ' (' + nums.join(', ') + ')' : '';
     showConfirm('לא הגיע כלום?', (counted > 0 ? 'שים לב: כבר נספרו ' + mtxQty(counted) + ' יח׳ — הספירה תימחק. ' : '') +
-      (n > 1 ? 'לא הגיע כלום מכל ' + n + ' התעודות בקליטה' + which + ': כל השורות שבהן' : 'כל השורות שבתעודה' + which) + ' יירשמו כחוסר (0 התקבלו), והקליטה תישמר. ' +
-      'אם משהו כן הגיע — סרוק אותו או בחר "יש חוסרים או עודפים". המאזן ישייך את החוסרים למה שכבר חסר או עודף בהיסטוריה, ויראה מה באמת פתוח.', 'לא הגיע כלום — שמור', begin);
+      (n > 1 ? 'בכל ' + n + ' התעודות' : 'בתעודה') + which + ': הכל יירשם כחוסר.', 'לא הגיע כלום — שמור', begin);
     return;
   }
-  if (allMatch && receiptList.length) showConfirm('אישור כל הכמויות', 'הכמויות שכבר הוזנו יוחלפו בכמויות שבתעודה, כולל ביטול חוסרים ועודפים שסומנו. בדקת שכולן תואמות?', 'כן, כל הכמויות תואמות', begin);
+  if (allMatch && receiptList.length) showConfirm('הכל הגיע כמו בתעודה?', 'מה שכבר נספר יוחלף בכמויות שבתעודה.', 'כן, הכל הגיע', begin);
   else begin();
 }
 function receiptQuantityActual(row) {
@@ -7387,7 +7384,7 @@ function aiScanOnlyShortages(ev) {
 // receiptLineOpen (v159) — שורות שסומנו "הגיע"/"לא הגיע" ונפתחו מחדש ב"שנה" (di:li); כל השאר שסומנו — מקופלות
 let receiptLineDropAsk = null, receiptLineSearchTerm = '', receiptLineNotice = null, receiptLineOpen = new Set();
 function receiptLineCheckButtonHtml(role, cls) {
-  return '<button data-role="' + role + '" class="btn-tap ' + cls + ' bg-indigo-600 text-white font-black flex items-center justify-center gap-2"><i class="fa-solid fa-list-check" aria-hidden="true"></i> בדוק שורה-שורה בטלפון</button>';
+  return '<button data-role="' + role + '" class="btn-tap ' + cls + ' bg-indigo-600 text-white font-black flex items-center justify-center gap-2"><i class="fa-solid fa-list-check" aria-hidden="true"></i> בדיקה שורה-שורה</button>';
 }
 // השורות של כל תעודה בנפרד, עם אותו מיפוי מוצר כמו הבדיקה הידנית (receiptQuantityPaperRows): ברקוד/קוד, ואחריו ההכרעה
 // האוטומטית של אותה שורה. הסכום לכל מוצר חייב להיות בדיוק מה שהבדיקה הידנית רואה — אחרת אין פירוק (null).
@@ -7605,13 +7602,13 @@ function receiptLinePaperStatusClass(kind) { return 'rounded-2xl border-2 p-3 mb
 function receiptLinePaperStatusInner(kind) {
   const btn = (what, icon, text) => '<button type="button" data-line-paper="' + what + '" class="btn-tap w-full min-h-[48px] mt-2 rounded-xl bg-white border-2 border-amber-400 text-amber-900 font-black text-sm flex items-center justify-center gap-2"><i class="fa-solid ' + icon + '" aria-hidden="true"></i> ' + text + '</button>';
   if (kind === 'reading') return '<div class="font-black text-base text-blue-900"><i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i> ' + htmlEscape(aiScanProgressText || (paperIntake && paperIntake.busy && paperIntake.progress) || 'קורא את הניירות מהנהג…') + '</div>' +
-    '<div class="text-sm font-bold text-blue-800 mt-1">אפשר לסרוק בינתיים. כשתעודת המשלוח תיכנס לקליטה הטלפון ירטוט, והרשימה תעלה כאן עם מה שכבר נסרק.</div>';
+    '<div class="text-sm font-bold text-blue-800 mt-1">אפשר לסרוק בינתיים. הרשימה תעלה כשתעודת המשלוח תיכנס לקליטה.</div>';
   if (kind === 'nodoc') return '<div class="font-black text-base text-amber-900"><i class="fa-solid fa-file-circle-xmark" aria-hidden="true"></i> אין נייר — קולטים לפי מה שנסרק</div>' +
-    '<div class="text-sm font-bold text-amber-800 mt-1">"סיום" שומר את הקליטה פתוחה עד שהנייר יגיע. הנייר הגיע? צלם אותו, והבדיקה תהפוך לשורה-שורה עם מה שכבר נסרק.</div>' + btn('photo', 'fa-camera', 'צלם נייר מהנהג');
+    '<div class="text-sm font-bold text-amber-800 mt-1">"סיום" שומר את הקליטה פתוחה עד שהנייר יגיע. הגיע? צלם אותו.</div>' + btn('photo', 'fa-camera', 'צלם נייר מהנהג');
   if (kind === 'ready') return '<div class="font-black text-base text-emerald-800"><i class="fa-solid fa-file-circle-check" aria-hidden="true"></i> תעודת המשלוח בקליטה — הרשימה עולה…</div>';
   const why = receiptPaperScanProblems.length ? receiptPaperScanProblems[0] : (aiScanError || '');
   return '<div class="font-black text-base text-amber-900"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> עוד אין תעודת משלוח שאפשר לבדוק מולה</div>' +
-    '<div class="text-sm font-bold text-amber-800 mt-1">' + (why ? htmlEscape(why) + '. ' : '') + 'מה שנסרק נשמר, ואפשר להמשיך לסרוק — הרשימה תעלה כשתעודת המשלוח תיכנס לקליטה.</div>' + btn('repair', 'fa-arrow-right', 'מה אפשר לעשות — במסך הקליטה');
+    '<div class="text-sm font-bold text-amber-800 mt-1">' + (why ? htmlEscape(why) + '. ' : '') + 'מה שנסרק נשמר.</div>' + btn('repair', 'fa-arrow-right', 'מה אפשר לעשות — במסך הקליטה');
 }
 // לחם בתפזורת (אין עליו ברקוד) — כפתור לכל מוצר שעוד אינו ברשימה, כמו "הוסף לחם בתפזורת" במסך הסריקה. כשיש תעודה הוא שורה רגילה בה.
 function receiptLineCrateButtonsHtml(r) {
@@ -7668,7 +7665,7 @@ function finishReceiptLinePending() {
   const r = receiptQuantityReview, kind = receiptLinePendingKind();
   if (!r || !r.pending) return false;
   if (kind !== 'nodoc') {
-    receiptLineNotice = { tone: 'warn', text: kind === 'reading' ? 'הנייר עוד נקרא — אפשר להמשיך לסרוק. הרשימה תעלה כאן לבד, ואז אפשר לסיים.'
+    receiptLineNotice = { tone: 'warn', text: kind === 'reading' ? 'הנייר עוד נקרא. אפשר להמשיך לסרוק.'
       : kind === 'ready' ? 'תעודת המשלוח בקליטה — הרשימה עולה.' : 'עוד אין תעודת משלוח בקליטה — מה אפשר לעשות: במסך הקליטה. מה שנסרק נשמר.' };
     refreshReceiptLineProgress(); return false;
   }
@@ -7826,7 +7823,7 @@ function receiptQuantityModalMode(lines) {
   const scan = $('receiptLineScan'); if (scan) scan.classList[lines ? 'remove' : 'add']('hidden');
   if (!lines) {
     title.textContent = 'חוסרים ועודפים';
-    intro.textContent = 'סמן רק את ההפרשים שמצאת. בסיום תאשר ששאר הכמויות תואמות.';
+    intro.textContent = 'סמן רק את מה שחסר או עודף.';
     progress.className = 'hidden text-sm font-black text-slate-700 mt-2'; progress.textContent = '';
     search.classList.remove('hidden');
     ok.className = 'btn-tap w-full bg-blue-600 text-white rounded-xl py-3 font-black text-base'; ok.textContent = 'אשר הפרשים — שאר הכמויות תואמות'; ok.removeAttribute('aria-disabled');
@@ -7835,10 +7832,10 @@ function receiptQuantityModalMode(lines) {
   // v171: בדיקה ממתינה (הנייר עוד נקרא, או אין נייר) — אותו חלון, ומה שכתוב בו אומר מה חסר כדי שהרשימה תעלה
   const pendingKind = receiptQuantityReview && receiptQuantityReview.pending ? (receiptLinePendingKind() || 'failed') : null;
   title.textContent = pendingKind === 'nodoc' ? 'בדיקה בלי נייר' : 'בדיקה שורה-שורה';
-  intro.textContent = pendingKind === 'nodoc' ? 'סרוק את מה שהגיע, או חפש מוצר והקלד כמה הגיע. אין רשימה להשוות אליה.'
-    : pendingKind === 'failed' ? 'אפשר להמשיך לסרוק. הרשימה תעלה כאן כשתעודת המשלוח תיכנס לקליטה.'
-    : pendingKind ? 'הנייר עוד נקרא — אפשר כבר לסרוק מוצרים. הרשימה תעלה כאן לבד, ומה שנסרק יסומן בה.'
-    : 'סרוק מוצר מהסחורה, או סמן ביד בכל שורה: הגיע, כמות אחרת או לא הגיע.'; // v160
+  intro.textContent = pendingKind === 'nodoc' ? 'סרוק מה שהגיע, או חפש מוצר והקלד כמות.'
+    : pendingKind === 'failed' ? 'אפשר להמשיך לסרוק. הרשימה תעלה כשתעודת המשלוח תיכנס לקליטה.'
+    : pendingKind ? 'הנייר עוד נקרא. אפשר כבר לסרוק — הרשימה תעלה לבד.'
+    : 'סרוק מוצר, או סמן בכל שורה: הגיע, כמות אחרת, לא הגיע.'; // v160
   search.classList.add('hidden');
   refreshReceiptLineProgress();
 }
@@ -8128,7 +8125,7 @@ function startReceiptLineCheck() {
     closeReceiptQuantityReview(); // v171: וגם לא מעל מסך ההשוואה
     // v172: מוצר שלא זוהה — כרטיס הזיהוי במסך הקליטה, והרשימה תעלה לבד אחריו; כל דבר אחר — מסך ההשוואה, כמו קודם
     if (!receiptQuantityPaperRows()) receiptCountBlocked(true);
-    else showToast('בקליטה הזאת אי אפשר לחלק את השורות לפי תעודה — בחר "כל הכמויות תואמות" או "יש חוסרים או עודפים"', null, null, 5000);
+    else showToast('כאן אין בדיקה שורה-שורה — בחר "הכל הגיע כמו בתעודה" או "יש חוסרים או עודפים"', null, null, 5000);
     return;
   }
   const r = receiptQuantityReview;
@@ -8148,7 +8145,7 @@ function startReceiptLineCheck() {
   const counted = receiptList.reduce((a, l) => a + (Number(l && l.qty) || 0), 0);
   // v162: מה שנסרק עובר לרשימה (receiptLineCarryScanned), והספירה הסופית היא מה שסומן בשורות
   // v171: בלי השאלה כשהסריקה נעשתה בחלון הבדיקה עצמו (בדיקה ממתינה) — המשתמש כבר בתוך הבדיקה, והיא פשוט ממשיכה
-  if (counted > 0 && !resume && !fromPending) showConfirm('בדיקה שורה-שורה', 'כבר נספרו ' + mtxQty(counted) + ' יח׳ — הם עוברים לרשימה: מוצר שנסרק בדיוק כמו בתעודה מסומן "הגיע", כמות אחרת מסומנת "אחרת" עם המספר, והשאר ממתינים לסימון. מה שנספר ואינו בתעודות יופיע ב"הגיע משהו נוסף". בסיום, הספירה היא מה שסומן בשורות.', 'התחל בדיקה', begin);
+  if (counted > 0 && !resume && !fromPending) showConfirm('בדיקה שורה-שורה', 'כבר נספרו ' + mtxQty(counted) + ' יח׳ — הן יסומנו ברשימה.', 'התחל בדיקה', begin);
   else begin();
 }
 function receiptLineCheckClick(e) {
@@ -8740,14 +8737,13 @@ function renderReceivingScreen() {
       '<div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm mt-2">' + (oneButton ? '' : steps) +
         (oneButton ? receivingOneButtonCardHtml() + '<div class="entry-options">' + receivingNoDocGateHtml() + receivingMoreOptionsHtml(dateBox) + '</div>'
           : photoMode
-          ? '<div class="text-center mb-3"><i class="fa-solid fa-camera-retro text-violet-600 text-4xl mb-2"></i><div class="font-black text-slate-800 text-lg">צלם את התעודה</div><div class="text-sm text-slate-500">בזמן שהנייר עוד ביד. "סה"כ כללי" ו"סה"כ שורות" ייקראו ממנו לבד — אין מה להקליד.</div></div>' +
-            '<div class="rounded-xl bg-blue-50 border border-blue-200 p-2 text-[11px] font-black text-blue-800 mb-3"><i class="fa-solid fa-expand"></i> כל צילום נפתח בגודל מלא. סובב עד שהכתב ישר ואשר — בלי אישור התמונה לא נשלחת.</div>' +
+          ? '<div class="text-center mb-3"><i class="fa-solid fa-camera-retro text-violet-600 text-4xl mb-2"></i><div class="font-black text-slate-800 text-lg">צלם את התעודה</div><div class="text-sm text-slate-500">צלם את כל העמודים, גם את הסיכום שבסוף.</div></div>' +
             receivingPhotoCardHtml() + dateBox +
-            (rcMultiPhotoWanted && aiTotalPages() === 0 ? '<button data-role="rc-entry-photo-single" class="btn-tap w-full min-h-[44px] text-slate-500 py-2 font-black text-xs underline mt-1">חזרה — כל נייר בכפתור "צלם נייר מהנהג" למעלה</button>' : '')
-          : '<div class="text-center mb-3"><i class="fa-solid fa-file-invoice text-blue-600 text-4xl mb-2"></i><div class="font-black text-slate-800 text-lg">נתוני התעודה</div><div class="text-sm text-slate-500">הזן את שני העוגנים מהשורה התחתונה: סה"כ כללי (יחידות) וסה"כ שורות. הסכום — רשות, לזיהוי בלבד.</div></div>' +
+            (rcMultiPhotoWanted && aiTotalPages() === 0 ? '<button data-role="rc-entry-photo-single" class="btn-tap w-full min-h-[44px] text-slate-500 py-2 font-black text-xs underline mt-1">חזרה לצילום רגיל</button>' : '')
+          : '<div class="text-center mb-3"><i class="fa-solid fa-file-invoice text-blue-600 text-4xl mb-2"></i><div class="font-black text-slate-800 text-lg">נתוני התעודה</div></div>' +
             noteEditorBodyHtml() + dateBox +
             '<button data-role="rc-open" class="btn-tap w-full bg-blue-600 text-white rounded-2xl py-4 font-black text-lg flex items-center justify-center gap-2 mt-4"><i class="fa-solid fa-arrow-left"></i> התחל קליטה</button>' +
-            (AI_SCAN_ENABLED ? '<button data-role="rc-entry-photo" class="btn-tap w-full min-h-[44px] text-violet-600 py-2.5 font-black text-xs underline mt-1">חזרה — צלם את התעודה בכפתור "צלם נייר מהנהג" למעלה, והמספרים ייקראו לבד</button>' : '')) +
+            (AI_SCAN_ENABLED ? '<button data-role="rc-entry-photo" class="btn-tap w-full min-h-[44px] text-violet-600 py-2.5 font-black text-xs underline mt-1">חזרה לצילום</button>' : '')) +
         (oneButton ? '' : receivingNoDocGateHtml()) +
       '</div>';
     return;
@@ -8758,10 +8754,10 @@ function renderReceivingScreen() {
     ? '<div class="bg-amber-50 rounded-2xl border-2 border-amber-300 p-3 shadow-sm mb-3">' +
         '<div class="flex items-center justify-between gap-2">' +
           '<div class="min-w-0"><div class="font-black text-amber-900 text-sm"><i class="fa-solid fa-file-circle-xmark"></i> קליטה בלי תעודה</div>' +
-          '<div class="text-[11px] font-bold text-amber-800 leading-relaxed mt-0.5">הכמויות נשמרות לפי הספירה, והכסף מחושב במרכזת החודשית. התעודה תישמר פתוחה עד שהנייר יגיע.' + (receiptDocDate ? ' · ' + dDisp(receiptDocDate) : '') + '</div></div>' +
+          '<div class="text-[11px] font-bold text-amber-800 leading-relaxed mt-0.5">סורקים מה שהגיע. התעודה תישמר פתוחה עד שהנייר יגיע.' + (receiptDocDate ? ' · ' + dDisp(receiptDocDate) : '') + '</div></div>' +
           '<button data-role="rc-cancel" class="btn-tap shrink-0 text-xs font-bold text-red-500 bg-white border border-red-200 px-2.5 py-2 rounded-lg"><i class="fa-solid fa-xmark"></i></button>' +
         '</div>' +
-        (AI_SCAN_ENABLED ? '<div class="text-[11px] font-black text-amber-900 mt-2"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i> מצאתי את התעודה? צלם אותה בכפתור "צלם נייר מהנהג" למעלה — היא תצטרף לספירה הזאת לבד.</div>' : '') +
+        (AI_SCAN_ENABLED ? '<div class="text-[11px] font-black text-amber-900 mt-2"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i> מצאתי את התעודה? צלם אותה בכפתור "צלם נייר מהנהג" למעלה.</div>' : '') +
         '<button data-role="rc-nodoc-found" class="btn-tap w-full mt-2 bg-white border border-amber-300 text-amber-800 rounded-xl py-2 font-black text-xs"><i class="fa-solid fa-file-invoice"></i> מצאתי את התעודה — הזן את המספרים</button>' +
       '</div>'
     : editingNotes
@@ -8819,8 +8815,8 @@ function receiptNoDocCheckHtml() {
   return '<section data-nodoc-check dir="rtl" class="mb-24">' +
     '<h2 class="font-black text-xl text-slate-800 mb-3">בדיקה בלי נייר</h2>' +
     '<div class="rounded-2xl bg-white border border-slate-200 p-4 mb-3 shadow-sm"><div class="text-lg font-black text-slate-800">' + (n ? 'נסרקו ' + receiptLineProductsText(n) + ' · ' + mtxQty(units) + ' יח׳' : 'עוד לא נסרק כלום') + '</div>' +
-      '<div class="text-sm font-bold text-slate-600 mt-1">' + (reading ? 'הנייר מהנהג נקרא עכשיו. כשתעודת המשלוח תיכנס לקליטה, הבדיקה תהפוך לשורה-שורה עם מה שכבר נסרק — אפשר להמשיך לסרוק בינתיים.'
-        : 'סורקים את מה שהגיע וסוגרים. אם הנייר מגיע באמצע — מצלמים אותו בכפתור "צלם נייר מהנהג" למעלה, והבדיקה הופכת לשורה-שורה עם מה שכבר נסרק.') + '</div></div>' +
+      '<div class="text-sm font-bold text-slate-600 mt-1">' + (reading ? 'הנייר מהנהג נקרא עכשיו. אפשר להמשיך לסרוק — הרשימה תעלה כשתעודת המשלוח תיכנס לקליטה.'
+        : 'סורקים מה שהגיע. הנייר הגיע? צלם אותו בכפתור "צלם נייר מהנהג" למעלה.') + '</div></div>' +
     '<button data-role="rc-nodoc-check" class="btn-tap w-full min-h-[56px] rounded-2xl bg-indigo-600 text-white font-black text-lg flex items-center justify-center gap-3 shadow-lg"><i class="fa-solid fa-barcode text-2xl" aria-hidden="true"></i> ' + (n ? 'המשך לסרוק' : 'התחל לסרוק') + '</button>' +
     (n && !reading ? '<div class="text-[11px] font-bold text-slate-500 text-center mt-2">לסיום בלי נייר — "סיום" בחלון הסריקה, או הכפתור הכחול למטה.</div>' : '') + '</section>';
 }
@@ -8931,7 +8927,7 @@ function removeReceiptLine(productId) {
 // --- סיכום ואישור תעודה ---
 // v171: הכפתור הכחול שבתחתית מסך הקליטה ("בדוק וסיים"). בקליטה של בדיקה שורה-שורה, מה שנסרק לפני שהרשימה עלתה כבר נמצא
 // בספירה (receiptList) — אבל הסיום שלה הוא "סיום" של הבדיקה, אחרי שכל שורה סומנה, ולא השוואה של ספירה חלקית מול תעודת המשלוח
-// (שהייתה רושמת כחוסר כל שורה שעוד לא נסרקה). לכן, עד שהבדיקה אושרה, הכפתור פותח אותה — בדיוק כמו "בדוק שורה-שורה בטלפון".
+// (שהייתה רושמת כחוסר כל שורה שעוד לא נסרקה). לכן, עד שהבדיקה אושרה, הכפתור פותח אותה — בדיוק כמו "בדיקה שורה-שורה".
 // בדיקה של "יש חוסרים או עודפים" שנשארה פתוחה, קליטה בלי תעודה, צירוף תעודה וספירה במסך הסריקה — כמו קודם (finishReceipt).
 function receiptFinishFromBar() {
   const r = receiptQuantityReview;
@@ -8950,7 +8946,7 @@ function finishReceipt() {
   if (bermanOcrPendingDocs().length) {
     // v126: הספירה נגמרה — עכשיו מוצגים המספרים שהקריאה סימנה
     rcOcrReviewRevealed = true; rcOcrRevealDraft = receiptDraftId;
-    showToast('נשמרה בדיקת הכמויות. לפני הסיום יש לבדוק את המספרים המסומנים באימות הקריאה מול התעודה.', null, null, 5000);
+    showToast('בדיקת הכמויות נשמרה. קודם בדוק מול הנייר את המספרים המסומנים.', null, null, 5000);
     saveReceiptDraft(); refreshOcrReviewViews();
     return;
   }
@@ -8990,7 +8986,7 @@ function finishReceipt() {
     editingNotes = true;
     showToast(receiptEntryMode === 'photo' && receiptPaperScanState === 'failed'
       ? 'הנייר לא אישר את עצמו — הקלד את "סה"כ כללי" ו"סה"כ שורות" מתחתית התעודה'
-      : 'לפני האישור חובה להזין לכל תעודה את שני העוגנים: סה"כ כללי (יחידות) וסה"כ שורות', null, null, 4200);
+      : 'קודם הקלד לכל תעודה "סה"כ כללי" ו"סה"כ שורות"', null, null, 4200);
     refreshReceipt();
     return;
   }
@@ -9426,7 +9422,7 @@ function paperScanStatusHtml() {
       '<button data-role="rc-notes-edit" class="btn-tap w-full mt-2 bg-amber-600 text-white rounded-xl py-2.5 font-black text-sm"><i class="fa-solid fa-keyboard"></i> הקלד את המספרים מתחתית התעודה</button>' +
       // v126: תעודה שנכנסה מקליטת הניירות — מצלמים שוב בכפתור למעלה (צילום שאישר את עצמו מחליף אותה לבד);
       // צילומים של הכרטיס הישן (עמוד אחרי עמוד) — "צלם שוב" מוחק אותם וחוזר לשלב הצילום
-      (aiTotalPages() === 0 && aiScanResponse ? '<div class="text-[11px] font-black text-amber-900 mt-2"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i> או: צלם את התעודה שוב בכפתור "צלם נייר מהנהג" למעלה — צילום שנקרא עד הסוף מחליף את הקריאה הזאת לבד.</div>'
+      (aiTotalPages() === 0 && aiScanResponse ? '<div class="text-[11px] font-black text-amber-900 mt-2"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i> או: צלם את התעודה שוב בכפתור "צלם נייר מהנהג" למעלה.</div>'
         : '<button data-role="rc-paper-rescan" class="btn-tap w-full mt-1.5 bg-white border-2 border-amber-300 text-amber-800 rounded-xl py-2 font-black text-xs"><i class="fa-solid fa-camera-rotate"></i> או: צלם את התעודה שוב</button>') +
     '</div>';
   }
@@ -11443,21 +11439,21 @@ function aiUpdateOrientationControls() {
   if (title) title.textContent = reviewOnly ? 'צילום העמוד' : cropMode ? 'חיתוך התמונה' : 'בדיקת התמונה';
   if (hint) hint.textContent = reviewOnly ? 'צפייה בתמונה ששימשה לקריאה.'
     // v177: חיתוך ידני של תעודה שחולקה נעשה על הצילום המלא (aiCropWholeNote), ומה שנחתך ביד נשלח כתמונה אחת
-    : cropMode ? (session.wasSplit ? 'גרור את הפינות כך שכל התעודה בתוך המסגרת, מהכותרת עד הסיכום. תמונה שנחתכת ביד נשלחת כתמונה אחת.' : 'גרור את הפינות רק אם צריך. השאר את כל הטקסט והסיכומים בתוך המסגרת.')
+    : cropMode ? (session.wasSplit ? 'גרור את הפינות. השאר את כל התעודה בפנים, מהכותרת עד הסיכום.' : 'גרור את הפינות. השאר את כל הטקסט בפנים.')
     // v177: כל התעודה על המסך — אומרים זאת ראשון, ואז למה יש קו מקווקו, ומה לבדוק. (עד 176: "חולקה ל-2 חלקים… האזור
     // הבהיר הוא החלק הזה" מעל תמונה של חצי תעודה — ונראה כאילו רק חצי נשלח.)
-    : whole ? 'זו כל התעודה שצילמת. היא ארוכה, ולכן תיקרא ב-' + whole.count + ' חלקים (הקו המקווקו) — ' + (whole.count === 2 ? 'שניהם' : 'כולם') + ' נשלחים יחד. ודא שהכול בפנים, מהכותרת עד הסיכום.'
+    : whole ? 'זו כל התעודה — היא תיקרא ב-' + whole.count + ' חלקים (הקו המקווקו). ודא שהכול בפנים, מהכותרת עד הסיכום.'
     // v166: חלק של תעודה ארוכה שנשאר לבד (אחיו ירדו) — כמו קודם; תעודה ארוכה שלא חולקה — הסיבה כאן, במקום בתווית שנחתכת.
-    : session.page.split ? 'התעודה ארוכה, ולכן חולקה ל-' + session.page.split.count + ' חלקים לקריאה מדויקת יותר. אישור אחד מאשר את כולם. בתרשים: האזור הבהיר הוא החלק הזה.'
-    : session.page.autoCropped ? 'השוליים נחתכו אוטומטית. בתרשים: האזור הבהיר הוא מה שנשלח — ודא שכל הטקסט והסיכומים בתוכו.' + (aiSplitSkipText(session.page.cropInfo) ? ' תעודה ארוכה ' + aiSplitSkipText(session.page.cropInfo) + '.' : '')
-    : session.page.cropped ? 'מוצגת תמונה חתוכה. אפשר לחזור לתמונה המקורית.' : 'התמונה נשמרת בשלמותה. ודא שהכותרת למעלה ושהטקסט ישר.';
+    : session.page.split ? 'תעודה ארוכה — חולקה ל-' + session.page.split.count + ' חלקים. אישור אחד מאשר את כולם.'
+    : session.page.autoCropped ? 'השוליים נחתכו. ודא שכל הטקסט בתוך האזור הבהיר.' + (aiSplitSkipText(session.page.cropInfo) ? ' תעודה ארוכה ' + aiSplitSkipText(session.page.cropInfo) + '.' : '')
+    : session.page.cropped ? 'מוצגת תמונה חתוכה. אפשר לחזור לתמונה המקורית.' : 'ודא שהכתב ישר ולא הפוך.';
   aiDrawCropMap(cropMode ? null : session.page, whole ? whole.tiles.map(tile => tile.page) : null);
   // הערת האיכות מתווספת להנחיה ואינה מחליפה אותה, ואינה נוגעת בכפתור
   // האישור: היום זו מדידה בלבד.
   const advice = !reviewOnly && !cropMode && session.page.qualityAdvice;
   if (hint && advice) hint.textContent = advice.text + ' · ' + hint.textContent;
   // v175: צילום שיצא שוכב ויושר לבד — אומרים זאת ראשון: לאיזה צד ליישר נקבע בלי לקרוא את הנייר, ולכן ייתכן שהוא הפוך
-  if (hint && !reviewOnly && !cropMode && session.page.autoRotated) hint.textContent = 'הצילום יצא שוכב ויושר לבד — ודא שהכותרת למעלה (הפוך? סובב פעמיים). ' + hint.textContent;
+  if (hint && !reviewOnly && !cropMode && session.page.autoRotated) hint.textContent = 'הצילום יושר לבד — ודא שהכותרת למעלה. ' + hint.textContent;
   // v175: צילום של נייר מהנהג נקרא מיד אחרי האישור — בלי כפתור "קרא" נוסף
   const note = $('aiOrientationNote');
   if (note) note.textContent = session.paper ? 'התמונה לא תישלח לפני האישור. אחרי האישור הקריאה מתחילה לבד.' : 'התמונה לא תישלח לפני האישור.';
@@ -12190,7 +12186,7 @@ function bermanOcrReviewHtml() {
         }).join('') + '</div></fieldset>';
     }).join('');
     return '<div data-ocr-review class="ocr-review"><div class="ocr-review-notice">'
-      + '<div class="font-black">נשארו מספרים לבדיקה מול התעודה</div><p>בדוק בכל מוצר את הנתונים שמודפסים בתעודה ועדכן אם צריך. הספירה שלך שמורה.</p></div>'
+      + '<div class="font-black">נשארו מספרים לבדיקה מול התעודה</div><p>בדוק כל מספר מול התעודה ותקן אם צריך. הספירה שלך שמורה.</p></div>'
       + '<div class="ocr-review-products">' + cards + '</div>'
       + '<button data-role="berman-ocr-confirm" data-id="' + doc.noteIndex + '" class="btn-tap w-full bg-amber-700 text-white rounded-xl p-3 mt-3 font-black">בדקתי מול התעודה — שמור את הנתונים</button></div>';
   }).join('');
@@ -12208,7 +12204,7 @@ function receivingOcrPanelHtml() {
   const docs = bermanOcrPendingDocs(); if (!docs.length) return '';
   const n = docs.reduce((a, d) => a + Math.max(1, bermanOcrReviewFields(d).length), 0);
   return '<div data-ocr-deferred class="rounded-xl bg-amber-50 border border-amber-200 p-2.5 mb-3 text-[11px] font-black text-amber-800"><i class="fa-solid fa-magnifying-glass"></i> ' +
-    (n === 1 ? 'הקריאה סימנה מספר אחד לבדיקה מול הנייר' : 'הקריאה סימנה ' + n + ' מספרים לבדיקה מול הנייר') + ' — נבדוק אותם בסוף הספירה, כדי שהספירה תישאר עיוורת.</div>';
+    (n === 1 ? 'הקריאה סימנה מספר אחד לבדיקה מול הנייר' : 'הקריאה סימנה ' + n + ' מספרים לבדיקה מול הנייר') + ' — נבדוק אותם בסוף הספירה.</div>';
 }
 function refreshOcrReviewViews() {
   ['rcOcrReview', 'rsOcrReview'].forEach(id => {
@@ -14880,7 +14876,7 @@ function aiInvoiceCaptureHtml() {
     const docCredit = doc.kind === 'credit';
     const noteText = (docCredit ? 'זיכוי · ' : '') + (doc.units != null ? doc.units + ' יחידות' : 'יחידות: ייקראו מהנייר') + (doc.lines != null ? ' · ' + doc.lines + ' שורות' : '') + (Number(doc.amount) > 0 ? ' · ₪' + fmtMoney(doc.amount) + ' (לזיהוי)' : '');
     const pages = doc.pages.map((p, pi) => '<div class="relative w-28 h-28 shrink-0 rounded-lg overflow-hidden border-2 ' + (p.orientationConfirmed ? 'border-emerald-400' : 'border-amber-400') + ' bg-white"><button data-role="ai-review-page" data-doc="' + i + '" data-page="' + pi + '" class="absolute inset-0 w-full h-full"><img src="' + p.dataUrl + '" class="w-full h-full object-contain" alt="פתח בדיקת כיוון"></button><button data-role="ai-remove-page" data-doc="' + i + '" data-page="' + pi + '" aria-label="מחק עמוד" class="absolute top-1 left-1 w-7 h-7 rounded-full bg-rose-600 text-white text-xs shadow z-10"><i class="fa-solid fa-xmark"></i></button><button data-role="ai-review-page" data-doc="' + i + '" data-page="' + pi + '" aria-label="פתח תמונה גדולה וסובב" class="absolute top-1 right-1 w-7 h-7 rounded-full bg-blue-600 text-white text-xs shadow z-10"><i class="fa-solid fa-expand"></i></button><div class="absolute bottom-0 inset-x-0 ' + (p.orientationConfirmed ? 'bg-emerald-700/90' : 'bg-amber-600/95') + ' text-white text-[9px] font-black text-center py-1 pointer-events-none">' + (p.orientationConfirmed ? '✓ הכיוון אושר' : 'דרוש אישור') + ' · ' + aiPageLabel(p, pi) + ((Number(p.rotation) || 0) ? ' · ' + (Number(p.rotation) || 0) + '°' : '') + (p.cropped ? ' · נחתך' : '') + '</div></div>').join('');
-    return '<div class="rounded-2xl border-2 ' + (docCredit ? 'border-rose-200' : 'border-slate-200') + ' p-3 mb-3"><div class="flex items-center justify-between gap-2"><div><div class="font-black ' + (docCredit ? 'text-rose-700' : 'text-slate-800') + '">' + (docCredit ? '<i class="fa-solid fa-rotate-left text-xs"></i> תעודת זיכוי ' : 'תעודה ') + (i + 1) + '</div><div class="text-[11px] font-bold ' + (docCredit ? 'text-rose-500' : 'text-slate-500') + '">' + noteText + '</div></div><span class="text-xs font-black ' + (doc.pages.length ? 'text-emerald-700' : 'text-rose-600') + '">' + doc.pages.length + ' עמודים</span></div>' +
+    return '<div class="rounded-2xl border-2 ' + (docCredit ? 'border-rose-200' : 'border-slate-200') + ' p-3 mb-3"><div class="flex items-center justify-between gap-2"><div><div class="font-black ' + (docCredit ? 'text-rose-700' : 'text-slate-800') + '">' + (docCredit ? '<i class="fa-solid fa-rotate-left text-xs"></i> תעודת זיכוי ' : 'תעודה ') + (i + 1) + '</div><div class="text-[11px] font-bold ' + (docCredit ? 'text-rose-500' : 'text-slate-500') + '">' + noteText + '</div></div><span class="text-xs font-black ' + (doc.pages.length ? 'text-emerald-700' : 'text-rose-600') + '">' + (doc.pages.length === 1 ? 'עמוד אחד' : doc.pages.length + ' עמודים') + '</span></div>' +
       (pages ? '<div class="flex gap-2 overflow-x-auto py-3">' + pages + '</div>' : '<div class="rounded-xl bg-amber-50 border border-amber-200 p-2 text-xs font-bold text-amber-800 my-3">צלם את כל דפי התעודה. צילום אחד ברור לכל דף.</div>') +
       // v24: שני מסלולים נפרדים במקום בורר אחד. ההנחה של v21 — שבורר
       // המערכת מציע גם "צלם" וגם גלריה — נשברה בשטח: בגלקסי (אנדרואיד 13+)
@@ -14889,8 +14885,8 @@ function aiInvoiceCaptureHtml() {
       // ופותח מצלמה ישירות, והגלריה נשארת ככפתור משני לתמונות מוואטסאפ.
       '<input id="aiDocCam_' + i + '" data-role="ai-file" data-doc="' + i + '" type="file" accept="image/*" capture="environment" class="hidden">' +
       '<input id="aiDocFile_' + i + '" data-role="ai-file" data-doc="' + i + '" type="file" accept="image/*" multiple class="hidden">' +
-      '<button data-role="ai-add-photo" data-doc="' + i + '" class="btn-tap w-full bg-slate-100 text-slate-700 rounded-xl py-2.5 font-black"><i class="fa-solid fa-camera"></i> ' + (doc.pages.length ? 'צלם עמוד נוסף' : 'צלם תעודה') + '</button>' +
-      '<button data-role="ai-add-photo-gallery" data-doc="' + i + '" class="btn-tap w-full bg-white border border-slate-200 text-slate-500 rounded-xl py-2 font-black text-xs mt-2"><i class="fa-solid fa-images"></i> או: בחר תמונה מהגלריה</button></div>';
+      '<button data-role="ai-add-photo" data-doc="' + i + '" class="btn-tap w-full bg-slate-100 text-slate-700 rounded-xl py-2.5 font-black"><i class="fa-solid fa-camera"></i> ' + (doc.pages.length ? 'הוסף עמוד' : 'צלם תעודה') + '</button>' +
+      '<button data-role="ai-add-photo-gallery" data-doc="' + i + '" class="btn-tap w-full bg-white border border-slate-200 text-slate-500 rounded-xl py-2 font-black text-xs mt-2"><i class="fa-solid fa-images"></i> בחר תמונה מהגלריה</button></div>';
   }).join('');
   const ready = aiAllPagesOrientationConfirmed();
   // v25: הצילומים שורדים יציאה למסך הקליטה וחזרה. שורה אחת מסבירה למה
@@ -19940,16 +19936,16 @@ function paperJoinView(item, p) {
   let st = ''; try { st = currentLedger().states[p.id] || ''; } catch (e) {}
   const per = aiScanResponse && Array.isArray(aiScanResponse.perDocument) ? aiScanResponse.perDocument : [];
   const a = p.anchors || {};
-  const nums = a.units != null && a.lines != null ? ' (' + mtxQty(a.units) + ' יח׳ · ' + ledgerRowsText(a.lines) + ' מתחתית הנייר)' : '';
+  const nums = a.units != null && a.lines != null ? ' (' + mtxQty(a.units) + ' יח׳ · ' + ledgerRowsText(a.lines) + ')' : '';
   // v147: בקליטה שמורה — גם כשהמאזן עוד לא רואה את הנייר (רשימת הניירות מהמאזין, לפני שהגיע אליה)
   if (paperInSavedReceipt(p)) return { text: '✓ נקלטה — לא נקלטת פעמיים.', tone: 'border-emerald-200 bg-emerald-50', cls: 'text-emerald-800', done: true };
   if (per.some(x => x && x.paperId === p.id)) return receiptPaperScanState === 'ok'
-    ? { text: '✓ נכנסה לקליטה' + nums + '. בודקים אותה שורה-שורה.', tone: 'border-emerald-200 bg-emerald-50', cls: 'text-emerald-800', inDraft: true }
-    : { text: 'נכנסה לקליטה, אבל לא אישרה את עצמה מול בלוק הסיכום — בקליטה מקלידים את שני המספרים מתחתית הנייר.', tone: 'border-amber-200 bg-amber-50', cls: 'text-amber-800', inDraft: true };
+    ? { text: '✓ נכנסה לקליטה' + nums + '.', tone: 'border-emerald-200 bg-emerald-50', cls: 'text-emerald-800', inDraft: true }
+    : { text: 'נכנסה לקליטה, אבל הסיכום לא אומת — הקלד בקליטה את שני המספרים מתחתית הנייר.', tone: 'border-amber-200 bg-amber-50', cls: 'text-amber-800', inDraft: true };
   // מה שנאמר כשניסינו להכניס אותה (ממתינה, שאלה, סירוב) — כל עוד היא לא בקליטה
   const j = item && item.join;
   if (j && j.text && j.state !== 'joined' && j.state !== 'joined-failed') return { text: j.text, tone: 'border-amber-200 bg-amber-50', cls: 'text-amber-800', waiting: j.state === 'wait' };
-  return { text: 'זו תעודת משלוח — היא כבר נקראה. "לקליטה" מכניס אותה לקליטה כפי שנקראה' + nums + ', בלי לצלם שוב ובלי להקליד, ושם בודקים אותה שורה-שורה.', tone: 'border-amber-200 bg-amber-50', cls: 'text-amber-800' };
+  return { text: 'תעודת משלוח שכבר נקראה' + nums + '. "לקליטה" מכניס אותה בלי לצלם שוב.', tone: 'border-amber-200 bg-amber-50', cls: 'text-amber-800' };
 }
 // ===== v126: "התחל לספור עכשיו" — בזמן שהניירות נקראים =====
 // הספירה נפתחת מיד, ותעודת המשלוח נכנסת אליה כשנקראה. הטלפון שפותח מסמן את הקליטה "קוראת" (אותו
@@ -20233,7 +20229,7 @@ function renderPaperIntake() {
   app.innerHTML =
     '<div class="px-1 py-1 mb-3"><h2 class="font-black text-2xl text-slate-800">הניירות מהנהג</h2>' +
       '<div class="text-sm text-slate-600 mt-1">' + (R ? 'תעודת הזיכוי של ההחזרה מ-' + htmlEscape(ledgerDayShort(ledgerReturnDay(R))) + '. ' : '') +
-        (photographing ? '<b>צלם את כל הניירות שקיבלת</b> — כל נייר בצילום משלו, ואשר כל תמונה. בסוף: "זה כל הניירות".' : '<b>נייר אחד בכל צילום</b> — עוד נייר? שוב הכפתור למעלה. כל נייר הולך לבד למקום שלו.') + '</div></div>' +
+        (photographing ? '<b>צלם כל נייר בצילום משלו</b>, גם את הסיכום שבסוף.' : '<b>נייר אחד בכל צילום</b>. עוד נייר? שוב הכפתור למעלה.') + '</div></div>' +
     (it.note ? '<div class="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-xs font-bold text-amber-800 mb-3">' + htmlEscape(it.note) + '</div>' : '') +
     (it.preparing ? '<div class="text-xs font-black text-slate-500 text-center mb-2" role="status"><i class="fa-solid fa-spinner fa-spin"></i> מכין את התמונות…</div>' : '') +
     // v175: צילום שמחכה לאישור התמונה (מסך האישור לא נפתח, או נסגר) — כפתור אחד שפותח אותו
@@ -23451,7 +23447,7 @@ function receiptPaperSectionsHtml(sec) {
     '</div>').join('') +
     (sec.others.length ? '<div class="bg-slate-50 rounded-xl p-3 border border-slate-100 mt-2"><div class="text-xs font-black text-slate-800 mb-1.5">לא באף תעודה</div>' + sec.others.map(rowHtml).join('') + '</div>' : '') +
     // v164: מוצר שבכמה תעודות נספר יחד — הכרטיס אומר שהחלוקה ביניהן אוטומטית, ולא ספירה של מישהו
-    (sec.split ? '<div class="text-[11px] font-bold text-slate-500 mt-2">מוצר שמופיע בכמה תעודות נספר יחד, והחלוקה בין התעודות אוטומטית — לפי סדר התעודות, והחוסר על האחרונה.</div>' : '');
+    (sec.split ? '<div class="text-[11px] font-bold text-slate-500 mt-2">מוצר בכמה תעודות נספר יחד; החוסר נרשם על האחרונה.</div>' : '');
 }
 function renderReceiptsHistory() {
   // v108: כל עדכון מהענן מצייר את הרשימה מחדש. עד כאן זה סגר כל כרטיס פתוח

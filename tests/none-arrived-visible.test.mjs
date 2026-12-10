@@ -36,7 +36,7 @@ test('מסך הניירות: "לא הגיע כלום" מתחת ל"לספירה" 
   assert.ok(count >= 0, 'יש "לספירה"');
   assert.ok(none > count, '"לא הגיע כלום" מתחת ל"לספירה"');
   assert.ok(none < html.indexOf('id="paperIntakeList"'), 'מעל כרטיסי הניירות');
-  assert.match(html, /data-role="paper-none-arrived"[^>]*>(<i[^>]*><\/i> )?לא הגיע כלום — הכל חסר<\/button>/);
+  assert.match(html, /data-role="paper-none-arrived"[^>]*>(<i[^>]*><\/i> )?לא הגיע כלום<\/button>/);
   // v134: בתוך שלוש הבחירות — לפחות בגודל של "לספירה" (רוחב מלא, גובה 56 מול 48)
   const big = btnClasses(html, 'paper-count-now'), mine = btnClasses(html, 'paper-none-arrived');
   for (const c of ['w-full', 'rounded-2xl', 'font-black']) { assert.ok(big.includes(c), '"לספירה": ' + c); assert.ok(mine.includes(c), '"לא הגיע כלום": ' + c); }
@@ -48,7 +48,7 @@ test('מסך הניירות: "לא הגיע כלום" מתחת ל"לספירה" 
   assert.equal(r.run('currentView'), 'receiving', 'עוברים לקליטה');
   assert.equal(r.run('testConfirms.length'), 1, 'שאלת אישור אחת');
   assert.equal(r.run('testConfirms[0].title'), 'לא הגיע כלום?');
-  assert.match(r.run('testConfirms[0].message'), /^כל השורות שבתעודה \(290095141\) יירשמו כחוסר \(0 התקבלו\)/);
+  assert.match(r.run('testConfirms[0].message'), /^בתעודה \(290095141\): הכל יירשם כחוסר\.$/);
   assert.equal(r.run('testConfirms[0].label'), 'לא הגיע כלום — שמור', 'v133: האישור גם שומר');
   assert.deepEqual(json(r, 'receiptList'), [], 'כלום לא נרשם לפני האישור');
   assert.equal(r.run('receiptQuantityReview'), null);
@@ -97,8 +97,8 @@ test('v171 — מסך הקליטה (בדיקת הקליטה): הבחירות פ�
   assert.doesNotMatch(html, /data-role="rc-scan"|data-role="rc-count-by-scan"/, 'אין "סרוק פריט לתעודה" — סורקים מתוך הבדיקה');
   assert.deepEqual([...html.matchAll(/data-role="(rc-quantity-[a-z]+)"/g)].map(m => m[1]), ['rc-quantity-lines', 'rc-quantity-all', 'rc-quantity-differences', 'rc-quantity-none']);
   const mine = btnClasses(html, 'rc-quantity-none'), all = btnClasses(html, 'rc-quantity-all');
-  for (const c of ['w-full', 'rounded-xl', 'py-4', 'font-black', 'text-base']) { assert.ok(all.includes(c), '"כל הכמויות תואמות": ' + c); assert.ok(mine.includes(c), '"לא הגיע כלום" כמו שאר הבחירות: ' + c); }
-  assert.match(html, /data-role="rc-quantity-none"[^>]*>(<i[^>]*><\/i> )?לא הגיע כלום — הכל חסר<\/button>/);
+  for (const c of ['w-full', 'rounded-xl', 'py-4', 'font-black', 'text-base']) { assert.ok(all.includes(c), '"הכל הגיע כמו בתעודה": ' + c); assert.ok(mine.includes(c), '"לא הגיע כלום" כמו שאר הבחירות: ' + c); }
+  assert.match(html, /data-role="rc-quantity-none"[^>]*>(<i[^>]*><\/i> )?לא הגיע כלום<\/button>/);
   r.click('rc-quantity-none');
   assert.equal(r.run('testConfirms.length'), 1);
   assert.equal(r.run('testConfirms[0].title'), 'לא הגיע כלום?');
@@ -115,7 +115,8 @@ test('מסך הסריקה (טיוטה מגרסה קודמת): לפני שנספ�
   const html = r.node('app').innerHTML;
   assert.doesNotMatch(html, /<details data-quantity-picker/, 'לא מקופל');
   assert.match(html, /data-quantity-first/);
-  assert.match(html, /בדקת ידנית את הכמויות מול התעודה\?/);
+  assert.match(html, /data-quantity-first[\s\S]*data-role="rc-quantity-lines"/);
+  assert.doesNotMatch(html, /בדקת ידנית את הכמויות מול התעודה\?/, 'v196: בלי שאלה מעל הכפתורים');
   for (const role of ['rc-quantity-all', 'rc-quantity-differences', 'rc-quantity-none']) assert.match(html, new RegExp('data-role="' + role + '"'));
   const none = html.indexOf('data-role="rc-quantity-none"'), scan = html.indexOf('data-role="rc-scan"');
   assert.ok(none >= 0 && scan > none, 'מעל "סרוק פריט לתעודה"');
@@ -124,7 +125,7 @@ test('מסך הסריקה (טיוטה מגרסה קודמת): לפני שנספ�
     assert.ok(scanBtn.includes(c), '"סרוק פריט": ' + c); assert.ok(mine.includes(c), '"לא הגיע כלום" כמו כפתור הספירה: ' + c);
   }
   assert.ok(mine.includes('bg-rose-600') && mine.includes('text-white'), 'מלא, לא רק מסגרת');
-  assert.match(html, /data-role="rc-quantity-none"[^>]*>(<i[^>]*><\/i> )?לא הגיע כלום — הכל חסר<\/button>/);
+  assert.match(html, /data-role="rc-quantity-none"[^>]*>(<i[^>]*><\/i> )?לא הגיע כלום<\/button>/);
   // הלחיצה — אותה שאלת אישור ואותה תוצאה
   r.click('rc-quantity-none');
   assert.equal(r.run('testConfirms.length'), 1);

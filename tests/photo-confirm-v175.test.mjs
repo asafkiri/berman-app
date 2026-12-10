@@ -83,7 +83,7 @@ test('צילום של נייר לא נשלח לפני אישור: מסך האי�
   html = screen(r);
   assert.ok(has(html, 'paper-photo-more') && has(html, 'paper-all-in'));
   assert.ok(!has(html, 'paper-photo-review-next'));
-  assert.match(html, /כל נייר בצילום משלו, ואשר כל תמונה/);
+  assert.match(html, /צלם כל נייר בצילום משלו<\/b>, גם את הסיכום שבסוף\./);
   // עכשיו "זה כל הניירות" פועל
   r.click('paper-all-in');
   assert.equal(r.run('paperIntake.allIn'), true);
@@ -240,7 +240,7 @@ test('תעודה ארוכה במסלול הניירות: שני חלקים בצ�
   assert.deepEqual(json(r, 'paperIntake.items.map(x => [x.status, x.pages.length, x.page === x.pages[0]])'), [['photo', 2, true]]);
   // v177: כל התעודה על המסך ובכרטיס, לא החלק הראשון לבדו (פירוט ב-whole-note-v177.test.mjs)
   assert.match(r.node('aiOrientationLabel').textContent, /^נייר מהנהג · כל התעודה · v166 · תעודה ארוכה ב-2 חלקים/);
-  assert.match(r.node('aiOrientationHint').textContent, /^זו כל התעודה שצילמת\. היא ארוכה, ולכן תיקרא ב-2 חלקים/);
+  assert.match(r.node('aiOrientationHint').textContent, /^זו כל התעודה — היא תיקרא ב-2 חלקים/);
   assert.match(screen(r), /מחכה לאישור התמונה[\s\S]*כל התעודה כאן — ב-2 חלקים, כי היא ארוכה\./);
   await r.run('aiConfirmOrientationReview()');
   assert.equal(r.run('aiOrientationSession'), null, 'אישור אחד מאשר את שני החלקים');
@@ -423,11 +423,11 @@ test('צילום שוכב: לא נמצא טקסט, ובסיבוב נמצא — �
   // מסך האישור אומר זאת ראשון
   c.aiOrientationSession = { page, reviewOnly: false, cropMode: false, paper: true };
   c.aiUpdateOrientationControls();
-  assert.match(node('aiOrientationHint').textContent, /^הצילום יצא שוכב ויושר לבד — ודא שהכותרת למעלה \(הפוך\? סובב פעמיים\)\. השוליים נחתכו אוטומטית\./);
+  assert.match(node('aiOrientationHint').textContent, /^הצילום יושר לבד — ודא שהכותרת למעלה\. השוליים נחתכו\./);
   // צילום שלא יושר — בלי המשפט
   c.aiOrientationSession = { page: { ...page, autoRotated: 0 }, reviewOnly: false, cropMode: false, paper: true };
   c.aiUpdateOrientationControls();
-  assert.match(node('aiOrientationHint').textContent, /^השוליים נחתכו אוטומטית\./);
+  assert.match(node('aiOrientationHint').textContent, /^השוליים נחתכו\./);
 });
 
 test('צילום שוכב עם תג כיוון 3 (המצלמה חשבה "לרוחב" לצד השני) — רבע סיבוב שמאלה; בלי תג — ימינה', async () => {
