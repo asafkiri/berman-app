@@ -129,8 +129,8 @@ test('"זוכה במלואו" רק למה שזוכה במלואו: לא לשור
   // נייר משלים שזיכה רק מוצר אחד: השאר "טרם זוכה — ממתינה לתעודת זיכוי", והמוצר שזוכה — בשמו
   const side = app([credit('290099920', [['101', 2]], '2026-12-04')], { returns: [ret('ret_s', '2026-12-03', '08:05', [['101', 2], ['238', 6], ['344', 3], ['349', 1]])] });
   const ts = side.table('ret_s');
-  assert.deepEqual(texts(ts.shown), ['ברמן אסלי 5 פיתות 6 0 טרם זוכה 6 — ממתינה לתעודת זיכוי', name('344') + ' 3 0 טרם זוכה 3 — ממתינה לתעודת זיכוי',
-    name('349') + ' 1 0 טרם זוכה 1 — ממתינה לתעודת זיכוי', 'אחיד פרוס ברמן 2 2 ' + FULL]);
+  assert.deepEqual(texts(ts.shown), ['ברמן אסלי 5 פיתות 6 0 טרם זוכה 6 — מחכה לתעודת זיכוי', name('344') + ' 3 0 טרם זוכה 3 — מחכה לתעודת זיכוי',
+    name('349') + ' 1 0 טרם זוכה 1 — מחכה לתעודת זיכוי', 'אחיד פרוס ברמן 2 2 ' + FULL]);
   // החלפה באותו מחיר (חלה מרובעת במקום קלועה): שתי השורות עם ההסבר שלהן, בלי "זוכה במלואו"; המוצר השלישי — כן
   const swap = app([credit('290099921', [['450', 3], ['238', 2]], '2026-12-04')], { returns: [ret('ret_w', '2026-12-03', '08:05', [['450', 1], ['451', 2], ['238', 2]])] });
   const tw = swap.table('ret_w');
@@ -144,8 +144,8 @@ test('המאזן לא משתנה: אותם פריטים ואותם משפטים 
   const items = r.j(`currentLedger().items.filter(i => i.state !== 'info').map(i => ({ kind: i.kind, state: i.state, part: i.part && i.part.id, text: ledgerItemText(i, currentLedger(), ledgerAllPapers(currentLedger())).text }))`);
   assert.deepEqual(items, [
     { kind: 'returnedNotCredited', state: 'problem', part: 'ret_312', text: 'חסר זיכוי על ברמן אסלי 5 פיתות ×1, פיתות כוסמין 10 בשקית ×6 מההחזרה של 3.12 — לבקש זיכוי מהנהג' },
-    { kind: 'returnNotCreditedYet', state: 'pending', part: 'ret_212', text: 'ההחזרה מ-2.12 (2 מוצרים, 2 יח׳) — ממתינה לתעודת זיכוי' },
-    { kind: 'returnNotCreditedYet', state: 'pending', part: 'ret_3011', text: 'ההחזרה מ-30.11 (ברמן אסלי 5 פיתות ×1) — ממתינה לתעודת זיכוי' }]);
+    { kind: 'returnNotCreditedYet', state: 'pending', part: 'ret_212', text: 'ההחזרה מ-2.12 (2 מוצרים, 2 יח׳) — מחכה לתעודת זיכוי' },
+    { kind: 'returnNotCreditedYet', state: 'pending', part: 'ret_3011', text: 'ההחזרה מ-30.11 (ברמן אסלי 5 פיתות ×1) — מחכה לתעודת זיכוי' }]);
   assert.deepEqual(texts(r.table('ret_312').shown).slice(-1), ['פיתות עננים 8 1 1 ' + FULL]);
   assert.equal(r.j('testWrites.length'), 0);
 });

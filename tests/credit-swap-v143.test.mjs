@@ -73,15 +73,15 @@ test('המקרה: החזרה מאוחרת שמחכה לזיכוי על חלה מ
   assert.deepEqual(sw.map(i => [i.state, i.key, i.units, i.swap]), [['info', 'code_451', 2, { a: 'code_451', b: 'code_450', q: 2, over: true, price: 'same' }]]);
   assert.equal(sw[0].text, SWAP_TEXT);
   const wait = r.items().filter(i => i.kind === 'returnNotCreditedYet');
-  assert.deepEqual(wait.map(i => [i.state, i.text]), [['pending', 'ההחזרה מ-6.10 (2 מוצרים, 8 יח׳) — ממתינה לתעודת זיכוי']]);
+  assert.deepEqual(wait.map(i => [i.state, i.text]), [['pending', 'ההחזרה מ-6.10 (2 מוצרים, 8 יח׳) — מחכה לתעודת זיכוי']]);
   assert.match(wait[0].detail, /חלה מרובעת ברמן ×6/, 'כל 6 החלות המרובעות — לא 4');
   balanced(r);
   assert.equal(r.state('ret_r'), 'done');
   assert.equal(r.state('ret_y'), 'credit');
   assert.deepEqual(r.j('openIssuesList()'), [], 'אין "דבר אחד לטיפול מול ברמן"');
   const banner = r.run('pendingReturnsBannerHtml()');
-  assert.match(banner, /bg-amber-400[\s\S]*יש תעודת חזרות פתוחה לאימות/, 'רק ההחזרה שממתינה — בכתום');
-  assert.doesNotMatch(banner, /bg-rose-600|יש פער בזיכוי/);
+  assert.match(banner, /bg-amber-400[\s\S]*חזרה אחת מחכה לזיכוי/, 'רק ההחזרה שממתינה — בכתום');
+  assert.doesNotMatch(banner, /bg-rose-600|עם פער בזיכוי/);
   assert.doesNotMatch(strip(r.run('returnsBalanceBannerHtml()')), /חסר זיכוי/);
   const card = strip(r.card('ret_r'));
   assert.match(card, /זוכתה — נייר 99701/);
@@ -136,7 +136,7 @@ test('מחיר שונה, ואחר כך החזרה עם המוצר שזוכה ב�
   assert.deepEqual(open.map(i => [i.kind, i.key, i.units, i.swap && i.swap.price]), [['swap', 'code_101', 2, 'diff']]);
   assert.equal(open[0].text, 'ברמן זיכתה לחם אחיד ברמן ×2 במקום אחיד פרוס ברמן שהחזרת ב-3.10');
   assert.deepEqual(r.j(`ledgerItemText(currentLedger().items.find(i => i.kind === 'swap'), currentLedger(), papers).actions.map(a => a.role)`), ['ledger-accept-swap', 'ledger-paper-open']);
-  assert.equal(r.items().find(i => i.kind === 'returnNotCreditedYet').text, 'ההחזרה מ-6.10 (לחם אחיד ברמן ×4) — ממתינה לתעודת זיכוי');
+  assert.equal(r.items().find(i => i.kind === 'returnNotCreditedYet').text, 'ההחזרה מ-6.10 (לחם אחיד ברמן ×4) — מחכה לתעודת זיכוי');
   balanced(r);
 });
 

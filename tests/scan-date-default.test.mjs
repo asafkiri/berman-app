@@ -733,7 +733,7 @@ test('זוג תיקון (חיוב שמבטל זיכוי): נייר שהיום ש
   assert.equal(c.unsure, 0, 'שומר: ספק ביום של נייר הזיכוי — אין תיקון');
 });
 
-test('תעודה בלי מספר שהתאריך שלה לא נקרא, שצורפה לקליטה שנשמרה בלי תעודה (מלפני יומיים): היום שלה הוא של הקליטה ההיא, והיא נמצאת בה — לא "ממתינה לקליטה", ולא נפתחת קליטה שנייה', async () => {
+test('תעודה בלי מספר שהתאריך שלה לא נקרא, שצורפה לקליטה שנשמרה בלי תעודה (מלפני יומיים): היום שלה הוא של הקליטה ההיא, והיא נמצאת בה — לא "מחכה לקליטה", ולא נפתחת קליטה שנייה', async () => {
   const day = iso(days(-2));
   const resp = deliveryV8({ docDate: null, docNumber: null, internalNumber: null }, 'unreadable');
   resp.verification = { ...resp.verification, status: 'needs_review', issues: [{ noteIndex: 0, field: 'docNumber', reason: 'unreadable' }] };

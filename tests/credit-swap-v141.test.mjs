@@ -56,7 +56,7 @@ test('אותו מחיר: ברמן זיכתה חלה מרובעת ×3 במקום 
   assert.ok(!r.items().some(i => i.kind === 'creditedNotReturned' || i.kind === 'returnedNotCredited' || i.kind === 'swap'));
   assert.deepEqual(r.j(`['code_450', 'code_451'].map(k => currentLedger().products[k].net)`), [0, 0]);
   assert.equal(r.state(), 'done');
-  assert.equal(r.run('pendingReturnsBannerHtml()'), '', 'בלי "יש תעודת חזרות פתוחה לאימות"');
+  assert.equal(r.run('pendingReturnsBannerHtml()'), '', 'בלי "חזרה אחת מחכה לזיכוי"');
   assert.deepEqual(r.j('openIssuesList()'), []);
   const card = strip(r.card());
   assert.match(card, /זוכתה — נייר 99101/);
@@ -74,7 +74,7 @@ test('אותו מחיר: ברמן זיכתה חלה מרובעת ×3 במקום 
   assert.deepEqual(adj.filter(x => x[0] === 'code_450' || x[0] === 'code_451'), [['code_450', 3]]);
   const flags = strip(r.run(`(function(){ const d = receiptRangeData('2026-10-01', '2026-10-31'); return ['code_450', 'code_451'].map(k => mtxRowFlags(d.matrix.list.find(x => x.key === k))).join(' | ') + ' | ' + supplierPaymentModeCardsHtml(d); })()`));
   assert.match(flags, /2 יח׳ זוכו במקום חלה קלועה ברמן \(אותו מחיר\) \| הוחלף: במקום 2 יח׳ זוכה חלה מרובעת ברמן \(אותו מחיר\)/);
-  assert.doesNotMatch(flags, /שטרם זוכה|מעבר לחיוב|התקבלו מעבר למה שחויב/);
+  assert.doesNotMatch(flags, /שטרם זוכה|מעבר לחיוב|לא נוסף לתשלום/);
   assert.deepEqual(r.j('testWrites.length'), 0, 'תצוגה בלבד');
 });
 
@@ -88,7 +88,7 @@ test('מחיר שונה: אותה החלפה — לטיפול, אומרת למה
   assert.equal(open[0].text, 'ברמן זיכתה לחם אחיד ברמן ×2 במקום אחיד פרוס ברמן שהחזרת ב-3.10');
   assert.match(open[0].detail, /המחיר של שני המוצרים שונה, ולכן זה לא נסגר לבד\. אם הכמות בנייר נקראה לא נכון — פתח ותקן\.$/);
   assert.equal(r.state(), 'open');
-  assert.match(r.run('pendingReturnsBannerHtml()'), /bg-rose-600[\s\S]*יש פער בזיכוי בתעודת חזרות[\s\S]*לפרטים ←/);
+  assert.match(r.run('pendingReturnsBannerHtml()'), /bg-rose-600[\s\S]*חזרה אחת עם פער בזיכוי[\s\S]*לפרטים ←/);
   const card = strip(r.card());
   assert.match(card, /זוכה מוצר אחר — לבדוק/, 'v144: בכותרת — מה בדיוק');
   assert.match(card, /אחיד פרוס ברמן 2 0 במקומן זוכו לחם אחיד ברמן ×2 — לא נסגר לבד \(מחיר שונה\)/);
@@ -120,7 +120,7 @@ test('חוסר חלקי בתעודת הזיכוי — חוסר מיד: בהתר�
   assert.match(open[0].detail, /^חלה קלועה ברמן: הוחזרו 2, זוכו 0\. אם הנהג הביא עוד תעודת זיכוי — צלם אותה בכפתור "צלם נייר מהנהג" למעלה, וזה ייסגר לבד\. ברמן כבר זיכתה ואין נייר לצלם\? לחץ "ברמן זיכתה — אין נייר"\.$/); // v187
   assert.deepEqual(r.j('openIssuesList().map(x => [x.state, x.text])'), [['problem', open[0].text]], 'החוסר בהתראה העליונה');
   assert.match(strip(r.run('openIssuesBannerContentHtml({})')), /דבר אחד לטיפול מול ברמן.*חסר זיכוי על חלה קלועה ברמן ×2/);
-  assert.match(r.run('pendingReturnsBannerHtml()'), /bg-rose-600[\s\S]*יש פער בזיכוי בתעודת חזרות/);
+  assert.match(r.run('pendingReturnsBannerHtml()'), /bg-rose-600[\s\S]*חזרה אחת עם פער בזיכוי/);
   assert.match(strip(r.run('returnsBalanceBannerHtml()')), /חסר זיכוי על 2 יח׳ בתעודה אחת .*לבקש זיכוי מהנהג; הפירוט בכרטיס ההחזרה/, 'לא "כל מה שהחזרת זוכה"');
   const card = strip(r.card());
   assert.match(card, /תעודת חזרות \/ זיכוי חסר זיכוי על 2 יח׳/, 'v144: בכותרת — כמה חסר (לא "לטיפול במאזן")');
@@ -180,8 +180,8 @@ test('החזרה בלי תעודת זיכוי — "ממתינה" בכתום עד
   const three = ['2026-10-04', '2026-10-05', '2026-10-06'].map((d, i) => delivery('rc_w' + i, d));
   const w = app([], { returns: [R], receipts: three, today: '2026-10-07' });
   assert.deepEqual(w.open(), []);
-  assert.deepEqual(w.items().filter(i => i.kind === 'returnNotCreditedYet').map(i => [i.state, i.text]), [['pending', 'ההחזרה מ-3.10 (2 מוצרים, 3 יח׳) — ממתינה לתעודת זיכוי']]);
-  assert.match(w.run('pendingReturnsBannerHtml()'), /bg-amber-400[\s\S]*יש תעודת חזרות פתוחה לאימות/, 'ממתינה — בכתום, לא באדום');
+  assert.deepEqual(w.items().filter(i => i.kind === 'returnNotCreditedYet').map(i => [i.state, i.text]), [['pending', 'ההחזרה מ-3.10 (2 מוצרים, 3 יח׳) — מחכה לתעודת זיכוי']]);
+  assert.match(w.run('pendingReturnsBannerHtml()'), /bg-amber-400[\s\S]*חזרה אחת מחכה לזיכוי/, 'ממתינה — בכתום, לא באדום');
   const four = three.concat([delivery('rc_w3', '2026-10-07')]);
   const l = app([], { returns: [R], receipts: four, today: '2026-10-07' });
   const open = l.open();

@@ -91,7 +91,7 @@ try {
   assert.match(manage, /2 דברים לטיפול מול ברמן/);
   assert.match(manage, /חסר זיכוי על פיתות עננים 8 ×4 מההחזרה של 3\.10 — לבקש זיכוי מהנהג/);
   assert.match(manage, /ברמן זיכתה לחם אחיד ברמן ×2 במקום אחיד פרוס ברמן שהחזרת ב-2\.10/);
-  assert.match(manage, /יש פער בזיכוי ב-2 תעודות חזרות/);
+  assert.match(manage, /2 חזרות עם פער בזיכוי/);
   await noScroll('ניהול');
   await page.screenshot({ path: shots + '/berman-v141-manage.png', fullPage: false });
   // מסך המאזן: "מקבל את ההחלפה" רק על ההחלפה במחיר שונה

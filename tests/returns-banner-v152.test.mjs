@@ -48,8 +48,8 @@ test('הפתיחה כמו בטלפון: החזרות וקליטות לפני ה�
   r.receiptsArrive();
   const html = r.node('app').innerHTML;
   assert.match(html, /id="pendingReturnsBanner"/, 'המיכל במסך הקליטה');
-  assert.doesNotMatch(html, /יש פער בזיכוי/, 'ב-151: "יש פער בזיכוי ב-2 תעודות חזרות" — כי בלי ניירות שתי ההחזרות "חסר זיכוי"');
-  assert.doesNotMatch(html, /פתוח(ה|ות) לאימות/);
+  assert.doesNotMatch(html, /עם פער בזיכוי/, 'ב-151: "2 חזרות עם פער בזיכוי" — כי בלי ניירות שתי ההחזרות "חסר זיכוי"');
+  assert.doesNotMatch(html, /(חזרה אחת|\d+ חזרות) מחכ(ה|ות) לזיכוי/);
   assert.equal(r.banner(), '', 'עד שהניירות הגיעו — אין מסקנה');
   assert.match(r.run('openIssuesBannerContentHtml({})'), /בודק את המאזן/, 'תיבת "דברים לטיפול" כבר נהגה כך');
   // הניירות מגיעים — המאזין מרענן בלי לצייר את מסך הקליטה מחדש. שתי ההחזרות זוכו: אין באנר
@@ -59,7 +59,7 @@ test('הפתיחה כמו בטלפון: החזרות וקליטות לפני ה�
   assert.equal(r.run(`JSON.stringify(returns.map(returnStateNow))`), '["done","done"]');
   // ואם באמת יש פער (נייר רק להחזרה הראשונה) — הבאנר מופיע באותו מיכל, בלי שאף אחד צייר את המסך
   r.run(`papers = [T.PAPERS[0]]; ledgerInvalidate(); refreshLedgerBar();`);
-  assert.match(r.box(), /bg-rose-600[\s\S]*יש פער בזיכוי בתעודת חזרות[\s\S]*לפרטים ←/);
+  assert.match(r.box(), /bg-rose-600[\s\S]*חזרה אחת עם פער בזיכוי[\s\S]*לפרטים ←/);
   assert.equal(r.run(`returnStateNow(returns[1])`), 'open');
 });
 
@@ -70,9 +70,9 @@ test('מסך החזרות: בזמן הטעינה כפתור ההיסטוריה �
   r.receiptsArrive();
   const html = r.node('app').innerHTML;
   assert.match(html, /id="pendingReturnsBanner"><button data-role="ret-history"[^>]*>[\s\S]*?היסטוריית תעודות/, 'בלי מסקנה — כפתור ההיסטוריה');
-  assert.doesNotMatch(html, /יש פער בזיכוי/);
+  assert.doesNotMatch(html, /עם פער בזיכוי/);
   r.papersArrive('[T.PAPERS[0]]');
-  assert.match(r.box(), /יש פער בזיכוי בתעודת חזרות/);
+  assert.match(r.box(), /חזרה אחת עם פער בזיכוי/);
   assert.doesNotMatch(r.box(), /היסטוריית תעודות/);
   r.run(`papers = T.PAPERS; ledgerInvalidate(); refreshLedgerBar();`);
   assert.match(r.box(), /data-role="ret-history"[^>]*>[\s\S]*?היסטוריית תעודות/);
@@ -88,10 +88,10 @@ test('מקור שנכשל — אין מסקנה ואין באנר; כשכל המ
   assert.match(r.run('openIssuesBannerContentHtml({})'), /לא הצלחתי לבדוק את המאזן/);
   // הניירות הגיעו, ובאמת אין אף נייר: שתי ההחזרות פתוחות — והבאנר אומר זאת, במקום
   r.papersArrive('[]');
-  assert.match(r.box(), /יש פער בזיכוי ב-2 תעודות חזרות/);
+  assert.match(r.box(), /2 חזרות עם פער בזיכוי/);
   // בלי מאזינים בכלל (בדיקות ישנות, ledgerLoadingSources ריק) — הבאנר מחושב מיד כמו תמיד
   const w = runtime({ data: { ...fixture(), products: structuredClone(L.products) } });
   w.context.T = { RETS: RETS(), RECS: RECS() };
   w.run(`products = testData.products; todayStr = () => '2026-10-23'; returns = T.RETS; receipts = T.RECS; papers = []; ledgerInvalidate();`);
-  assert.match(w.run('pendingReturnsBannerHtml()'), /יש פער בזיכוי ב-2 תעודות חזרות/);
+  assert.match(w.run('pendingReturnsBannerHtml()'), /2 חזרות עם פער בזיכוי/);
 });

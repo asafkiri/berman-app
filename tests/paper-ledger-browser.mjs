@@ -123,7 +123,7 @@ try {
   assert.ok((hist.match(/במאזן: \d+ לטיפול|מוסבר במאזן/g) || []).length >= 2, 'שורת המאזן בכרטיסי 4.10 ו-5.10');
   // v127: הניירות עצמם — כרטיסים בהיסטוריה, והסטטוס מהמאזן. v144: נייר הזיכוי 142 — בתוך כרטיס ההחזרה של 4.10
   assert.doesNotMatch(hist, /נייר זיכוי מהנהג/); assert.match(hist, /נייר חיוב מהנהג/);
-  assert.match(hist, /אומתה — ניירות 95141, 95142/);
+  assert.match(hist, /תקינה — ניירות 95141, 95142/);
   const retCard = page.locator('#app details[data-rc-card^="ret:"]', { hasText: 'נייר הזיכוי 95142' });
   assert.equal(await retCard.count(), 1, 'הנייר בתוך כרטיס ההחזרה');
   await retCard.locator('summary').first().click();

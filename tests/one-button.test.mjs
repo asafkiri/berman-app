@@ -82,7 +82,7 @@ test('סורקים בזמן שהניירות נקראים: ספינר, "סיום
   assert.equal(r.run(`receiptQuantityReview.mode === 'lines' && receiptQuantityReview.pending === true`), true);
   assert.match(r.node('receiptQuantityRows').innerHTML, /קורא את הניירות מהנהג/);
   r.run('renderReceiving()');
-  assert.match(r.node('app').innerHTML, /קורא את הניירות מהנהג|מפענח את התעודה/);
+  assert.match(r.node('app').innerHTML, /קורא את הניירות מהנהג|קורא את התעודה/);
   // סורקים בחלון: שני מוצרים, בדיוק כמו בתעודה
   const rows = plain(r.run(`aiScanResponse ? [] : testData.paper.scan.documents[0].rows.slice(0, 2).map(row => { const p = products.find(x => x.code === row.itemCode); return { id: p.id, qty: Number(row.quantity) }; })`));
   rows.forEach((x, k) => { r.run(`receiptLineCheckClick({ target: { closest: () => ({ dataset: { extraAdd: ${JSON.stringify(x.id)} } }) } })`);
@@ -198,7 +198,7 @@ test('תעודה שנייה מאותו משלוח (צולמה באמצע הספ�
   assert.deepEqual(s.notes.map(n => [n.units, n.lines]), [[30, 5], [27, 4]]);
   assert.ok(s.basisOk); assert.deepEqual(s.snap, [1, 1]);
   const ev = r.run('aiEvaluateInvoiceScan(aiScanResponse)');
-  assert.ok(!(ev.errors || []).some(e => /עמודים|לא התקבל פענוח/.test(e)), 'אין שגיאת עמודים או תעודה חסרה');
+  assert.ok(!(ev.errors || []).some(e => /עמודים|התעודה לא נקראה/.test(e)), 'אין שגיאת עמודים או תעודה חסרה');
   const r2 = app(delivery(), { storage });
   assert.equal(state(r2).st, 'ok'); assert.equal(state(r2).docs.length, 2); assert.equal(r2.requests.length, 0);
   r.serve(delivery('77001236', { totalUnits: 99 }));

@@ -404,7 +404,7 @@ test('10. מה שהכרטיס לא יכול לפתור נשאר כמו עד הי
   s.run(`receiptCountingMode = 'scan'; receiptList = [{ productId: 'code_101', name: 'אחיד פרוס ברמן', barcode: '497112', qty: 12 }]; saveReceiptDraft(); renderReceiving();`);
   assert.equal(gate(s), null); assert.doesNotMatch(s.node('app').innerHTML, /data-paper-gate/);
   s.run('startReceiptQuantityReview(false)');
-  assert.equal(lastToast(s), 'צריך להשלים את זיהוי המוצרים ובדיקת הפענוח לפני אישור הכמויות');
+  assert.equal(lastToast(s), 'צריך להשלים את זיהוי המוצרים ובדיקת התעודה לפני אישור הכמויות');
   assert.equal(s.run('currentView'), 'reconcile');
   // (ג) תעודה שכל המוצרים בה מזוהים — אין כרטיס, והבדיקה נפתחת כרגיל
   const ok = app(delivery(BIG)); fakeCamera(ok);

@@ -58,7 +58,7 @@ test('צילום של נייר לא נשלח לפני אישור: מסך האי�
   assert.equal(reviewOpen(r), true, 'מסך האישור נפתח על הצילום');
   assert.equal(r.node('aiOrientationModal').classList.contains('hidden'), false);
   assert.match(r.node('aiOrientationLabel').textContent, /^נייר מהנהג · v180 · חיתוך אוטומטי · הוסרו 40% מהשוליים$/);
-  assert.match(r.node('aiOrientationNote').textContent, /לא תישלח ל-AI לפני האישור\. אחרי האישור הקריאה מתחילה לבד\./);
+  assert.match(r.node('aiOrientationNote').textContent, /לא תישלח לפני האישור\. אחרי האישור הקריאה מתחילה לבד\./);
   assert.match(r.node('aiOrientationConfirm').innerHTML, /אשר תמונה חתוכה/);
   assert.deepEqual(json(r, 'paperIntake.items.map(x => [x.status, paperItemConfirmed(x), x.pages.length])'), [['photo', false, 1]]);
   let html = screen(r);
@@ -163,7 +163,7 @@ test('מסך האישור של צילום נייר אינו חלק מהקליט�
   assert.equal(r.run('!!aiOrientationSession && !aiOrientationSession.paper'), true);
   assert.equal(r.run('sharedReceiptEventTouchesWorkflow')(inModal), true);
   assert.match(r.node('aiOrientationLabel').textContent, /^תעודה 1 · עמוד 1/);
-  assert.equal(r.node('aiOrientationNote').textContent, 'התמונה לא תישלח ל-AI לפני האישור.');
+  assert.equal(r.node('aiOrientationNote').textContent, 'התמונה לא תישלח לפני האישור.');
   r.run('aiCloseOrientationReview()');
   assert.equal(r.run('aiOrientationSession'), null, 'איפוס של הקליטה סוגר את המסך שלה');
 });

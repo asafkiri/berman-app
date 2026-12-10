@@ -202,7 +202,7 @@ try {
   assert.deepEqual(s.items[0].pages, [{ rotation: 0, autoRotated: 0, reason: 'cropped', auto: true, split: null }], 'הנייר זוהה ונחתך; תעודה קצרה — עמוד אחד');
   assert.match(await text('#aiOrientationLabel'), /^נייר מהנהג · v180 · חיתוך אוטומטי · הוסרו \d+% מהשוליים$/);
   assert.match(await text('#aiOrientationHint'), /^השוליים נחתכו אוטומטית\./);
-  assert.equal(await text('#aiOrientationNote'), 'התמונה לא תישלח ל-AI לפני האישור. אחרי האישור הקריאה מתחילה לבד.');
+  assert.equal(await text('#aiOrientationNote'), 'התמונה לא תישלח לפני האישור. אחרי האישור הקריאה מתחילה לבד.');
   assert.match(await text('#aiOrientationConfirm'), /אשר תמונה חתוכה/);
   assert.equal(await page.evaluate(() => !!document.elementFromPoint(195, 400).closest('#aiOrientationModal')), true, 'המסך מעל מסך הניירות');
   await upright((await page.evaluate(() => window.t.pending()))[0], 'צילום ישר');

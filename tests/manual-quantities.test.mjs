@@ -249,7 +249,7 @@ test(supplier+': both photo roles open the line check — same screen during and
    const restored=create({data:plainData(),storage:r.storage});
    restored.run("currentView='receiving';mainMode='receiving';renderReceiving()");
    const recovery=assertManualScreen(restored);
-   assert.match(recovery,/צריך להשלים את פענוח התעודה/);
+   assert.match(recovery,/צריך להשלים את קריאת התעודה/);
    assert.doesNotMatch(recovery,/data-role="rc-quantity-all"/);
    assert.equal(restored.requests.length,0);
   }
@@ -283,7 +283,7 @@ test(supplier+': manual scan failure and an interrupted reload offer photo recov
  const a=create({data});enterPhotoScreen(a);a.click(photoRole(true));await settleScan();
  assert.equal(a.run('receiptPaperScanState'),'failed');const html=assertManualScreen(a);
  // v171 (ברמן): כל קליטה עם נייר היא במסך הבדיקה, ולכן הכרטיס של נייר שלא אישר את עצמו הוא אותו כרטיס מלא (להקליד את שני המספרים, או לצלם שוב)
- assert.match(html,lineCheckOnly?/הנייר לא אישר את עצמו — צריך את המספרים ממך/:/צריך להשלים את פענוח התעודה/);assert.doesNotMatch(html,/data-role="rc-quantity-all"/);
+ assert.match(html,lineCheckOnly?/הנייר לא אישר את עצמו — צריך את המספרים ממך/:/צריך להשלים את קריאת התעודה/);assert.doesNotMatch(html,/data-role="rc-quantity-all"/);
  if(lineCheckOnly){assert.match(html,/data-role="rc-notes-edit"/);assert.match(html,/data-role="rc-quantity-lines"[^>]*>(?:<i[^>]*><\/i>)? ?סרוק מוצרים בינתיים/,'גם כשהנייר לא נקרא — אפשר לסרוק');}
  const repair=supplier==='berman'?'rc-paper-rescan':'rc-photo-repair';assert.ok(html.includes('data-role="'+repair+'"'));
  const b=create({data,storage:a.storage});b.run("currentView='receiving';mainMode='receiving';renderReceiving()");
@@ -328,7 +328,7 @@ for(const agorot of [21,31,5000]) test(supplier+': a money gap of '+agorot+' ago
  assert.equal(r.run('receiptPaperScanState'),'ok',JSON.stringify(json(r,'receiptPaperScanProblems')));
  assert.equal(r.run('receiptNoteTotal'),Math.round(9200+agorot)/100);
  r.run(`currentView='receiving';mainMode='receiving';receiptCountingMode='manual';renderReceiving()`);
- assert.doesNotMatch(r.node('app').innerHTML,/צריך להשלים את פענוח התעודה/);
+ assert.doesNotMatch(r.node('app').innerHTML,/צריך להשלים את קריאת התעודה/);
  const status=r.run('paperScanStatusHtml()');
  assert.doesNotMatch(status,/הפרש עיגול|אחוז הנחה/);
  assert.match(status,/16 יח׳ · 2 שורות/);

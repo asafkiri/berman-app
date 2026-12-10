@@ -283,7 +283,7 @@ test('נייר שכל שורותיו במחיר אפסי: מאושר בלי שו
   assert.equal(r.run(`currentLedger().states['${PID}']`), 'nominal');
   assert.equal(r.run(`ledgerPaperStateLabel('nominal')`), 'מחיר אפסי — לא נספר');
   assert.deepEqual(r.items().map(i => [i.kind, i.state]), [['returnNotCreditedYet', 'pending']], 'הנייר אינו זיכוי של ההחזרה — היא ממתינה, ואין שאלה על הנייר');
-  assert.equal(r.items()[0].text, 'ההחזרה מ-3.10 (6 לחמניות כוסמין ×2) — ממתינה לתעודת זיכוי');
+  assert.equal(r.items()[0].text, 'ההחזרה מ-3.10 (6 לחמניות כוסמין ×2) — מחכה לתעודת זיכוי');
   const card = strip(r.run('paperIntakeItemHtml(paperIntake.items[0])'));
   assert.match(card, /^נייר הזיכוי 99318 מ-4\.10 כל השורות בנייר במחיר אפסי — הנייר לא נספר כזיכוי\. שורה במחיר אפסי לא נספרה: לחמניות כוסמין ×2 \(₪0\.01\)/);
   assert.doesNotMatch(card, /0 שורות|תואם לנייר/);

@@ -141,7 +141,7 @@ test('substitution + another shortage on the same product: billed 12 is saved, i
     assert.deepEqual(di, { short: [['238', 8]], over: [['101', 2]], unitsGap: 0 });
     assert.equal(rc.unresolvedUnitsGap, 0);
     assert.match(history, /חסר: ברמן אסלי 5 פיתות חויב בתעודה 12 · נסרק בפועל 4 · חסר 8 יח׳ · ₪39\.30/, history);
-    assert.ok(!history.includes('שטרם שויך'), history);
+    assert.ok(!history.includes('פער ביחידות'), history);
   }
 });
 

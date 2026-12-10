@@ -81,7 +81,7 @@ test('השורה העליונה מראה את הניירות (הפירוט הי�
   r.run(`document.getElementById('rcFrom').value = '2026-10-01'; document.getElementById('rcTo').value = '2026-10-31'; renderRangeResult('2026-10-01', '2026-10-31');`);
   const html = r.node('rcRangeResult').innerHTML;
   assert.match(html, /2 ניירות מהנהג/);
-  assert.match(html, /תעודות משלוח וניירות חיוב/);
+  assert.match(html, /אספקות שחויבו/);
   assert.doesNotMatch(html, /הניירות מהנהג לא חושבו/);
   assert.doesNotMatch(html, /פירוט יומי/);
   // הניירות של כל יום עדיין בנתונים (paperDays) — רק התצוגה ירדה
@@ -278,14 +278,14 @@ test('החזרה שנייר סגר נשארת סגורה אחרי סגירת ה�
   assert.match(r.run(`returnCardInReceipts(returns[1])`), /data-role="ret-unsend"[\s\S]*data-role="ret-merge"/, 'החזרה פתוחה — כמו קודם');
   r.run(`openReturnUnsendConfirm('ret_t1')`);
   assert.ok(r.toasts.some(t => /כבר זיכה את התעודה הזאת בנייר/.test(t)));
-  assert.match(r.run('pendingReturnsBannerHtml()'), /יש 2 תעודות חזרות/, 'רק שתי הפתוחות');
+  assert.match(r.run('pendingReturnsBannerHtml()'), /2 חזרות מחכות לזיכוי/, 'רק שתי הפתוחות');
   // v192: שתי ההחזרות שעוד ממתינות לתעודת זיכוי — נשאלות, ועוברות לנובמבר
   await closeCarry(r, '2026-10-31');
   assert.equal(r.run('ledgerClosedThrough'), '2026-10-31');
   assert.deepEqual(cfg(r).ledgerCarried.map(e => e.key).sort(), ['code_233', 'code_238']);
   assert.equal(r.run(`returnStateNow(returns[0])`), 'done');
   assert.match(r.run('retVerifyRowHtml(returns[0])'), /ההחזרה זוכתה\. אין מה לעשות/);
-  assert.match(r.run('pendingReturnsBannerHtml()'), /יש 2 תעודות חזרות/, 'לא חוזרת לבאנר');
+  assert.match(r.run('pendingReturnsBannerHtml()'), /2 חזרות מחכות לזיכוי/, 'לא חוזרת לבאנר');
 });
 
 test('"הכל זוכה במלואו" כשהוזנו גם מוצרים שזוכו בלי שהוחזרו — מסמן את השורות, לא מאשר בלי לשמור אותם', async () => {
