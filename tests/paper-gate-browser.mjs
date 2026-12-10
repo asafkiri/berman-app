@@ -3,9 +3,9 @@
 // בדפדפן כמו בבוקר: "לקליטה" (receivingJoinDelivery). הבדיקה שומרת על:
 // - אימות הקריאה של קוד הפריט קודם, כמו תמיד; אחרי "בדקתי מול התעודה" — כרטיס אחד במסך הקליטה ("צריך רק לזהות מוצר אחד — ואז
 //   ממשיכים לקלוט"), בלי ארבע הבחירות, בלי מסך ההשוואה ובלי המילה "חסר" על התעודה.
-// - "זה מוצר אחר — בחר מהמאגר" פותח חלון מעל המסך: מה שמודפס בשורה, ההצעה, חיפוש בהקלדה אמיתית, "זה המוצר שמופיע בשורה?",
+// - "חפש במאגר" פותח חלון מעל המסך: מה שבשורה (v197: בלי הצעות ובלי השם שנקרא), חיפוש בהקלדה אמיתית, "זה המוצר שמופיע בשורה?",
 //   "חזרה לחיפוש", ו"כן, שייך לשורה" — החלון נסגר, ארבע הבחירות חוזרות, ומה שזוהה מופיע מתחתיהן.
-// - "בטל את הבחירה" מחזיר את הכרטיס; "זה המוצר" על ההצעה משייך בלחיצה אחת; "בדוק שורה-שורה" פותח את הרשימה עם חמש השורות.
+// - "בטל את הבחירה" מחזיר את הכרטיס; "בדוק שורה-שורה" פותח את הרשימה עם חמש השורות.
 // - ✕ סוגר את החלון בלי לשנות דבר; בלי שגיאות דף ובלי גלילה לצדדים.
 // Run: node tests/paper-gate-browser.mjs (Playwright + Chromium; BERMAN_CHROMIUM optional)
 import assert from 'node:assert/strict';
@@ -98,14 +98,17 @@ try {
   assert.equal(await page.locator('#app [data-role^="rc-quantity-"]').count(), 0, 'בלי בחירות שעוד אינן יכולות לפעול');
   const card = await text('#app [data-paper-gate]');
   assert.match(card, /^תעודת המשלוח נקראה · 5 שורות · 30 יח׳ צריך רק לזהות מוצר אחד — ואז ממשיכים לקלוט /);
-  assert.match(card, /שום דבר לא חסר — עוד לא נספר כלום\. כך מודפס בתעודה · עמוד 1 · שורה 5 לחם חדש שאינו במאגר קוד פריט 9999 · 3 יח׳ בתעודה · מחירון ₪14\.20 אולי זה המוצר:\s*פיתות עננים 8\s*אותו מחירון כמו בשורה\s*קוד 2387 · מחירון ₪14\.20\s*זה המוצר\s*זה מוצר אחר — בחר מהמאגר\s*מוצר חדש — הוסף למאגר$/);
+  // v197: רק מה שבשורה — בלי הצעות ובלי השם שנקרא
+  assert.match(card, /שום דבר לא חסר — עוד לא נספר כלום\.\s*מוצר לא מזוהה\s*עמוד 1 · שורה 5\s*קוד בשורה\s*9999\s*3 יח׳ · מחירון ₪14\.20\s*חפש במאגר\s*מוצר חדש$/);
+  assert.doesNotMatch(card, /לחם חדש שאינו במאגר|אולי|פיתות עננים/);
   assert.doesNotMatch(await text('#app'), /חסר ב|חוסר|לא נסרק|עודף/, 'שום מילה על חוסר');
   assert.ok(await over() <= 1, 'בלי גלילה לצדדים');
-  // 4. "זה מוצר אחר — בחר מהמאגר": חלון מעל המסך, עם מה שמודפס בשורה וההצעה
+  // 4. "חפש במאגר": חלון מעל המסך, עם מה שבשורה, בלי הצעות
   await page.locator('#app [data-role="gate-pick-search"]').click();
   await page.waitForSelector('#gatePickModal');
   assert.equal(await page.locator('#gatePickModal').getAttribute('role'), 'dialog');
-  assert.match(await text('#gatePickBody'), /^כך מודפס בתעודה · עמוד 1 · שורה 5 לחם חדש שאינו במאגר קוד פריט 9999 · 3 יח׳ בתעודה · מחירון ₪14\.20 אולי זה המוצר:\s*פיתות עננים 8/);
+  assert.match(await text('#gatePickBody'), /^מוצר לא מזוהה · עמוד 1 · שורה 5\s*קוד פריט 9999 · 3 יח׳ בתעודה · מחירון ₪14\.20\s*הקלד קוד פריט, ברקוד או חלק מהשם\.$/);
+  await page.waitForFunction(() => document.activeElement && document.activeElement.id === 'gatePickSearch'); // המקלדת על החיפוש
   // החלון מעל הכרטיס: מה שבאמצע המסך שייך לחלון
   assert.equal(await page.evaluate(() => !!document.elementFromPoint(195, 300).closest('#gatePickModal')), true, 'החלון מעל המסך');
   // חיפוש בהקלדה אמיתית — לפי שם, ואז לפי קוד פריט
@@ -138,8 +141,11 @@ try {
   await page.waitForSelector('#gatePickModal');
   await page.locator('#gatePickModal [data-pick-close]').click();
   assert.equal(await page.locator('#gatePickModal').count(), 0); assert.equal(await page.evaluate(() => window.t.gate()), 1);
-  // 7. "זה המוצר" על ההצעה — לחיצה אחת; ואז "בדוק שורה-שורה" פותח את הרשימה עם חמש השורות
-  await page.locator('#app [data-role="gate-pick-product"]').click();
+  // 7. שוב מהמאגר; ואז "בדוק שורה-שורה" פותח את הרשימה עם חמש השורות
+  await page.locator('#app [data-role="gate-pick-search"]').click();
+  await page.locator('#gatePickSearch').fill('2387');
+  await page.locator('#gatePickResults [data-pick-id="code_2387"]').click();
+  await page.locator('#gatePickBody [data-pick-confirm]').click();
   assert.deepEqual(await page.evaluate(() => window.t.row()), ['user_catalog_pick', 'code_2387', '9999']);
   await page.locator('#app [data-role="rc-quantity-lines"]').click();
   await page.waitForSelector('#receiptQuantityModal:not(.hidden)');
@@ -147,7 +153,7 @@ try {
   assert.equal(await page.locator('#receiptQuantityProgress').innerText(), 'סומנו 0 מתוך 5 שורות');
   assert.ok(await over() <= 1, 'בלי גלילה לצדדים');
   assert.deepEqual(errors, [], 'בלי שגיאות דף');
-  console.log('✓ v172 בדפדפן: מוצר שאינו במאגר — אימות הקריאה, כרטיס הזיהוי במסך הקליטה (בלי מסך ההשוואה), חלון הבחירה מהמאגר בהקלדה ובלחיצות אמיתיות, "בטל את הבחירה", "זה המוצר", והרשימה עם חמש השורות; בלי גלילה לצדדים ובלי שגיאות');
+  console.log('✓ v172 בדפדפן: מוצר שאינו במאגר — אימות הקריאה, כרטיס הזיהוי במסך הקליטה (בלי מסך ההשוואה), חלון הבחירה מהמאגר בהקלדה ובלחיצות אמיתיות, "בטל את הבחירה", והרשימה עם חמש השורות; בלי גלילה לצדדים ובלי שגיאות');
 } finally {
   await browser.close();
   server.close();

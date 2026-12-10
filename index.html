@@ -955,7 +955,7 @@ let sharedReceiptScanToken = null;
 
 let receivingDigitsMissTimer = null;
 let receivingDigitsMissNotified = '';
-const APP_VERSION = '196'; // קליטה פשוטה
+const APP_VERSION = '197'; // מוצר לא מזוהה
 // מאותחל לפני ההתחברות: גם נפילה מיידית לעבודה מקומית יכולה לצייר את המסך.
 let ledgerLoadingSources = null;
 let ledgerFailedSources = new Set();
@@ -6826,34 +6826,6 @@ function receiptGateTakenProducts() {
   }));
   return taken;
 }
-// הצעות לשורה שלא זוהתה: מוצרים מהמאגר שיש להם עדות מהשורה עצמה — קוד הפריט (או קוד שסוטה ממנו בספרה אחת), הברקוד המודפס,
-// השם, או המחירון המודפס (±2 אג׳; מחירון לבדו רק כשהוא מצביע על עד שלושה מוצרים). עד שלוש הצעות, החזקה ראשונה. מוצר שכבר
-// מזוהה בשורה אחרת של התעודות אינו מוצע (אפשר לבחור אותו בחיפוש, עם אזהרה). ההצעה לעולם אינה משויכת לבד — רק בלחיצה.
-function receiptGateGuesses(item) {
-  const row = item.row, raw = receiptGateRawRow(item) || {};
-  const code = String(row.supplierItemCode == null ? '' : row.supplierItemCode).trim();
-  const printedBarcode = normalizeBarcode(raw.barcode || '');
-  const printed = row.printedListUnitPrice != null && row.printedListUnitPrice !== '' ? Number(row.printedListUnitPrice) : NaN;
-  const printedCents = isFinite(printed) && printed > 0 ? aiMoneyCents(printed) : null;
-  const near = /^\d{3,}$/.test(code) ? bermanCodeRepairCandidates(code) : new Set();
-  const description = String(row.description || '').trim(), taken = receiptGateTakenProducts();
-  const samePrice = p => printedCents != null && productListPrice(p) > 0 && Math.abs(aiMoneyCents(productListPrice(p)) - printedCents) <= 2;
-  const priceTells = (products || []).filter(p => p && samePrice(p)).length <= 3;
-  const out = [];
-  (products || []).forEach(p => {
-    if (!p || !p.id || taken.has(p.id)) return;
-    const why = [], pc = productCode(p), pb = normalizeBarcode(p.barcode || '');
-    let points = 0;
-    if (pc && code && pc === code) { points += 3; why.push('אותו קוד פריט'); }
-    else if (pc && near.has(pc)) { points += 2; why.push('קוד פריט דומה'); }
-    if (printedBarcode && pb && pb === printedBarcode) { points += 2; why.push('אותו ברקוד כמו בשורה'); }
-    if (description.length >= 4 && aiPrintedNameMatchesProduct(description, p.name)) { points += 2; why.push('שם דומה'); }
-    if (samePrice(p) && (points > 0 || priceTells)) { points += 1; why.push('אותו מחירון כמו בשורה'); }
-    if (points > 0) out.push({ product: p, points, why, fit: aiNameFitScore(description, p.name) });
-  });
-  out.sort((a, b) => b.points - a.points || b.fit - a.fit || String(a.product.name || '').localeCompare(String(b.product.name || ''), 'he'));
-  return out.slice(0, 3);
-}
 function receiptGateProductFacts(product) {
   const list = productListPrice(product);
   return [productCode(product) ? 'קוד ' + productCode(product) : '', list > 0 ? 'מחירון ₪' + fmtMoney(list) : ''].filter(Boolean).join(' · ');
@@ -6864,21 +6836,19 @@ function receiptGateRowFactsHtml(item) {
   const list = row.printedListUnitPrice != null && Number(row.printedListUnitPrice) > 0 ? Number(row.printedListUnitPrice) : null;
   return [code ? 'קוד פריט <span dir="ltr">' + htmlEscape(code) + '</span>' : 'קוד הפריט לא נקרא', htmlEscape(mtxQty(row.quantity)) + ' יח׳ בתעודה', list != null ? 'מחירון ₪' + fmtMoney(list) : ''].filter(Boolean).join(' · ');
 }
+// v197: מוצר שלא זוהה — רק מה שבשורה: הקוד, הכמות והמחירון. בלי הצעות ובלי השם שנקרא (העובדים התבלבלו מניחושים).
 function receiptGateRowHtml(item) {
   const row = item.row, attrs = ' data-doc="' + item.documentIndex + '" data-row="' + item.rowIndex + '" data-token="' + htmlEscape(receiptGateRowToken(item)) + '"';
-  const guesses = receiptGateGuesses(item);
-  return '<div data-gate-row class="rounded-xl bg-white border-2 border-amber-200 p-3 mt-3">' +
-    '<div class="text-[11px] font-black text-slate-500">כך מודפס בתעודה · ' + htmlEscape(receiptGateWhereText(item)) + '</div>' +
-    '<div class="font-black text-lg text-slate-800 leading-tight mt-0.5">' + htmlEscape(String(row.description || '').trim() || 'מוצר בלי שם') + '</div>' +
-    '<div class="text-sm font-bold text-slate-600 mt-0.5">' + receiptGateRowFactsHtml(item) + '</div>' +
-    (guesses.length ? '<div class="text-sm font-black text-slate-700 mt-3">' + (guesses.length === 1 ? 'אולי זה המוצר:' : 'אולי אחד מאלה:') + '</div>' +
-      guesses.map(g => '<button data-role="gate-pick-product"' + attrs + ' data-product="' + htmlEscape(g.product.id) + '" class="btn-tap w-full min-h-[52px] mt-2 rounded-xl border-2 border-emerald-300 bg-emerald-50 p-3 text-right flex items-center justify-between gap-3">' +
-        '<span class="min-w-0"><span class="block font-black text-base text-slate-800">' + htmlEscape(g.product.name || '') + '</span>' +
-        '<span class="block text-xs font-bold text-emerald-800">' + htmlEscape(g.why.join(' · ')) + '</span>' +
-        '<span class="block text-xs font-bold text-slate-500">' + htmlEscape(receiptGateProductFacts(g.product)) + '</span></span>' +
-        '<span class="shrink-0 rounded-lg bg-emerald-600 text-white text-sm font-black px-3 py-2">זה המוצר</span></button>').join('') : '') +
-    '<button data-role="gate-pick-search"' + attrs + ' class="btn-tap w-full min-h-[48px] mt-3 rounded-xl border-2 border-blue-300 bg-white text-blue-800 font-black text-sm py-3"><i class="fa-solid fa-magnifying-glass ml-1" aria-hidden="true"></i>' + (guesses.length ? 'זה מוצר אחר — בחר מהמאגר' : 'בחר מוצר מהמאגר') + '</button>' +
-    '<button data-role="gate-pick-new"' + attrs + ' class="btn-tap w-full min-h-[44px] mt-2 rounded-xl border border-slate-300 bg-white text-slate-700 font-black text-sm py-2.5"><i class="fa-solid fa-plus ml-1" aria-hidden="true"></i>מוצר חדש — הוסף למאגר</button>' +
+  const code = String(row.supplierItemCode == null ? '' : row.supplierItemCode).trim();
+  const list = row.printedListUnitPrice != null && Number(row.printedListUnitPrice) > 0 ? Number(row.printedListUnitPrice) : null;
+  return '<div data-gate-row data-unknown-row class="rounded-xl bg-white border-2 border-amber-200 p-3 mt-3">' +
+    '<div class="font-black text-lg text-slate-800 leading-tight">מוצר לא מזוהה</div>' +
+    '<div class="text-[11px] font-black text-slate-500 mt-0.5">' + htmlEscape(receiptGateWhereText(item)) + '</div>' +
+    (code ? '<div class="text-xs font-black text-slate-500 mt-2">קוד בשורה</div><div data-row-code dir="ltr" class="font-black text-2xl text-slate-900 tracking-wider text-right">' + htmlEscape(code) + '</div>'
+      : '<div class="text-sm font-black text-amber-800 mt-2">הקוד לא נקרא.</div>') +
+    '<div class="text-sm font-bold text-slate-600 mt-1">' + [htmlEscape(mtxQty(row.quantity)) + ' יח׳', list != null ? 'מחירון ₪' + fmtMoney(list) : ''].filter(Boolean).join(' · ') + '</div>' +
+    '<button data-role="gate-pick-search"' + attrs + ' class="btn-tap w-full min-h-[48px] mt-3 rounded-xl bg-blue-600 text-white font-black text-sm py-3"><i class="fa-solid fa-magnifying-glass ml-1" aria-hidden="true"></i>חפש במאגר</button>' +
+    '<button data-role="gate-pick-new"' + attrs + ' class="btn-tap w-full min-h-[44px] mt-2 rounded-xl border border-slate-300 bg-white text-slate-700 font-black text-sm py-2.5"><i class="fa-solid fa-plus ml-1" aria-hidden="true"></i>מוצר חדש</button>' +
   '</div>';
 }
 // הרשימה תעלה לבד אחרי הזיהוי: יש בדיקה ממתינה (סרקו בחלון לפני שהתעודה נכנסה), או ש"בדוק שורה-שורה" נלחץ ונעצר כאן
@@ -6899,8 +6869,8 @@ function receiptPaperGateHtml(gate) {
     '<div class="text-sm font-black text-emerald-800"><i class="fa-solid fa-file-circle-check" aria-hidden="true"></i> ' + (docs.length > 1 ? docs.length + ' תעודות המשלוח נקראו' : 'תעודת המשלוח נקראה') +
       ' · ' + (paperRows === 1 ? 'שורה אחת' : paperRows + ' שורות') + (receiptNoteUnits != null ? ' · ' + htmlEscape(mtxQty(receiptNoteUnits)) + ' יח׳' : '') + '</div>' +
     '<div class="font-black text-lg text-amber-900 leading-tight mt-2">' + receiptPaperGateTitle(gate) + '</div>' +
-    '<div class="text-sm font-bold text-slate-700 mt-1">' + (n === 1 ? 'המוצר הזה לא זוהה במאגר. בחר איזה מוצר זה'
-      : 'המוצרים האלה לא זוהו במאגר. בחר, אחד אחד, איזה מוצר זה') +
+    '<div class="text-sm font-bold text-slate-700 mt-1">' + (n === 1 ? 'המוצר הזה לא זוהה. חפש אותו במאגר או פתח מוצר חדש'
+      : 'המוצרים האלה לא זוהו. חפש כל אחד במאגר או פתח מוצר חדש') +
       (waiting ? ', והבדיקה שורה-שורה תיפתח לבד.' : ', ואז בחר איך לבדוק.') + '</div>' +
     (scannedUnits > 0 ? '<div class="text-sm font-bold text-slate-600 mt-2"><i class="fa-solid fa-barcode" aria-hidden="true"></i> מה שכבר נסרק נשמר: ' + receiptLineProductsText(receiptList.length) + ' · ' + htmlEscape(mtxQty(scannedUnits)) + ' יח׳' +
       (waiting ? ' — יסומן ברשימה.' : '.') + '</div>' : '') +
@@ -6923,7 +6893,7 @@ function receiptGatePickedHtml(inCard) {
   return '<details data-gate-picked class="' + (inCard ? 'mt-3' : 'bg-white border border-slate-200 rounded-xl p-3 mb-3') + ' text-sm"><summary class="cursor-pointer font-black text-slate-600">' +
     (rows.length === 1 ? 'מוצר אחד שזיהית מהמאגר' : rows.length + ' מוצרים שזיהית מהמאגר') + '</summary>' +
     rows.map(item => '<div class="border border-slate-200 bg-white rounded-xl p-3 mt-2"><div class="font-black text-slate-800">' + htmlEscape(item.product.name || '') + '</div>' +
-      '<div class="text-xs font-bold text-slate-500 mt-0.5">בתעודה: ' + htmlEscape(String(item.row.description || '').trim() || 'מוצר בלי שם') + ' · ' + htmlEscape(receiptGateWhereText(item)) +
+      '<div class="text-xs font-bold text-slate-500 mt-0.5">' + htmlEscape(receiptGateWhereText(item)) +
       (item.row.supplierItemCode ? ' · קוד פריט <span dir="ltr">' + htmlEscape(String(item.row.supplierItemCode)) + '</span>' : '') + '</div>' +
       '<button data-role="gate-pick-undo" data-doc="' + item.documentIndex + '" data-row="' + item.rowIndex + '" class="btn-tap min-h-[44px] py-2 font-black text-blue-700">בטל את הבחירה</button></div>').join('') + '</details>';
 }
@@ -6972,16 +6942,6 @@ function receiptGateStale() {
   if (currentView === 'receiving') renderReceiving();
   return false;
 }
-// הצעה שנלחצה בכרטיס ("זה המוצר"). המוצר נלקח מחדש מהמאגר, והלחיצה תקפה רק לשורה כפי שהוצגה (token).
-function receiptGatePickProduct(documentIndex, rowIndex, productId, token) {
-  if (!canEditSharedReceipt()) { sharedReceiptReadOnlyNotice(); return false; }
-  const item = aiScanBusy ? null : receiptGateFindRow(documentIndex, rowIndex, token);
-  const product = (products || []).find(p => p && p.id != null && String(p.id) === String(productId));
-  if (!item || !product) return receiptGateStale();
-  aiApplyCatalogPick(item.row, product);
-  receiptGateAfterPick(product, false);
-  return true;
-}
 function receiptGateUndoPick(documentIndex, rowIndex) {
   if (!canEditSharedReceipt()) { sharedReceiptReadOnlyNotice(); return false; }
   const source = receiptGateSourceRow(documentIndex, rowIndex), row = source && source.row;
@@ -7026,23 +6986,16 @@ function receiptGatePickResultsHtml() {
   const s = receiptGatePickState, item = receiptGatePickItem();
   if (!s || !item) return '';
   const query = String(s.query || '').trim(), taken = receiptGateTakenProducts();
-  if (!query) {
-    const guesses = receiptGateGuesses(item);
-    return guesses.length ? '<div class="font-black text-sm text-slate-700 mb-2">' + (guesses.length === 1 ? 'אולי זה המוצר:' : 'אולי אחד מאלה:') + '</div>' +
-      guesses.map(g => receiptGatePickButtonHtml(g.product, g.why.join(' · '), taken)).join('') +
-      '<div class="text-xs font-bold text-slate-500">לא זה? הקלד למעלה חלק מהשם שמודפס בשורה, או את קוד הפריט.</div>'
-      : '<div class="text-sm font-bold text-slate-500 py-2">הקלד חלק מהשם שמודפס בשורה, את קוד הפריט, או כמה ספרות מהברקוד.</div>';
-  }
+  if (!query) return '<div class="text-sm font-bold text-slate-500 py-2">הקלד קוד פריט, ברקוד או חלק מהשם.</div>';
   const found = receiptGatePickSearchList(query);
-  if (!found.length) return '<div class="text-sm font-bold text-slate-500 py-2">לא נמצא מוצר כזה במאגר. מוצר חדש? סגור את החלון ולחץ "מוצר חדש — הוסף למאגר".</div>';
+  if (!found.length) return '<div class="text-sm font-bold text-slate-500 py-2">לא נמצא מוצר כזה במאגר. מוצר חדש? סגור את החלון ולחץ "מוצר חדש".</div>';
   // קודם מוצרים שעוד אינם בתעודה ושמוצגים בהזמנה, ואחריהם לפי השם
   found.sort((a, b) => Number(taken.has(a.id)) - Number(taken.has(b.id)) || Number(!!a.hidden) - Number(!!b.hidden) || String(a.name || '').localeCompare(String(b.name || ''), 'he'));
   return found.slice(0, 30).map(p => receiptGatePickButtonHtml(p, '', taken)).join('') +
     (found.length > 30 ? '<div class="text-xs font-bold text-slate-500">מוצגים 30 מתוך ' + found.length + ' — הקלד עוד כדי לצמצם.</div>' : '');
 }
 function receiptGatePickSourceHtml(item) {
-  return '<div class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm"><div class="font-black text-amber-900">כך מודפס בתעודה · ' + htmlEscape(receiptGateWhereText(item)) + '</div>' +
-    '<div class="font-black text-base text-slate-800 mt-1">' + htmlEscape(String(item.row.description || '').trim() || 'מוצר בלי שם') + '</div>' +
+  return '<div class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm"><div class="font-black text-amber-900">מוצר לא מזוהה · ' + htmlEscape(receiptGateWhereText(item)) + '</div>' +
     '<div class="font-bold text-slate-600 mt-0.5">' + receiptGateRowFactsHtml(item) + '</div></div>';
 }
 function renderReceiptGatePicker() {
@@ -7099,8 +7052,7 @@ function openReceiptGatePicker(documentIndex, rowIndex, token) {
   });
   document.body.appendChild(wrap);
   renderReceiptGatePicker();
-  // בלי הצעות — המקלדת נפתחת מיד על החיפוש; עם הצעות — קודם רואים אותן
-  if (!receiptGateGuesses(item).length) setTimeout(() => { const input = $('gatePickSearch'); if (input && input.focus) input.focus(); }, 60);
+  setTimeout(() => { const input = $('gatePickSearch'); if (input && input.focus) input.focus(); }, 60);
   return true;
 }
 function receiptGatePickConfirm() {
@@ -7113,7 +7065,7 @@ function receiptGatePickConfirm() {
   receiptGateAfterPick(product, false);
   return true;
 }
-// "מוצר חדש — הוסף למאגר": הכרטיס הרגיל של מוצר חדש, עם מה שמודפס בשורה — קוד הפריט, השם, הברקוד והמחירון. אחרי השמירה המוצר
+// "מוצר חדש": הכרטיס הרגיל של מוצר חדש, עם מה שמודפס בשורה — קוד הפריט, השם, הברקוד והמחירון. אחרי השמירה המוצר
 // משויך לשורה באותה דרך (aiApplyCatalogPick), רק אם השורה לא השתנתה בינתיים; סגירת הכרטיס בלי לשמור — שום דבר לא משתנה.
 let receiptGateNewProductContext = null;
 function receiptGateOpenNewProduct(documentIndex, rowIndex, token) {
@@ -27533,7 +27485,6 @@ app.addEventListener('click', (e) => {
   if ((role.indexOf('paper-') === 0 || role.indexOf('ledger-') === 0 || role.indexOf('review-') === 0) && paperUiClick(t)) return; // v125
   if (role === 'berman-ocr-confirm') { bermanConfirmOcr(Number(id)); return; }
   // v172: כרטיס הזיהוי של מוצר שבתעודה ואינו מזוהה במאגר — "זה המוצר", "בחר מוצר מהמאגר", "מוצר חדש", "בטל את הבחירה"
-  if (role === 'gate-pick-product') { receiptGatePickProduct(parseInt(t.dataset.doc, 10), parseInt(t.dataset.row, 10), t.dataset.product, t.dataset.token); return; }
   if (role === 'gate-pick-search') { openReceiptGatePicker(parseInt(t.dataset.doc, 10), parseInt(t.dataset.row, 10), t.dataset.token); return; }
   if (role === 'gate-pick-new') { receiptGateOpenNewProduct(parseInt(t.dataset.doc, 10), parseInt(t.dataset.row, 10), t.dataset.token); return; }
   if (role === 'gate-pick-undo') { receiptGateUndoPick(parseInt(t.dataset.doc, 10), parseInt(t.dataset.row, 10)); return; }
