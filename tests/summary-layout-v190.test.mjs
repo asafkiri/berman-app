@@ -155,7 +155,7 @@ test('נשאר מה שלא סומן: שורת המקרא, הערת המבצע, �
   const grid = r.run('rangeProductGridHtml(lastRangeData.matrix)');
   const part = r.run('rangeProductMatrixHtml(lastRangeData)');
   // החלק כולו: עטיפה פשוטה (בלי כרטיס, כותרת או הסבר), המקרא, הערת המבצע והטבלה המלאה
-  assert.ok(part.startsWith('<div class="mt-3">' + legend + '<div class="text-[11px] text-rose-700/80 font-bold mt-2 bg-rose-50 rounded-lg px-2 py-1.5"><i class="fa-solid fa-tag"></i> שורות מוצרי המבצע מוצגות במחיר המבצע, כמו בחשבונית — סה״כ ₪635.52 פחות ממחיר הלקוח'), part.slice(0, 300));
+  assert.ok(part.startsWith('<div class="mt-3">' + legend + '<div class="text-[11px] text-rose-700/80 font-bold mt-2 bg-rose-50 rounded-lg px-2 py-1.5"><i class="fa-solid fa-tag"></i> מבצעים: ₪635.52 פחות ממחיר הלקוח, כמו בחשבונית'), part.slice(0, 300));
   assert.ok(part.endsWith(grid + '</div>'));
   assert.equal(count(part, '<div class="pr-3">· '), 2, 'שתי שורות המבצע (1231, ברמן אקטיב)');
   assert.ok(h.includes(part), 'בתוצאה');

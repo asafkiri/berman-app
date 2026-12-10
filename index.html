@@ -21690,7 +21690,7 @@ function rangeProductMatrixHtml(d) {
   const m = d.matrix || rangeProductMatrixData(d);
   if (!m.days.length || !m.list.length) return '';
   const promoNote = m.promoEx !== 0
-    ? '<div class="text-[11px] text-rose-700/80 font-bold mt-2 bg-rose-50 rounded-lg px-2 py-1.5"><i class="fa-solid fa-tag"></i> שורות מוצרי המבצע מוצגות במחיר המבצע, כמו בחשבונית — סה״כ ₪' + fmtMoney(Math.abs(m.promoEx)) + ' פחות ממחיר הלקוח' +
+    ? '<div class="text-[11px] text-rose-700/80 font-bold mt-2 bg-rose-50 rounded-lg px-2 py-1.5"><i class="fa-solid fa-tag"></i> מבצעים: ₪' + fmtMoney(Math.abs(m.promoEx)) + ' פחות ממחיר הלקוח, כמו בחשבונית' +
       m.list.filter(r => r.rebate).map(r => '<div class="pr-3">· ' + htmlEscape(r.name) + ': −₪' + fmtMoney(r.rebate) + '</div>').join('') + '</div>'
     : '';
   // v190: בלי הכרטיס "פירוט לפי מוצר" — נשארו מה שבעל העסק לא סימן: שורת המקרא, הערת המבצע והטבלה המלאה (סגורה)
