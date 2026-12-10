@@ -37,7 +37,7 @@ async function twoPapers(opts) {
   r.run(`currentView = 'receiving'; mainMode = 'receiving';`);
   return r;
 }
-// מה שנסרק בקליטה בסריקה (כמה מכל מוצר), ואז "בדוק שורה-שורה בטלפון" עם אישור השאלה
+// מה שנסרק בקליטה בסריקה (כמה מכל מוצר), ואז "בדיקה שורה-שורה" עם אישור השאלה
 function scannedThen(r, list) {
   r.run(`receiptList = ${JSON.stringify(list)}.map(([id, qty]) => { const p = products.find(x => x.id === id); return { productId: id, name: p.name, barcode: p.barcode, qty }; }); saveReceiptDraft(); receiptCountingMode = 'scan'; testConfirms = [];`);
   r.run('startReceiptLineCheck()');
@@ -66,7 +66,7 @@ test('1. הכלל: כמו בתעודה — "הגיע" (גם בשני ניירו�
   // אחיד פרוס 17 = 12 + 5; לחמניות 6 = 6; אסלי 6 = 4 + 2; פרימיום 3 מתוך 5; עננים 4 מתוך 3; לחם מלא — לא בניירות
   const ask = scannedThen(r, [['code_101', 17], ['code_1231', 6], ['code_238', 6], ['code_2381', 3], ['code_2387', 4], ['code_119', 2]]);
   assert.equal(ask.title, 'בדיקה שורה-שורה'); assert.equal(ask.label, 'התחל בדיקה');
-  assert.match(ask.message, /^כבר נספרו \S+ יח׳ — הם עוברים לרשימה: מוצר שנסרק בדיוק כמו בתעודה מסומן "הגיע", כמות אחרת מסומנת "אחרת" עם המספר, והשאר ממתינים לסימון\. מה שנספר ואינו בתעודות יופיע ב"הגיע משהו נוסף"\. בסיום, הספירה היא מה שסומן בשורות\.$/);
+  assert.match(ask.message, /^כבר נספרו \S+ יח׳ — הן יסומנו ברשימה\.$/);
   assert.equal(review(r).mode, 'lines');
   assert.deepEqual(marks(r), ['ok,ok,ok,qty:3,qty:4', 'ok,ok'], 'אחיד פרוס ואסלי בשני הניירות — "הגיע" בשניהם; פרימיום ועננים — "אחרת" עם מה שנסרק');
   assert.deepEqual(review(r).extras.map(x => [x.productId, x.got]), [['code_119', '2']]);

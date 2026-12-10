@@ -166,7 +166,7 @@ test('4. "סיום": מה שנשמר — לכל שורה בכל נייר לפי 
   r.run(`receipts = [SAVED]; receiptHistoryFilter = 'all'; ledgerInvalidate(); setView('receiptsHistory');`);
   const card = strip(r.run('app.innerHTML'));
   assert.match(card, /ת\.משלוח 290096103 · 2 שורות · 7 יח׳ אחיד פרוס ברמן 3 יח׳ \(חויב 5\) ברמן אסלי 5 פיתות 2 יח׳/);
-  assert.match(card, /מוצר שמופיע בכמה תעודות נספר יחד, והחלוקה בין התעודות אוטומטית — לפי סדר התעודות, והחוסר על האחרונה\./);
+  assert.match(card, /מוצר בכמה תעודות נספר יחד; החוסר נרשם על האחרונה\./);
   // קליטה עם נייר אחד — בלי ההערה
   const one = app(delivery(BIG));
   await receive(one, 1, 0, { count: false }); // v171: הניירות נקראו במסך הניירות (בלי "התחל לסרוק עכשיו") — התעודה כבר בקליטה כשהבדיקה נפתחת

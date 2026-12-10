@@ -149,7 +149,7 @@ test('while a document waits for review, finishing stops and the paper cannot pr
   assert.equal(r.run('receiptQuantityPaperRows()'), null);
   r.run('finishReceipt()');
   assert.equal(r.run('pendingReceipt'), null);
-  assert.match(r.toasts.at(-1), /אימות הקריאה/);
+  assert.match(r.toasts.at(-1), /קודם בדוק מול הנייר את המספרים המסומנים/);
   r.context.document.querySelectorAll = selector => selector === '[data-ocr-doc]'
     ? [{ dataset: { ocrDoc: '0', ocrKey: '-1:totalUnits' }, value: '18' }, { dataset: { ocrDoc: '0', ocrKey: '-1:printedLines' }, value: '3' }] : [];
   assert.equal(r.run('bermanConfirmOcr(0)'), true);

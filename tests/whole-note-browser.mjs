@@ -186,7 +186,7 @@ try {
   assert.ok(near(whole.w / whole.h, regions[0].width / (regions[0].height + regions[1].height), 0.01), 'הפרופורציה של התעודה כולה נשמרת');
   assert.ok(whole.h > whole.w * 1.5, 'תעודה ארוכה נראית ארוכה (' + Math.round(whole.w) + '×' + Math.round(whole.h) + ')');
   assert.match(await text('#aiOrientationLabel'), /^נייר מהנהג · כל התעודה · v166 · תעודה ארוכה ב-2 חלקים · הוסרו \d+% מהשוליים/);
-  assert.equal(await text('#aiOrientationHint'), 'זו כל התעודה שצילמת. היא ארוכה, ולכן תיקרא ב-2 חלקים (הקו המקווקו) — שניהם נשלחים יחד. ודא שהכול בפנים, מהכותרת עד הסיכום.');
+  assert.equal(await text('#aiOrientationHint'), 'זו כל התעודה — היא תיקרא ב-2 חלקים (הקו המקווקו). ודא שהכול בפנים, מהכותרת עד הסיכום.');
   assert.match(await text('#aiOrientationConfirm'), /^אשר את כל התעודה$/);
   assert.ok(await over() <= 1, 'בלי גלילה לצדדים');
 
@@ -248,7 +248,7 @@ try {
   let cropState = await page.evaluate(() => window.t.crop());
   assert.deepEqual([cropState.w, cropState.h, cropState.rect], [1388, 1850, { x: 0, y: 0, w: 1388, h: 1850 }], 'המסגרת על כל הצילום המלא (3000×4000, שהוקטן ל-1388×1850)');
   assert.equal(await text('#aiOrientationTitle'), 'חיתוך התמונה');
-  assert.equal(await text('#aiOrientationHint'), 'גרור את הפינות כך שכל התעודה בתוך המסגרת, מהכותרת עד הסיכום. תמונה שנחתכת ביד נשלחת כתמונה אחת.');
+  assert.equal(await text('#aiOrientationHint'), 'גרור את הפינות. השאר את כל התעודה בפנים, מהכותרת עד הסיכום.');
   assert.deepEqual(s.scans, [2], 'שום דבר לא נשלח');
   // גרירת הפינה השמאלית-העליונה פנימה (רבע מהרוחב, עשירית מהגובה), ואז הימנית-התחתונה
   const canvas = await page.locator('#aiCropCanvas').boundingBox();

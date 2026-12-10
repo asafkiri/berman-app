@@ -113,7 +113,7 @@ test('מסך האישור של תעודה ארוכה: כל התעודה על ה�
   assert.match(svg, /<line x1="0" y1="1930" x2="2022" y2="1930" stroke="#f59e0b" stroke-width="3" stroke-dasharray="9 6"/);
   assert.match(svg, /aria-label="כל התעודה, ב-2 חלקים"/);
   assert.equal(r.node('aiOrientationLabel').textContent, 'נייר מהנהג · כל התעודה · v166 · תעודה ארוכה ב-2 חלקים · הוסרו 35% מהשוליים · נטייה 2° (החיתוך עוקב אחרי השורות)');
-  assert.equal(r.node('aiOrientationHint').textContent, 'זו כל התעודה שצילמת. היא ארוכה, ולכן תיקרא ב-2 חלקים (הקו המקווקו) — שניהם נשלחים יחד. ודא שהכול בפנים, מהכותרת עד הסיכום.');
+  assert.equal(r.node('aiOrientationHint').textContent, 'זו כל התעודה — היא תיקרא ב-2 חלקים (הקו המקווקו). ודא שהכול בפנים, מהכותרת עד הסיכום.');
   assert.match(r.node('aiOrientationConfirm').innerHTML, /אשר את כל התעודה/);
   assert.doesNotMatch(r.node('aiOrientationConfirm').innerHTML, /חתוכה/);
   assert.doesNotMatch(r.node('aiOrientationLabel').textContent + r.node('aiOrientationHint').textContent, /חלק 1 מתוך/);
@@ -188,7 +188,7 @@ test('שלושה חלקים: כולם בציור ובתמונה הממוזערת
   assert.deepEqual(drawn(svg).map(t => [t.url, t.y]), [[part('a', 1), 0], [part('a', 2), 1330], [part('a', 3), 2660]]);
   assert.equal((svg.match(/<line /g) || []).length, 2);
   assert.match(r.node('aiOrientationLabel').textContent, /^נייר מהנהג · כל התעודה · v166 · תעודה ארוכה ב-3 חלקים/);
-  assert.match(r.node('aiOrientationHint').textContent, /תיקרא ב-3 חלקים \(הקו המקווקו\) — כולם נשלחים יחד\./);
+  assert.match(r.node('aiOrientationHint').textContent, /תיקרא ב-3 חלקים \(הקו המקווקו\)\./);
   const html = screen(r);
   assert.match(html, /<div data-thumb-parts="3"[^>]*style="height:127px"/, '64 × 4022 / 2022');
   assert.match(html, /כל התעודה כאן — ב-3 חלקים, כי היא ארוכה\./);
@@ -234,7 +234,7 @@ test('"חתוך תמונה" על תעודה שחולקה: הצילום המלא 
   assert.equal(hidden(r, 'aiOrientationParts'), true);
   assert.equal(r.node('aiOrientationParts').innerHTML, '');
   assert.equal(r.node('aiOrientationTitle').textContent, 'חיתוך התמונה');
-  assert.equal(r.node('aiOrientationHint').textContent, 'גרור את הפינות כך שכל התעודה בתוך המסגרת, מהכותרת עד הסיכום. תמונה שנחתכת ביד נשלחת כתמונה אחת.');
+  assert.equal(r.node('aiOrientationHint').textContent, 'גרור את הפינות. השאר את כל התעודה בפנים, מהכותרת עד הסיכום.');
   assert.match(r.node('aiOrientationConfirm').innerHTML, /אשר חיתוך והמשך/);
   assert.match(r.node('aiOrientationCrop').innerHTML, /בטל חיתוך/);
   assert.equal(r.requests.length, 0, 'שום דבר לא נשלח בלי אישור');
@@ -264,7 +264,7 @@ test('"חתוך תמונה" כשאין צילום מלא לחזור אליו (ר
   assert.equal(hidden(r, 'aiOrientationImage'), false, 'החלק שנחתך מוצג לבדו');
   assert.equal(hidden(r, 'aiOrientationParts'), true);
   assert.match(r.node('aiOrientationLabel').textContent, /^נייר מהנהג · חלק 1 מתוך 2 · v166 · תעודה ארוכה · חלק 1 מתוך 2/);
-  assert.equal(r.node('aiOrientationHint').textContent, 'גרור את הפינות רק אם צריך. השאר את כל הטקסט והסיכומים בתוך המסגרת.');
+  assert.equal(r.node('aiOrientationHint').textContent, 'גרור את הפינות. השאר את כל הטקסט בפנים.');
   r.run('aiToggleCropMode()');
   assert.equal(r.run('aiOrientationSession.cropMode'), false);
   assert.equal(hidden(r, 'aiOrientationParts'), false, 'כל התעודה חוזרת למסך');
@@ -298,7 +298,7 @@ test('תעודה רגילה (עמוד אחד): מסך האישור כמו תמי
   assert.equal(hidden(r, 'aiOrientationParts'), true);
   assert.equal(r.node('aiOrientationParts').innerHTML, '');
   assert.equal(r.node('aiOrientationLabel').textContent, 'נייר מהנהג · v180 · חיתוך אוטומטי · הוסרו 35% מהשוליים');
-  assert.match(r.node('aiOrientationHint').textContent, /^השוליים נחתכו אוטומטית\./);
+  assert.match(r.node('aiOrientationHint').textContent, /^השוליים נחתכו\./);
   assert.match(r.node('aiOrientationConfirm').innerHTML, /אשר תמונה חתוכה/);
   let html = screen(r);
   assert.match(html, new RegExp('<img src="' + part('a', 1) + '" alt="" class="w-16 h-20 object-contain bg-slate-100 rounded-lg border border-slate-200 shrink-0">'));
@@ -306,7 +306,7 @@ test('תעודה רגילה (עמוד אחד): מסך האישור כמו תמי
   // "חתוך תמונה" על עמוד אחד — המסלול הרגיל: אותה תמונה, בלי להחליף אותה בצילום המלא
   r.run('aiToggleCropMode()');
   assert.deepEqual(json(r, '[aiOrientationSession.cropMode, !!aiOrientationSession.wasSplit, paperIntake.items[0].pages[0].dataUrl]'), [true, false, part('a', 1)]);
-  assert.equal(r.node('aiOrientationHint').textContent, 'גרור את הפינות רק אם צריך. השאר את כל הטקסט והסיכומים בתוך המסגרת.');
+  assert.equal(r.node('aiOrientationHint').textContent, 'גרור את הפינות. השאר את כל הטקסט בפנים.');
   r.run('aiToggleCropMode()');
   const release = r.hold();
   await r.run('aiConfirmOrientationReview()');

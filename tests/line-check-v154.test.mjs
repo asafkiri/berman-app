@@ -60,12 +60,12 @@ test('1. הכפתור החדש בכל מקום שיש בו בדיקה ידנית
   assert.equal(r.run('receiptCountingMode'), 'manual');
   const manual = r.run('receiptQuantityButtonsHtml()');
   assert.deepEqual([...manual.matchAll(/data-role="(rc-quantity-[a-z]+)"/g)].map(m => m[1]), ['rc-quantity-lines', 'rc-quantity-all', 'rc-quantity-differences', 'rc-quantity-none'], 'החדש ראשון, ואחריו שלושת הקיימים');
-  assert.match(strip(manual), /^בדוק שורה-שורה בטלפון בדקתי ידנית — כל הכמויות תואמות, המשך לקליטה בדקתי ידנית — יש חוסרים או עודפים לא הגיע כלום — הכל חסר$/);
+  assert.match(strip(manual), /^בדיקה שורה-שורה הכל הגיע כמו בתעודה יש חוסרים או עודפים לא הגיע כלום$/);
   // מסך הסריקה (טיוטה שהתחילה בגרסה קודמת) — לפני שנספר משהו הבחירות פתוחות, כמו קודם
   r.run(`receiptCountingMode = 'scan'`);
   const open = r.run('receiptQuantityButtonsHtml()');
   assert.deepEqual([...open.matchAll(/data-role="(rc-quantity-[a-z]+)"/g)].map(m => m[1]), ['rc-quantity-lines', 'rc-quantity-all', 'rc-quantity-differences', 'rc-quantity-none']);
-  assert.match(strip(open), /בדקת ידנית את הכמויות מול התעודה\? בדוק שורה-שורה בטלפון כל הכמויות תואמות יש חוסרים או עודפים לא הגיע כלום — הכל חסר/);
+  assert.match(strip(open), /^בדיקה שורה-שורה הכל הגיע כמו בתעודה יש חוסרים או עודפים לא הגיע כלום$/, 'v196: בלי שאלה מעל הכפתורים ובלי שורה מתחתם');
   // אחרי שהתחילו לספור — בתוך "בדקת ידנית את הכמויות מול התעודה?"
   r.run(`receiptCountingMode = 'scan'; receiptList = [{ productId: 'code_101', name: 'אחיד פרוס ברמן', barcode: '', qty: 3 }];`);
   const folded = r.run('receiptQuantityButtonsHtml()');
@@ -214,7 +214,7 @@ test('5. נשמר בטיוטה וממשיך מאותו מקום; החלון חו
   // "חזרה" ו"יש חוסרים או עודפים" — החלון כמו שהיה תמיד
   again.run('closeReceiptQuantityReview(); startReceiptQuantityReview(false)');
   assert.equal(again.run(`$('receiptQuantityTitle').textContent`), 'חוסרים ועודפים');
-  assert.equal(again.run(`$('receiptQuantityIntro').textContent`), 'סמן רק את ההפרשים שמצאת. בסיום תאשר ששאר הכמויות תואמות.');
+  assert.equal(again.run(`$('receiptQuantityIntro').textContent`), 'סמן רק את מה שחסר או עודף.');
   assert.equal(again.run(`$('receiptQuantitySearch').classList.contains('hidden')`), false);
   assert.equal(again.run(`$('receiptQuantityProgress').className`), 'hidden text-sm font-black text-slate-700 mt-2');
   assert.equal(again.run(`$('receiptQuantityConfirm').textContent`), 'אשר הפרשים — שאר הכמויות תואמות');
@@ -261,7 +261,7 @@ test('6. כרטיס הקליטה בהיסטוריה: לפי תעודה — v164:
   assert.match(card, /הכמויות נבדקו שורה-שורה/);
   assert.match(card, /תעודה 1 מתוך 2 תעודת משלוח 244785003 · 5 שורות · 30 יח׳ אחיד פרוס ברמן 5 יח׳ \(חויב 12\)/);
   assert.match(card, /תעודה נפרדת תעודה 2 מתוך 2 ת\.משלוח 290096103 · 2 שורות · 7 יח׳ אחיד פרוס ברמן 0 יח׳ \(חויב 5\) ברמן אסלי 5 פיתות 2 יח׳/);
-  assert.match(card, /מוצר שמופיע בכמה תעודות נספר יחד, והחלוקה בין התעודות אוטומטית — לפי סדר התעודות, והחוסר על האחרונה\./, 'v164: ההערה על החלוקה');
+  assert.match(card, /מוצר בכמה תעודות נספר יחד; החוסר נרשם על האחרונה\./, 'v164: ההערה על החלוקה');
   // מספרים שלא נסגרים (תיקון אחרי השמירה) — בלי חלוקה; קליטה עם תעודה אחת — בלי חלוקה; תעודת זיכוי בתוך הקליטה — בלי חלוקה
   r.context.EDITED = { ...saved, items: saved.items.map(l => l.productId === 'code_101' ? { ...l, noteQty: 16 } : l) };
   assert.equal(r.run('receiptPaperSections(EDITED)'), null);

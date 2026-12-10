@@ -105,17 +105,17 @@ test('1. "התחל לסרוק עכשיו" פותח את חלון הבדיקה מ
   assert.equal(r.run('receiptLinePendingKind()'), 'reading');
   assert.deepEqual(json(r, '[receiptQuantityReview.docs, receiptQuantityReview.products, receiptQuantityReview.extras, receiptQuantityReview.rows]'), [[], [], [], []]);
   assert.equal(title(r), 'בדיקה שורה-שורה');
-  assert.equal(r.run(`$('receiptQuantityIntro').textContent`), 'הנייר עוד נקרא — אפשר כבר לסרוק מוצרים. הרשימה תעלה כאן לבד, ומה שנסרק יסומן בה.');
+  assert.equal(r.run(`$('receiptQuantityIntro').textContent`), 'הנייר עוד נקרא. אפשר כבר לסרוק — הרשימה תעלה לבד.');
   assert.equal(progress(r), 'עוד לא נסרק כלום');
   assert.equal(finishLabel(r), 'סיום — כשהנייר ייקרא');
   assert.match(r.run(`$('receiptQuantityConfirm').className`), /bg-slate-400/, 'אפור');
   assert.equal(r.run(`$('receiptLineScan').classList.contains('hidden')`), false, '"סרוק מוצר" בתחתית החלון');
-  assert.match(rows(r), /^קורא את הניירות מהנהג.* אפשר לסרוק בינתיים\. כשתעודת המשלוח תיכנס לקליטה הטלפון ירטוט, והרשימה תעלה כאן עם מה שכבר נסרק\. נסרקו עד עכשיו עוד לא נסרק כלום — "סרוק מוצר" למטה, או חפש מוצר כאן\.$/);
+  assert.match(rows(r), /^קורא את הניירות מהנהג.* אפשר לסרוק בינתיים\. הרשימה תעלה כשתעודת המשלוח תיכנס לקליטה\. נסרקו עד עכשיו עוד לא נסרק כלום — "סרוק מוצר" למטה, או חפש מוצר כאן\.$/);
   assert.match(r.run(`$('receiptQuantityRows').innerHTML`), /id="receiptLinePaperStatus" data-paper-kind="reading" role="status"/);
   assert.match(r.run(`$('receiptQuantityRows').innerHTML`), /data-line-search/, 'חיפוש ביד');
   // "סיום" בזמן הקריאה — אומר למה, ולא שומר ולא סוגר
   assert.equal(r.run('finishReceiptLineCheck()'), false);
-  assert.equal(progress(r), 'הנייר עוד נקרא — אפשר להמשיך לסרוק. הרשימה תעלה כאן לבד, ואז אפשר לסיים.');
+  assert.equal(progress(r), 'הנייר עוד נקרא. אפשר להמשיך לסרוק.');
   assert.equal(hidden(r), false); assert.equal(r.run('pendingReceipt'), null);
   // מאחורי החלון — מסך הבדיקה, בלי מסך סריקה נפרד
   const html = r.node('app').innerHTML;
@@ -357,7 +357,7 @@ test('6. בלי תעודת משלוח בסבב, ונייר שלא אישר את 
   assert.equal(r.run('receiptPaperScanState'), 'failed'); assert.equal(r.run('receivingNoDeliveryYet()'), true);
   assert.equal(r.run('receiptLinePendingKind()'), 'failed'); assert.equal(pendingNow(r), true); assert.equal(hidden(r), false);
   assert.equal(finishLabel(r), 'סיום — כשתהיה תעודה');
-  assert.match(strip(r.run(`$('receiptLinePaperStatus').innerHTML`)), /^עוד אין תעודת משלוח שאפשר לבדוק מולה בניירות שצולמו לא נמצאה תעודת משלוח\. מה שנסרק נשמר, ואפשר להמשיך לסרוק — הרשימה תעלה כשתעודת המשלוח תיכנס לקליטה\. מה אפשר לעשות — במסך הקליטה$/);
+  assert.match(strip(r.run(`$('receiptLinePaperStatus').innerHTML`)), /^עוד אין תעודת משלוח שאפשר לבדוק מולה בניירות שצולמו לא נמצאה תעודת משלוח\. מה שנסרק נשמר\. מה אפשר לעשות — במסך הקליטה$/);
   add(r, 'code_101', 12);
   assert.equal(r.run('finishReceiptLineCheck()'), false);
   assert.equal(progress(r), 'עוד אין תעודת משלוח בקליטה — מה אפשר לעשות: במסך הקליטה. מה שנסרק נשמר.');
@@ -393,7 +393,7 @@ test('6. בלי תעודת משלוח בסבב, ונייר שלא אישר את 
   add(f, 'code_101', 12);
   click(f, { linePaper: 'repair' });
   // מסך הבדיקה מציג את אותו כרטיס מלא כמו מסך הסריקה: להקליד את שני המספרים, או לצלם שוב
-  assert.match(screen(f), /בדיקת הקליטה הנייר לא אישר את עצמו — צריך את המספרים ממך .* הקלד את המספרים מתחתית התעודה או: צלם את התעודה שוב בכפתור "צלם נייר מהנהג" למעלה .* המשך לסרוק בינתיים$/);
+  assert.match(screen(f), /בדיקת הקליטה הנייר לא אישר את עצמו — צריך את המספרים ממך .* הקלד את המספרים מתחתית התעודה או: צלם את התעודה שוב בכפתור "צלם נייר מהנהג" למעלה\. המשך לסרוק בינתיים$/);
   assert.match(f.node('app').innerHTML, /data-manual-receiving/);
   // המספרים הוקלדו ביד — אין רשימה לבדוק מולה: מסך הסריקה, עם מה שכבר נסרק, מול שני המספרים
   f.run(`receiptNotes = [{ amount: 0, units: 30, lines: 5, kind: 'charge' }]; receiptAnchorSource = 'manual'; recomputeNoteTotal(); editingNotes = false; saveReceiptDraft(); renderReceiving();`);
@@ -413,9 +413,9 @@ test('7. בלי נייר: אותו חלון, "סיום — שמור בלי ני�
   assert.equal(r.run('receiptNoDoc'), true); assert.equal(r.run('receiptLinePendingKind()'), 'nodoc');
   assert.equal(pendingNow(r), true); assert.equal(hidden(r), false);
   assert.equal(title(r), 'בדיקה בלי נייר');
-  assert.equal(r.run(`$('receiptQuantityIntro').textContent`), 'סרוק את מה שהגיע, או חפש מוצר והקלד כמה הגיע. אין רשימה להשוות אליה.');
+  assert.equal(r.run(`$('receiptQuantityIntro').textContent`), 'סרוק מה שהגיע, או חפש מוצר והקלד כמות.');
   assert.equal(finishLabel(r), 'סיום — שמור בלי נייר');
-  assert.match(rows(r), /^אין נייר — קולטים לפי מה שנסרק "סיום" שומר את הקליטה פתוחה עד שהנייר יגיע\. הנייר הגיע\? צלם אותו, והבדיקה תהפוך לשורה-שורה עם מה שכבר נסרק\. צלם נייר מהנהג נסרקו עד עכשיו עוד לא נסרק כלום/);
+  assert.match(rows(r), /^אין נייר — קולטים לפי מה שנסרק "סיום" שומר את הקליטה פתוחה עד שהנייר יגיע\. הגיע\? צלם אותו\. צלם נייר מהנהג נסרקו עד עכשיו עוד לא נסרק כלום/);
   assert.match(r.run(`$('receiptQuantityRows').innerHTML`), /data-line-paper="photo"/);
   // "סיום" בלי שנסרק דבר — אומר מה חסר
   assert.equal(r.run('finishReceiptLineCheck()'), false);
@@ -438,7 +438,7 @@ test('7. בלי נייר: אותו חלון, "סיום — שמור בלי ני�
   assert.equal(hidden(r), true);
   const html = r.node('app').innerHTML;
   assert.match(html, /data-nodoc-check/);
-  assert.match(screen(r), /בדיקה בלי נייר נסרקו מוצר אחד · 12 יח׳ סורקים את מה שהגיע וסוגרים\. אם הנייר מגיע באמצע — מצלמים אותו בכפתור "צלם נייר מהנהג" למעלה, והבדיקה הופכת לשורה-שורה עם מה שכבר נסרק\. המשך לסרוק לסיום בלי נייר — "סיום" בחלון הסריקה, או הכפתור הכחול למטה\.$/);
+  assert.match(screen(r), /בדיקה בלי נייר נסרקו מוצר אחד · 12 יח׳ סורקים מה שהגיע\. הנייר הגיע\? צלם אותו בכפתור "צלם נייר מהנהג" למעלה\. המשך לסרוק לסיום בלי נייר — "סיום" בחלון הסריקה, או הכפתור הכחול למטה\.$/);
   assert.doesNotMatch(html, /data-role="rc-scan"|data-role="rc-crates"|id="rcListEl"/, 'בלי מסך סריקה נפרד');
   assert.deepEqual(roles(r), ['rc-cancel', 'rc-nodoc-found', 'rc-nodoc-check']);
   r.click('rc-nodoc-check');
@@ -479,12 +479,12 @@ test('8. בלי נייר, ומצלמים אותו באמצע: מה שנסרק נ
   assert.equal(r.run('receiptNoDoc'), true); assert.equal(r.run('receiptLinePendingKind()'), 'reading', 'הבדיקה כבר מחכה לרשימה שלו');
   // חוזרים לקליטה בזמן הקריאה: המסך אומר שהנייר נקרא, והחלון — ש"סיום" מחכה; אפשר להמשיך לסרוק
   r.run(`setView('receiving')`);
-  assert.match(screen(r), /בדיקה בלי נייר נסרקו 3 מוצרים · 18 יח׳ הנייר מהנהג נקרא עכשיו\. כשתעודת המשלוח תיכנס לקליטה, הבדיקה תהפוך לשורה-שורה עם מה שכבר נסרק — אפשר להמשיך לסרוק בינתיים\. המשך לסרוק$/);
+  assert.match(screen(r), /בדיקה בלי נייר נסרקו 3 מוצרים · 18 יח׳ הנייר מהנהג נקרא עכשיו\. אפשר להמשיך לסרוק — הרשימה תעלה כשתעודת המשלוח תיכנס לקליטה\. המשך לסרוק$/);
   r.click('rc-nodoc-check');
   assert.equal(hidden(r), false); assert.equal(title(r), 'בדיקה שורה-שורה'); assert.equal(finishLabel(r), 'סיום — כשהנייר ייקרא');
   assert.match(rows(r), /^קורא את הניירות מהנהג|^קורא/);
   assert.equal(r.run('finishReceiptLineCheck()'), false);
-  assert.equal(progress(r), 'הנייר עוד נקרא — אפשר להמשיך לסרוק. הרשימה תעלה כאן לבד, ואז אפשר לסיים.');
+  assert.equal(progress(r), 'הנייר עוד נקרא. אפשר להמשיך לסרוק.');
   assert.equal(r.run('pendingReceipt'), null, 'לא נסגרת בלי נייר כשהנייר כבר בדרך');
   // תעודת המשלוח נכנסת: הקליטה כבר אינה "בלי נייר", והרשימה עולה עם מה שנסרק — בלי שאלה
   release(); await run; await r.run('paperJoinChain');
@@ -643,19 +643,19 @@ test('12. מה שאינו בדיקה כזאת: צירוף נייר לקליטה 
   assert.equal(a.run('openReceiptLinePending()'), false);
   a.run(`rcMultiPhotoWanted = true; renderReceiving();`);
   let html = a.node('app').innerHTML;
-  assert.match(html, /data-role="rc-open-photo"[^>]*>(<i[^>]*><\/i>)? ?קרא את התעודה — הבדיקה תרוץ מול הספירה<\/button>/);
-  assert.doesNotMatch(html, /rc-open-photo-quantity|התחל בדיקה שורה-שורה/);
+  assert.match(html, /data-role="rc-open-photo"[^>]*>(<i[^>]*><\/i>)? ?קרא את התעודה<\/button>/);
+  assert.doesNotMatch(html, /rc-open-photo-quantity|בדיקה שורה-שורה/);
   await readPapers(a);
   assert.equal(a.run('receiptPaperScanState'), 'ok'); assert.equal(a.run('receiptCountingMode'), 'scan', 'הספירה נשארת ספירה');
   assert.equal(a.run('receiptQuantityReview'), null); assert.equal(a.run('receiptUsesManualQuantities()'), false);
   a.run(`setView('receiving')`);
   assert.equal(lineListArrives(a), 0);
-  // כרטיס הצילום "עמוד אחרי עמוד" (תעודה ארוכה): כפתור אחד — "התחל בדיקה שורה-שורה"; החלון נפתח מיד, והרשימה עולה כשהתעודה נקראה
+  // כרטיס הצילום "עמוד אחרי עמוד" (תעודה ארוכה): כפתור אחד — "בדיקה שורה-שורה"; החלון נפתח מיד, והרשימה עולה כשהתעודה נקראה
   const p = open(delivery(BIG));
   p.run(`currentView = 'receiving'; mainMode = 'receiving'; receiptList = []; receiptOpened = false; bermanSeedPhotoFirstScan(1);
     aiScanDocuments[0].pages = [{ dataUrl: 'data:image/jpeg;base64,Zml4dHVyZQ==', orientationConfirmed: true }]; renderReceiving();`);
   html = p.node('app').innerHTML;
-  assert.match(html, /data-role="rc-open-photo"[^>]*>(<i[^>]*><\/i>)? ?התחל בדיקה שורה-שורה<\/button>/);
+  assert.match(html, /data-role="rc-open-photo"[^>]*>(<i[^>]*><\/i>)? ?בדיקה שורה-שורה<\/button>/);
   assert.doesNotMatch(html, /rc-open-photo-quantity/);
   const release = p.hold();
   p.click('rc-open-photo'); await settle();

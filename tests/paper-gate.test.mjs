@@ -112,7 +112,7 @@ test('1. מוצר שאינו במאגר: "בדוק שורה-שורה" משאיר
   const text = screen(r);
   assert.match(text, /תעודת המשלוח נקראה · 5 שורות · 30 יח׳/);
   assert.match(text, /צריך רק לזהות מוצר אחד — ואז ממשיכים לקלוט/);
-  assert.match(text, /המוצר הזה מודפס בתעודה, אבל האפליקציה לא זיהתה אותו במאגר לפי קוד הפריט\. בוחרים כאן איזה מוצר זה\. מיד אחרי זה בוחרים כאן איך לבדוק, וממשיכים לקלוט את הסחורה\./);
+  assert.match(text, /המוצר הזה לא זוהה במאגר\. בחר איזה מוצר זה, ואז בחר איך לבדוק\./);
   assert.match(text, /שום דבר לא חסר — עוד לא נספר כלום\./);
   assert.match(text, /כך מודפס בתעודה · עמוד 1 · שורה 5 לחם חדש שאינו במאגר קוד פריט 9999 · 3 יח׳ בתעודה · מחירון ₪14\.20/);
   assert.deepEqual(roles(r).filter(x => /^gate-/.test(x)), ['gate-pick-product', 'gate-pick-search', 'gate-pick-new']);
@@ -122,7 +122,7 @@ test('1. מוצר שאינו במאגר: "בדוק שורה-שורה" משאיר
   r.run('receiptFinishFromBar()');
   assert.equal(r.run('currentView'), 'receiving', 'לא מסך ההשוואה'); assert.equal(r.run('reconcileData'), null); assert.equal(hidden(r), true);
   assert.equal(r.toasts.length, said + 1); assert.equal(lastToast(r), 'קודם מזהים את המוצר שכאן — ואז ממשיכים לקלוט.');
-  assert.match(screen(r), /מיד אחרי זה הבדיקה שורה-שורה נפתחת לבד, וממשיכים לקלוט את הסחורה\./, 'הרשימה תעלה לבד אחרי הזיהוי');
+  assert.match(screen(r), /והבדיקה שורה-שורה תיפתח לבד\./, 'הרשימה תעלה לבד אחרי הזיהוי');
   // וגם הלחיצה עצמה על "בדוק שורה-שורה"
   said = r.toasts.length;
   r.click('rc-quantity-lines');
@@ -141,7 +141,7 @@ test('2. שלוש הבחירות האחרות — גם ממסך הניירות: 
     assert.equal(r.run('!!pendingReceipt'), false, start);
   }
   // שלוש הבחירות אינן רצות לבד אחרי הזיהוי — הכרטיס אומר שבוחרים שוב
-  assert.match(screen(r), /מיד אחרי זה בוחרים כאן איך לבדוק, וממשיכים לקלוט את הסחורה\./);
+  assert.match(screen(r), /ואז בחר איך לבדוק\./);
   // ממסך הניירות (אותן בחירות, מתחת לנייר שנקרא)
   for (const role of ['paper-quantity-all', 'paper-quantity-differences', 'paper-none-arrived', 'paper-quantity-lines']) {
     r.run(`currentView = 'paperIntake'`);
@@ -163,7 +163,7 @@ test('3. "זה המוצר" על הצעה: השורה משויכת — לשורה
   assert.deepEqual(offers.map(o => [o.doc, o.row, o.product]), [['0', '4', 'code_2387']]);
   assert.match(screen(r), /אולי זה המוצר: פיתות עננים 8 אותו מחירון כמו בשורה קוד 2387 · מחירון ₪14\.20 זה המוצר זה מוצר אחר — בחר מהמאגר מוצר חדש — הוסף למאגר/);
   press(r, { role: 'gate-pick-product', ...offers[0] });
-  assert.equal(lastToast(r), '"פיתות עננים 8" שויך לשורה. עכשיו בוחרים איך לבדוק — וממשיכים לקלוט.');
+  assert.equal(lastToast(r), '"פיתות עננים 8" שויך לשורה. עכשיו בחר איך לבדוק.');
   const after = row(r);
   assert.equal(after.barcodeMatchMethod, 'user_catalog_pick'); assert.equal(after.__tnuvaProductId, 'code_2387');
   assert.equal(after.barcodeUserPickedProductId, 'code_2387'); assert.equal(after.barcodeUserPickedCode, '9999'); assert.ok(after.userConfirmedAt > 0);
@@ -210,9 +210,9 @@ test('4. סורקים בזמן שהתעודה נקראת: אימות הקריא�
   assert.equal(lastToast(r), 'קודם מזהים את המוצר שכאן — ואז ממשיכים לקלוט.');
   const text = screen(r);
   assert.match(text, /צריך רק לזהות מוצר אחד — ואז ממשיכים לקלוט/);
-  assert.match(text, /מיד אחרי זה הבדיקה שורה-שורה נפתחת לבד, וממשיכים לקלוט את הסחורה\./);
-  assert.match(text, /מה שכבר נסרק נשמר: 2 מוצרים · 15 יח׳ — יסומן ברשימה כשהיא תיפתח\./);
-  assert.match(text, /שום דבר לא חסר — הבדיקה מול התעודה עוד לא התחילה\./);
+  assert.match(text, /והבדיקה שורה-שורה תיפתח לבד\./);
+  assert.match(text, /מה שכבר נסרק נשמר: 2 מוצרים · 15 יח׳ — יסומן ברשימה\./);
+  assert.match(text, /שום דבר לא חסר — הבדיקה עוד לא התחילה\./);
   assert.doesNotMatch(text, /חסר ב|חוסר|לא נסרק|עודף/);
   assert.deepEqual(readyBuzzes(r), [[60, 40, 60], [60, 40, 60]], 'רטט לכל ניסיון שהמשתמש רואה');
   // לא מנסים שוב לבד על אותו מצב של הנייר
@@ -268,7 +268,7 @@ test('5. "בחר מוצר מהמאגר": חיפוש לפי שם, קוד פריט
   pickerClick(r, '[data-pick-confirm]');
   assert.equal(r.run('!!receiptGatePickState'), false, 'החלון נסגר');
   assert.equal(row(r).barcodeMatchMethod, 'user_catalog_pick'); assert.equal(row(r).__tnuvaProductId, 'code_2387');
-  assert.equal(gate(r), null); assert.equal(lastToast(r), '"פיתות עננים 8" שויך לשורה. עכשיו בוחרים איך לבדוק — וממשיכים לקלוט.');
+  assert.equal(gate(r), null); assert.equal(lastToast(r), '"פיתות עננים 8" שויך לשורה. עכשיו בחר איך לבדוק.');
   // סגירה ב-✕ — שום דבר לא משתנה
   const c = await arrived();
   press(c, { role: 'gate-pick-search', ...buttons(c, 'gate-pick-search')[0] });
@@ -325,7 +325,7 @@ test('7. "מוצר חדש — הוסף למאגר": הכרטיס הרגיל עם
   assert.ok(created, 'המוצר נוסף למאגר'); assert.deepEqual([created.code, created.name, created.barcode, created.listPrice], ['9999', 'לחם חדש', '7290000099999', 14.2]);
   assert.ok(r.writes.some(w => w.path && w.path.join('/').endsWith('products/code_9999')), 'נכתב לענן');
   assert.equal(row(r).barcodeMatchMethod, 'user_catalog_pick'); assert.equal(row(r).__tnuvaProductId, 'code_9999');
-  assert.equal(lastToast(r), '"לחם חדש" נוסף למאגר ושויך לשורה. עכשיו בוחרים איך לבדוק — וממשיכים לקלוט.');
+  assert.equal(lastToast(r), '"לחם חדש" נוסף למאגר ושויך לשורה. עכשיו בחר איך לבדוק.');
   assert.equal(gate(r), null); assert.equal(r.run('!!receiptLineCheckDocs()'), true);
   assert.equal(r.run('testConfirms.length'), 0, 'בלי שאלת כמות — הכמות נספרת בבדיקה');
   // השורה השתנתה בזמן שהכרטיס היה פתוח — המוצר נשמר, אבל אינו משויך לבד
@@ -368,7 +368,7 @@ test('9. שני מוצרים שלא זוהו: "2 מוצרים", אחד אחד; �
   assert.deepEqual(gate(r).map(g => [g.line, g.code]), [[3, '239'], [5, '9999']]);
   const text = screen(r);
   assert.match(text, /צריך רק לזהות 2 מוצרים — ואז ממשיכים לקלוט/);
-  assert.match(text, /המוצרים האלה מודפסים בתעודה, אבל האפליקציה לא זיהתה אותם במאגר לפי קוד הפריט\. בוחרים כאן, אחד אחד, איזה מוצר זה\./);
+  assert.match(text, /המוצרים האלה לא זוהו במאגר\. בחר, אחד אחד, איזה מוצר זה,/);
   const offers = buttons(r, 'gate-pick-product');
   assert.deepEqual(offers.filter(o => o.row === '2').map(o => o.product), ['code_238', 'code_339', 'code_233'], 'הקודים שסוטים בספרה אחת — בלי 2381, שכבר בתעודה');
   assert.match(text, /כך מודפס בתעודה · עמוד 1 · שורה 3 פיתות פרימיום קוד פריט 239 · 4 יח׳ בתעודה · מחירון ₪9\.99 אולי אחד מאלה: ברמן אסלי 5 פיתות קוד פריט דומה קוד 238 · מחירון ₪7\.95 זה המוצר ברמן אקטיב קוד פריט דומה קוד 339 · מחירון ₪17\.21 זה המוצר זוג לחמניות אצבע בש' קוד פריט דומה קוד 233 · מחירון ₪4\.10 זה המוצר/);

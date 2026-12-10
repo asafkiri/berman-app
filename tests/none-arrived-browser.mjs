@@ -146,7 +146,7 @@ try {
   const A = await device('A'), a = A.page;
   await photographSmall(a);
   const intake = await a.locator('#app').innerText();
-  assert.ok(intake.indexOf('לספירה') >= 0 && intake.indexOf('לא הגיע כלום — הכל חסר') > intake.indexOf('לספירה'), 'מתחת ל"לספירה"');
+  assert.ok(intake.indexOf('לספירה') >= 0 && intake.indexOf('לא הגיע כלום') > intake.indexOf('לספירה'), 'מתחת ל"לספירה"');
   const countBox = await inFirstScreen(a, '#app [data-role="paper-count-now"]', 'לספירה');
   const noneBox = await inFirstScreen(a, '#app [data-role="paper-none-arrived"]', 'לא הגיע כלום (מסך הניירות)');
   assert.ok(noneBox.width >= countBox.width * 0.85 && noneBox.height >= countBox.height - 1, 'לא קטן מ"לספירה"');
@@ -155,7 +155,9 @@ try {
   await a.locator('#app [data-role="paper-count-now"]').click();
   await a.waitForFunction(() => window.t.state().view === 'receiving');
   assert.equal(await a.locator('#app details[data-quantity-picker]').count(), 0, 'לא מקופל');
-  assert.match(await a.locator('#app [data-quantity-first]').innerText(), /בדקת ידנית את הכמויות מול התעודה\?[\s\S]*כל הכמויות תואמות[\s\S]*יש חוסרים או עודפים[\s\S]*לא הגיע כלום — הכל חסר/);
+  const firstChoices = await a.locator('#app [data-quantity-first]').innerText();
+  assert.match(firstChoices, /הכל הגיע כמו בתעודה[\s\S]*יש חוסרים או עודפים[\s\S]*לא הגיע כלום/);
+  assert.doesNotMatch(firstChoices, /בדקת ידנית את הכמויות מול התעודה\?/, 'v196: בלי שאלה מעל הכפתורים');
   const recvNone = await inFirstScreen(a, '#app [data-role="rc-quantity-none"]', 'לא הגיע כלום (מסך הקליטה)');
   const scanBox = await a.locator('#app [data-role="rc-scan"]').boundingBox();
   assert.ok(scanBox.y > recvNone.y, 'מעל "סרוק פריט לתעודה"');

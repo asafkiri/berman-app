@@ -201,7 +201,7 @@ try {
   assert.deepEqual(s.items.map(x => [x.status, x.confirmed]), [['photo', false]]);
   assert.deepEqual(s.items[0].pages, [{ rotation: 0, autoRotated: 0, reason: 'cropped', auto: true, split: null }], 'הנייר זוהה ונחתך; תעודה קצרה — עמוד אחד');
   assert.match(await text('#aiOrientationLabel'), /^נייר מהנהג · v180 · חיתוך אוטומטי · הוסרו \d+% מהשוליים$/);
-  assert.match(await text('#aiOrientationHint'), /^השוליים נחתכו אוטומטית\./);
+  assert.match(await text('#aiOrientationHint'), /^השוליים נחתכו\./);
   assert.equal(await text('#aiOrientationNote'), 'התמונה לא תישלח לפני האישור. אחרי האישור הקריאה מתחילה לבד.');
   assert.match(await text('#aiOrientationConfirm'), /אשר תמונה חתוכה/);
   assert.equal(await page.evaluate(() => !!document.elementFromPoint(195, 400).closest('#aiOrientationModal')), true, 'המסך מעל מסך הניירות');
@@ -236,7 +236,7 @@ try {
   s = await state();
   let waiting = s.items.find(x => x.status === 'photo');
   assert.deepEqual(waiting.pages, [{ rotation: 0, autoRotated: 90, reason: 'cropped', auto: true, split: null }], 'יושר ימינה, ואז זוהה ונחתך כמו צילום ישר');
-  assert.match(await text('#aiOrientationHint'), /^הצילום יצא שוכב ויושר לבד — ודא שהכותרת למעלה \(הפוך\? סובב פעמיים\)\. השוליים נחתכו אוטומטית\./);
+  assert.match(await text('#aiOrientationHint'), /^הצילום יושר לבד — ודא שהכותרת למעלה\. השוליים נחתכו\./);
   await upright((await page.evaluate(() => window.t.pending()))[0], 'צילום שוכב');
   assert.ok(await over() <= 1);
   const capSideways = waiting.cap;
@@ -263,7 +263,7 @@ try {
   assert.deepEqual(waiting.pages.map(p => [p.autoRotated, p.reason, p.split]), [[90, 'split', [0, 2]], [90, 'split', [1, 2]]], 'יושרה, ואז חולקה לשני חלקים');
   // v177: מסך האישור מציג את כל התעודה (שני החלקים יחד) ולא את החלק הראשון לבדו — פירוט ב-whole-note-browser.mjs
   assert.match(await text('#aiOrientationLabel'), /^נייר מהנהג · כל התעודה · v166 · תעודה ארוכה ב-2 חלקים/);
-  assert.match(await text('#aiOrientationHint'), /^הצילום יצא שוכב ויושר לבד[^.]*\. זו כל התעודה שצילמת\. היא ארוכה, ולכן תיקרא ב-2 חלקים/);
+  assert.match(await text('#aiOrientationHint'), /^הצילום יושר לבד[^.]*\. זו כל התעודה — היא תיקרא ב-2 חלקים/);
   assert.equal(await page.locator('#aiOrientationParts svg image').count(), 2);
   const parts = await page.evaluate(() => window.t.pending());
   const tones = [];

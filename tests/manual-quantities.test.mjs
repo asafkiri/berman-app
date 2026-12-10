@@ -233,7 +233,7 @@ test(supplier+': both photo roles open the line check — same screen during and
  const requests=[];
  for(const manual of [false,true]) {
   const r=create({data:plainData()});enterPhotoScreen(r);
-  if(lineCheckOnly){const card=r.node('app').innerHTML;assert.match(card,/data-role="rc-open-photo"/);assert.doesNotMatch(card,/data-role="rc-open-photo-quantity"/);assert.match(card,/התחל בדיקה שורה-שורה/);}
+  if(lineCheckOnly){const card=r.node('app').innerHTML;assert.match(card,/data-role="rc-open-photo"/);assert.doesNotMatch(card,/data-role="rc-open-photo-quantity"/);assert.match(card,/בדיקה שורה-שורה/);}
   let release;const pending=new Promise(resolve=>release=resolve),fetch=r.context.fetch;
   r.context.fetch=async(url,options)=>{if(String(url).endsWith('/scan'))await pending;return fetch(url,options);};
   r.click(photoRole(manual));await settleScan();
@@ -290,7 +290,7 @@ test(supplier+': manual scan failure and an interrupted reload offer photo recov
  assertManualScreen(b);assert.ok(b.node('app').innerHTML.includes('data-role="'+repair+'"'));
  b.click(repair);
  // v126: שלב הצילום הוא כפתור הניירות; "עמוד אחרי עמוד" מחזיר את כרטיס הצילום של v125
- if(supplier==='berman'){assert.ok(b.node('app').innerHTML.includes('תעודת משלוח שתצלם תפתח קליטה אוטומטית'));assert.ok(!b.node('app').innerHTML.includes('type="file"'),'v126: מצלמה רק בפס העליון');b.click('rc-entry-photo-multi');}
+ if(supplier==='berman'){assert.ok(b.node('app').innerHTML.includes('צלם את תעודת המשלוח, גם את הסיכום שבסוף.'));assert.ok(!b.node('app').innerHTML.includes('type="file"'),'v126: מצלמה רק בפס העליון');b.click('rc-entry-photo-multi');}
  assert.ok(b.node('app').innerHTML.includes('data-role="'+photoRole(!lineCheckOnly)+'"'));
 });
 // v171: "מעבר לקליטה בסריקת מוצרים" ירד — הסריקה היא חלק מהבדיקה שורה-שורה. הקישור אינו במסך, והתפקיד הישן אינו משנה דבר.
@@ -347,7 +347,7 @@ test(supplier+': nothing-arrived records every paper line as a full shortage, on
  normal.run("receiptQuantityReview.rows.forEach(x=>{x.kind='shortage';x.difference=String(x.paperQty)})");
  assert.equal(normal.run('commitReceiptQuantityReview()'),true);closeNormal(normal);
  const r=await scanned(plainData(),[{productId:'milk',name:'מוצר ראשון',barcode:'7290000000008',qty:4}]);
- assert.match(r.run('receiptQuantityButtonsHtml()'),/data-role="rc-quantity-none"[^>]*>לא הגיע כלום — הכל חסר/);
+ assert.match(r.run('receiptQuantityButtonsHtml()'),/data-role="rc-quantity-none"[^>]*>לא הגיע כלום/);
  r.run('showConfirm=(...args)=>{globalThis.pendingChoice=args}');
  r.click('rc-quantity-none');
  assert.equal(r.run('receiptQuantityReview'),null,'nothing before the confirmation');
@@ -370,7 +370,7 @@ if(supplier==='berman')test('berman: nothing-arrived is offered for a receiving 
  const requests=r.requests.length;
  r.run('startReceiptQuantityReview("none")');
  assert.equal(r.run('receiptQuantityReview'),null,'nothing before the confirmation');
- assert.match(r.run('pendingChoice[1]'),/לא הגיע כלום מכל 2 התעודות בקליטה/);
+ assert.match(r.run('pendingChoice[1]'),/^בכל 2 התעודות \(MANUAL-QTY, MANUAL-QTY\): הכל יירשם כחוסר\.$/);
  r.run('showConfirm=(a,b,c,fn)=>fn();pendingChoice[3]()');closeNormal(r);
  assert.deepEqual(json(r,'receiptList.map(l=>[l.productId,l.qty])'),[['milk',0],['coffee',0]],'every line of both papers is a full shortage');
  assert.equal(r.requests.length,requests,'no paid read');

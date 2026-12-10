@@ -39,7 +39,7 @@ test('אחרי צילום: "צלם עוד נייר" ו"זה כל הניירות"
   assert.ok(has(html, 'paper-photo-more'), '"צלם עוד נייר"');
   assert.ok(has(html, 'paper-all-in'), '"זה כל הניירות"');
   assert.match(html, /צלם עוד נייר[\s\S]*זה כל הניירות/);
-  assert.match(html, /צלם את כל הניירות שקיבלת/);
+  assert.match(html, /צלם כל נייר בצילום משלו<\/b>, גם את הסיכום שבסוף\./);
   for (const role of ['paper-count-now', 'paper-quantity-all', 'paper-quantity-differences', 'paper-none-arrived']) assert.ok(!has(html, role), 'עוד לא: ' + role);
   // "זה כל הניירות"
   r.click('paper-all-in');
@@ -48,7 +48,8 @@ test('אחרי צילום: "צלם עוד נייר" ו"זה כל הניירות"
   const at = role => html.indexOf('data-role="' + role + '"');
   assert.ok(at('paper-count-now') >= 0, '"לספירה"');
   assert.ok(at('paper-quantity-all') > at('paper-count-now') && at('paper-quantity-differences') > at('paper-quantity-all') && at('paper-none-arrived') > at('paper-quantity-differences'), 'שלוש הבחירות, מתחת ל"לספירה"');
-  assert.match(html, /בדקת ידנית את הכמויות מול התעודה\?[\s\S]*כל הכמויות תואמות[\s\S]*יש חוסרים או עודפים[\s\S]*לא הגיע כלום — הכל חסר/);
+  assert.match(html, /data-quantity-first[\s\S]*הכל הגיע כמו בתעודה[\s\S]*יש חוסרים או עודפים[\s\S]*לא הגיע כלום/);
+  assert.doesNotMatch(html, /בדקת ידנית את הכמויות מול התעודה\?/, 'v196: בלי שאלה מעל הכפתורים');
   assert.ok(at('paper-none-arrived') < html.indexOf('id="paperIntakeList"'), 'מעל כרטיסי הניירות');
   assert.equal(r.requests.length, 1, 'בלי קריאה נוספת');
 });
@@ -69,11 +70,11 @@ test('עוד נייר אחרי "זה כל הניירות" — שוב מצלמי�
   assert.ok(has(html, 'paper-none-arrived'));
   r.click('paper-none-arrived');
   assert.equal(r.run('currentView'), 'receiving');
-  assert.match(r.run('testConfirms[testConfirms.length - 1].message'), /לא הגיע כלום מכל 2 התעודות בקליטה/);
+  assert.match(r.run('testConfirms[testConfirms.length - 1].message'), /^בכל 2 התעודות \(77001234, 77001299\): הכל יירשם כחוסר\.$/);
   assert.equal(r.requests.length, 2, 'כל נייר נקרא פעם אחת');
 });
 
-test('"כל הכמויות תואמות" ממסך הניירות — לקליטה, וסיכום עם הכמויות שבנייר; בלי "שמור" שום דבר לא נשמר', async () => {
+test('"הכל הגיע כמו בתעודה" ממסך הניירות — לקליטה, וסיכום עם הכמויות שבנייר; בלי "שמור" שום דבר לא נשמר', async () => {
   const r = app(delivery('77001234'));
   await readPapers(r);
   r.click('paper-all-in');
