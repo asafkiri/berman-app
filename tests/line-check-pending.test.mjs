@@ -344,7 +344,7 @@ test('5. מספר שהקריאה סימנה לבדיקה: המצלמה לא נק
   assert.match(u.node('app').innerHTML, /data-paper-gate/); assert.match(screen(u), /צריך רק לזהות מוצר אחד — ואז ממשיכים לקלוט/);
   assert.equal(hidden(u), true); assert.equal(pendingNow(u), true, 'הבדיקה מחכה'); assert.deepEqual(counted(u), [['code_101', 12]]);
   assert.match(u.toasts[u.toasts.length - 1], /קודם מזהים את המוצר שכאן — ואז ממשיכים לקלוט/);
-  assert.equal(u.run(`receiptGatePickProduct(0, 4, 'code_2387', receiptGateRowToken(receiptPaperGate().rows[0]))`), true);
+  assert.equal(u.run(`(function(){ openReceiptGatePicker(0, 4, receiptGateRowToken(receiptPaperGate().rows[0])); receiptGatePickState.chosen = 'code_2387'; return receiptGatePickConfirm(); })()`), true);
   assert.ok(lineListArrives(u) >= 1);
   assert.equal(listUp(u), true); assert.equal(hidden(u), false, 'הרשימה עלתה לבד');
   assert.deepEqual(marks(u), ['ok,,,,']);

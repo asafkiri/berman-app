@@ -7,13 +7,14 @@
 // מה שנבדק:
 // 1. "בדוק שורה-שורה" (וגם הכפתור הכחול שבתחתית): נשארים במסך הקליטה, עם כרטיס אחד במילים של בעל העסק — בלי מסך ההשוואה ובלי "חסר".
 // 2. שלוש הבחירות האחרות ("הכל תואם", "חוסרים ועודפים", "לא הגיע כלום"), גם ממסך הניירות: אותו דבר — בלי שאלה ובלי שמירה.
-// 3. "זה המוצר" על הצעה מהמאגר: השורה משויכת (לשורה הזאת, בקליטה הזאת; המאגר לא משתנה), ארבע הבחירות חוזרות, הבחירה שורדת רענון.
+// 3. בחירה מהמאגר ("חפש במאגר"): השורה משויכת (לשורה הזאת, בקליטה הזאת; המאגר לא משתנה), ארבע הבחירות חוזרות, הבחירה שורדת רענון.
 // 4. סורקים בזמן שהתעודה נקראת: אימות הקריאה, אחריו הכרטיס (החלון נסגר, מה שנסרק נשמר), ואחרי הזיהוי הרשימה עולה לבד עם מה שנסרק.
-// 5. "בחר מוצר מהמאגר": חיפוש לפי שם, קוד פריט או ברקוד; "זה המוצר שמופיע בשורה?"; אזהרה על מוצר שכבר בתעודה; "כן, שייך לשורה".
+// 5. "חפש במאגר": חיפוש לפי שם, קוד פריט או ברקוד; "זה המוצר שמופיע בשורה?"; אזהרה על מוצר שכבר בתעודה; "כן, שייך לשורה".
 // 6. "בטל את הבחירה" מחזיר את השורה בדיוק כמו שהייתה; לחיצה על כרטיס שהתיישן (השורה השתנתה) אינה משייכת.
-// 7. "מוצר חדש — הוסף למאגר": הכרטיס הרגיל עם מה שמודפס בשורה; אחרי השמירה המוצר משויך לשורה; סגירה בלי לשמור — כלום לא משתנה.
+// 7. "מוצר חדש": הכרטיס הרגיל עם מה שמודפס בשורה; אחרי השמירה המוצר משויך לשורה; סגירה בלי לשמור — כלום לא משתנה.
 // 8. מוצר בלי ברקוד במאגר נבחר כמו כל מוצר; "בדוק שורה-שורה" שנעצר בכרטיס — הרשימה עולה לבד אחרי הזיהוי.
-// 9. שני מוצרים שלא זוהו: "N מוצרים", אחד אחד; ההצעות: קוד פריט דומה, מחירון; מוצר שכבר בתעודה אינו מוצע.
+// 9. שני מוצרים שלא זוהו: "N מוצרים", אחד אחד.
+// v197: בכרטיס רק מה שבשורה — "מוצר לא מזוהה", הקוד, הכמות והמחירון. בלי הצעות ובלי השם שנקרא.
 // 10. מה שהכרטיס לא יכול לפתור נשאר כמו עד היום: אימות קריאה שממתין — הכרטיס שלו; קליטה שנספרת במסך הסריקה — מסך ההשוואה.
 // 11. עד השמירה: הקליטה נשמרת עם המוצר שנבחר, והבחירה נרשמת כהחלטה של העובד (manual_catalog_pick); בחירה שהמוצר שלה נמחק — חוזרת לזיהוי.
 // 12. הגרסה.
@@ -89,6 +90,11 @@ const pickerType = (r, value) => r.events.get('new-div:input')({ target: { id: '
 const pickerBody = r => strip(r.node('gatePickBody').innerHTML);
 const pickerResults = r => r.node('gatePickResults').innerHTML;
 const pickIds = html => [...html.matchAll(/data-pick-id="([^"]+)"/g)].map(m => m[1]);
+// "חפש במאגר" בשורה, בוחרים מוצר, "כן, שייך לשורה"
+const pickVia = (r, rowIndex, productId) => {
+  press(r, { role: 'gate-pick-search', ...buttons(r, 'gate-pick-search').find(b => b.row === String(rowIndex)) });
+  pickerClick(r, '[data-pick-id]', { pickId: productId }); pickerClick(r, '[data-pick-confirm]');
+};
 // מהבדיקה ועד השמירה, כמו בטלפון (line-check-pending): מסך ההבדלים (אם יש) → "קלוט" → הסיכום → "אשר וקלוט"
 async function saveAfterCheck(r) {
   if (r.run(`testConfirms.length > 0 && testConfirms[testConfirms.length - 1].title === 'פער בספירת הפריטים'`)) r.run('testConfirms.pop().cb()');
@@ -112,10 +118,12 @@ test('1. מוצר שאינו במאגר: "בדוק שורה-שורה" משאיר
   const text = screen(r);
   assert.match(text, /תעודת המשלוח נקראה · 5 שורות · 30 יח׳/);
   assert.match(text, /צריך רק לזהות מוצר אחד — ואז ממשיכים לקלוט/);
-  assert.match(text, /המוצר הזה לא זוהה במאגר\. בחר איזה מוצר זה, ואז בחר איך לבדוק\./);
+  assert.match(text, /המוצר הזה לא זוהה\. חפש אותו במאגר או פתח מוצר חדש, ואז בחר איך לבדוק\./);
   assert.match(text, /שום דבר לא חסר — עוד לא נספר כלום\./);
-  assert.match(text, /כך מודפס בתעודה · עמוד 1 · שורה 5 לחם חדש שאינו במאגר קוד פריט 9999 · 3 יח׳ בתעודה · מחירון ₪14\.20/);
-  assert.deepEqual(roles(r).filter(x => /^gate-/.test(x)), ['gate-pick-product', 'gate-pick-search', 'gate-pick-new']);
+  assert.match(text, /מוצר לא מזוהה עמוד 1 · שורה 5 קוד בשורה 9999 3 יח׳ · מחירון ₪14\.20 חפש במאגר מוצר חדש/);
+  assert.match(r.node('app').innerHTML, /data-row-code dir="ltr"[^>]*>9999</);
+  assert.doesNotMatch(text, /לחם חדש שאינו במאגר|אולי|פיתות עננים/, 'בלי השם שנקרא ובלי הצעות');
+  assert.deepEqual(roles(r).filter(x => /^gate-/.test(x)), ['gate-pick-search', 'gate-pick-new']);
   assert.doesNotMatch(text, /חסר ב|חוסר|לא נסרק|עודף/, 'שום מילה על חוסר במסך');
   // "בדוק שורה-שורה" — מהכפתור הכחול שבתחתית (הבחירות עצמן אינן על המסך): נשארים כאן, ואומרים מה צריך
   let said = r.toasts.length;
@@ -154,15 +162,11 @@ test('2. שלוש הבחירות האחרות — גם ממסך הניירות: 
   assert.equal(r.run('testConfirms.length'), 0); assert.equal(r.writes.filter(w => w.path && w.path.includes('receipts')).length, 0, 'שום דבר לא נשמר');
 });
 
-test('3. "זה המוצר" על הצעה: השורה משויכת — לשורה הזאת, בקליטה הזאת — ארבע הבחירות חוזרות, והבחירה שורדת רענון', async () => {
+test('3. בחירה מהמאגר: השורה משויכת — לשורה הזאת, בקליטה הזאת — ארבע הבחירות חוזרות, והבחירה שורדת רענון', async () => {
   const storage = new Map();
   const r = await arrived(unknown(), { storage });
   const before = row(r), catalog = json(r, 'products');
-  // ההצעה: המוצר היחיד במאגר שהמחירון שלו הוא המחירון שמודפס בשורה
-  const offers = buttons(r, 'gate-pick-product');
-  assert.deepEqual(offers.map(o => [o.doc, o.row, o.product]), [['0', '4', 'code_2387']]);
-  assert.match(screen(r), /אולי זה המוצר: פיתות עננים 8 אותו מחירון כמו בשורה קוד 2387 · מחירון ₪14\.20 זה המוצר זה מוצר אחר — בחר מהמאגר מוצר חדש — הוסף למאגר/);
-  press(r, { role: 'gate-pick-product', ...offers[0] });
+  pickVia(r, 4, 'code_2387');
   assert.equal(lastToast(r), '"פיתות עננים 8" שויך לשורה. עכשיו בחר איך לבדוק.');
   const after = row(r);
   assert.equal(after.barcodeMatchMethod, 'user_catalog_pick'); assert.equal(after.__tnuvaProductId, 'code_2387');
@@ -172,7 +176,7 @@ test('3. "זה המוצר" על הצעה: השורה משויכת — לשורה
   // הכרטיס ירד, ארבע הבחירות חזרו, ומה שזוהה ביד מופיע מתחתיהן עם "בטל את הבחירה"
   assert.equal(gate(r), null); assert.doesNotMatch(r.node('app').innerHTML, /data-paper-gate/);
   assert.deepEqual(roles(r).filter(x => /^rc-quantity-|^gate-/.test(x)), ['rc-quantity-lines', 'rc-quantity-all', 'rc-quantity-differences', 'rc-quantity-none', 'gate-pick-undo']);
-  assert.match(screen(r), /מוצר אחד שזיהית מהמאגר פיתות עננים 8 בתעודה: לחם חדש שאינו במאגר · עמוד 1 · שורה 5 · קוד פריט 9999 בטל את הבחירה/);
+  assert.match(screen(r), /מוצר אחד שזיהית מהמאגר פיתות עננים 8 עמוד 1 · שורה 5 · קוד פריט 9999 בטל את הבחירה/);
   assert.equal(r.run('!!receiptLineCheckDocs()'), true, 'עכשיו יש רשימה');
   assert.deepEqual(json(r, `receiptLineCheckDocs().docs[0].lines.map(l => [l.productId, l.paperQty])`), [['code_101', 12], ['code_1231', 6], ['code_238', 4], ['code_2381', 5], ['code_2387', 3]]);
   assert.equal(json(r, `(function(){ const prev = reconcileData; reconcileData = []; try { return aiEvaluateInvoiceScan(aiScanResponse).allRowsMapped; } finally { reconcileData = prev; } })()`), true);
@@ -219,10 +223,8 @@ test('4. סורקים בזמן שהתעודה נקראת: אימות הקריא�
   let said = r.toasts.length;
   r.run('renderReceiving()'); lineListArrives(r);
   assert.equal(r.toasts.length, said); assert.equal(hidden(r), true);
-  // "זה המוצר" — הרשימה עולה לבד, ומה שנסרק מסומן
-  const offer = buttons(r, 'gate-pick-product').find(o => o.product === 'code_2387');
-  assert.ok(offer, 'ההצעה לפי המחירון');
-  press(r, { role: 'gate-pick-product', ...offer });
+  // בחירה מהמאגר — הרשימה עולה לבד, ומה שנסרק מסומן
+  pickVia(r, 4, 'code_2387');
   assert.equal(lastToast(r), '"פיתות עננים 8" שויך לשורה — הבדיקה שורה-שורה נפתחת.');
   assert.ok(lineListArrives(r) >= 1);
   assert.equal(listUp(r), true); assert.equal(hidden(r), false, 'הרשימה מול העיניים');
@@ -233,16 +235,15 @@ test('4. סורקים בזמן שהתעודה נקראת: אימות הקריא�
   assert.deepEqual(readyBuzzes(r).length, 3);
 });
 
-test('5. "בחר מוצר מהמאגר": חיפוש לפי שם, קוד פריט או ברקוד; "זה המוצר שמופיע בשורה?"; אזהרה על מוצר שכבר בתעודה', async () => {
+test('5. "חפש במאגר": חיפוש לפי שם, קוד פריט או ברקוד; "זה המוצר שמופיע בשורה?"; אזהרה על מוצר שכבר בתעודה', async () => {
   const r = await arrived();
   const search = buttons(r, 'gate-pick-search')[0];
-  assert.equal(strip(r.node('app').innerHTML.match(/<button[^>]*data-role="gate-pick-search"[^>]*>([\s\S]*?)<\/button>/)[1]), 'זה מוצר אחר — בחר מהמאגר');
+  assert.equal(strip(r.node('app').innerHTML.match(/<button[^>]*data-role="gate-pick-search"[^>]*>([\s\S]*?)<\/button>/)[1]), 'חפש במאגר');
   press(r, { role: 'gate-pick-search', ...search });
   assert.equal(r.run('!!receiptGatePickState'), true, 'החלון נפתח');
   assert.match(r.node('new-div').innerHTML, /בחירת מוצר מהמאגר/);
-  // בראש החלון — מה שמודפס בשורה; בלי חיפוש — ההצעות
-  assert.match(pickerBody(r), /^כך מודפס בתעודה · עמוד 1 · שורה 5 לחם חדש שאינו במאגר קוד פריט 9999 · 3 יח׳ בתעודה · מחירון ₪14\.20/);
-  assert.match(pickerBody(r), /אולי זה המוצר: פיתות עננים 8 אותו מחירון כמו בשורה קוד 2387 · מחירון ₪14\.20 לא זה\? הקלד למעלה חלק מהשם שמודפס בשורה, או את קוד הפריט\./);
+  // בראש החלון — מה שבשורה, בלי השם שנקרא; בלי חיפוש — בלי הצעות
+  assert.equal(pickerBody(r), 'מוצר לא מזוהה · עמוד 1 · שורה 5 קוד פריט 9999 · 3 יח׳ בתעודה · מחירון ₪14.20 הקלד קוד פריט, ברקוד או חלק מהשם.');
   // חיפוש לפי שם, לפי קוד פריט ולפי ברקוד
   pickerType(r, 'כוסמין');
   assert.deepEqual(pickIds(pickerResults(r)).sort(), ['code_344', 'code_401', 'code_649']);
@@ -251,7 +252,7 @@ test('5. "בחר מוצר מהמאגר": חיפוש לפי שם, קוד פריט
   pickerType(r, '4033569');
   assert.deepEqual(pickIds(pickerResults(r)), ['code_3604']);
   pickerType(r, 'אין מוצר כזה');
-  assert.equal(strip(pickerResults(r)), 'לא נמצא מוצר כזה במאגר. מוצר חדש? סגור את החלון ולחץ "מוצר חדש — הוסף למאגר".');
+  assert.equal(strip(pickerResults(r)), 'לא נמצא מוצר כזה במאגר. מוצר חדש? סגור את החלון ולחץ "מוצר חדש".');
   // מוצר שכבר מופיע בתעודה — אחרון ברשימה, עם הערה; ובשלב האישור — אזהרה
   pickerType(r, 'פיתות');
   const found = pickIds(pickerResults(r));
@@ -279,8 +280,8 @@ test('5. "בחר מוצר מהמאגר": חיפוש לפי שם, קוד פריט
 
 test('6. "בטל את הבחירה" מחזיר את השורה בדיוק כמו שהייתה; כרטיס שהתיישן אינו משייך', async () => {
   const r = await arrived();
-  const before = row(r), offer = buttons(r, 'gate-pick-product')[0];
-  press(r, { role: 'gate-pick-product', ...offer });
+  const before = row(r);
+  pickVia(r, 4, 'code_2387');
   assert.equal(gate(r), null);
   press(r, { role: 'gate-pick-undo', ...buttons(r, 'gate-pick-undo')[0] });
   assert.deepEqual(row(r), before, 'בדיוק כמו לפני הבחירה');
@@ -294,19 +295,18 @@ test('6. "בטל את הבחירה" מחזיר את השורה בדיוק כמו
   press(r, { role: 'gate-pick-undo', ...buttons(r, 'gate-pick-undo')[0] });
   assert.deepEqual(row(r), before);
   // כרטיס שהתיישן: הכמות בשורה השתנתה מאז שהכפתור צויר — הלחיצה אינה משייכת, והמסך מצויר מחדש
-  const stale = buttons(r, 'gate-pick-product')[0];
+  const stale = buttons(r, 'gate-pick-search')[0];
   r.run(`aiScanResponse.scan.documents[0].rows[4].description = 'שם אחר'`);
-  press(r, { role: 'gate-pick-product', ...stale });
+  press(r, { role: 'gate-pick-search', ...stale });
   assert.equal(lastToast(r), 'התעודה או המוצר השתנו. בחר שוב מהכרטיס.');
-  assert.equal(row(r).barcodeMatchMethod, null); assert.match(screen(r), /כך מודפס בתעודה · עמוד 1 · שורה 5 שם אחר/);
-  // מוצר שאינו במאגר, ושורה שאינה ממתינה לזיהוי
-  press(r, { role: 'gate-pick-product', ...buttons(r, 'gate-pick-product')[0], product: 'no-such-product' });
-  assert.equal(lastToast(r), 'התעודה או המוצר השתנו. בחר שוב מהכרטיס.'); assert.equal(row(r).barcodeMatchMethod, null);
-  press(r, { role: 'gate-pick-product', ...buttons(r, 'gate-pick-product')[0], row: '0' });
+  assert.equal(r.run('!!receiptGatePickState'), false); assert.equal(row(r).barcodeMatchMethod, null); assert.match(screen(r), /מוצר לא מזוהה עמוד 1 · שורה 5 קוד בשורה 9999 3 יח׳/); assert.doesNotMatch(screen(r), /שם אחר/);
+  // שורה שאינה ממתינה לזיהוי
+  press(r, { role: 'gate-pick-search', ...buttons(r, 'gate-pick-search')[0], row: '0' });
+  assert.equal(lastToast(r), 'התעודה או המוצר השתנו. בחר שוב מהכרטיס.');
   assert.equal(row(r, 0).barcodeMatchMethod, 'tnuva_code_exact', 'שורה שזוהתה לפי הקוד אינה משתנה');
 });
 
-test('7. "מוצר חדש — הוסף למאגר": הכרטיס הרגיל עם מה שמודפס בשורה; אחרי השמירה המוצר משויך לשורה; סגירה בלי לשמור — כלום', async () => {
+test('7. "מוצר חדש": הכרטיס הרגיל עם מה שמודפס בשורה; אחרי השמירה המוצר משויך לשורה; סגירה בלי לשמור — כלום', async () => {
   const r = await arrived();
   r.run(`pricingCats = [{ id: 'c1', name: 'לחם', pct: 30 }]; pricingCatsLoaded = true;`);
   for (const id of ['prod_barcode', 'prod_code', 'prod_name', 'prod_price', 'prod_invoicePrice']) r.node(id).setCustomValidity = () => {};
@@ -360,31 +360,30 @@ test('8. מוצר בלי ברקוד במאגר נבחר כמו כל מוצר; "�
   assert.deepEqual(readyBuzzes(r), [[60, 40, 60]]);
 });
 
-test('9. שני מוצרים שלא זוהו: "2 מוצרים", אחד אחד; ההצעות — קוד פריט דומה ומחירון; מוצר שכבר בתעודה אינו מוצע', async () => {
+test('9. שני מוצרים שלא זוהו: "2 מוצרים", אחד אחד; בלי הצעות ובלי השם שנקרא', async () => {
   // שורה 3 (ברמן אסלי 5 פיתות, 238) נקראה 239: קוד שאינו במאגר, וסוטה בספרה אחת משלושה מוצרים (238, 339 ו-233) — אין תיקון
-  // אוטומטי, יש שלוש הצעות. השם שנקרא ("פיתות פרימיום") מתאים רק למוצר שכבר מזוהה בשורה 4 של אותה תעודה — והוא אינו מוצע.
+  // אוטומטי. v197: גם אין הצעות — רק הקוד שבשורה.
   const paper = unknown(rows => { rows[2] = { ...rows[2], itemCode: '239', barcode: '', description: 'פיתות פרימיום', unitPriceExVat: 9.99 }; });
   const r = await arrived(paper);
   assert.deepEqual(gate(r).map(g => [g.line, g.code]), [[3, '239'], [5, '9999']]);
   const text = screen(r);
   assert.match(text, /צריך רק לזהות 2 מוצרים — ואז ממשיכים לקלוט/);
-  assert.match(text, /המוצרים האלה לא זוהו במאגר\. בחר, אחד אחד, איזה מוצר זה,/);
-  const offers = buttons(r, 'gate-pick-product');
-  assert.deepEqual(offers.filter(o => o.row === '2').map(o => o.product), ['code_238', 'code_339', 'code_233'], 'הקודים שסוטים בספרה אחת — בלי 2381, שכבר בתעודה');
-  assert.match(text, /כך מודפס בתעודה · עמוד 1 · שורה 3 פיתות פרימיום קוד פריט 239 · 4 יח׳ בתעודה · מחירון ₪9\.99 אולי אחד מאלה: ברמן אסלי 5 פיתות קוד פריט דומה קוד 238 · מחירון ₪7\.95 זה המוצר ברמן אקטיב קוד פריט דומה קוד 339 · מחירון ₪17\.21 זה המוצר זוג לחמניות אצבע בש' קוד פריט דומה קוד 233 · מחירון ₪4\.10 זה המוצר/);
-  assert.deepEqual(offers.filter(o => o.row === '4').map(o => o.product), ['code_2387']);
+  assert.match(text, /המוצרים האלה לא זוהו\. חפש כל אחד במאגר או פתח מוצר חדש,/);
+  assert.match(text, /מוצר לא מזוהה עמוד 1 · שורה 3 קוד בשורה 239 4 יח׳ · מחירון ₪9\.99 חפש במאגר מוצר חדש מוצר לא מזוהה עמוד 1 · שורה 5 קוד בשורה 9999 3 יח׳ · מחירון ₪14\.20 חפש במאגר מוצר חדש/);
+  assert.doesNotMatch(text, /אולי|פיתות פרימיום|לחם חדש שאינו במאגר|ברמן אסלי/, 'בלי הצעות ובלי השם שנקרא');
+  assert.deepEqual(buttons(r, 'gate-pick-search').map(b => b.row), ['2', '4']);
   // בחיפוש המוצר שכבר בתעודה מופיע — עם ההערה
   press(r, { role: 'gate-pick-search', ...buttons(r, 'gate-pick-search')[0] });
   pickerType(r, 'פרימיום');
   assert.match(strip(pickerResults(r)), /^פיתות פרימיום 10 קוד 2381 · מחירון ₪12\.80 כבר מופיע בתעודה · עמוד 1 · שורה 4$/);
   pickerClick(r, '[data-pick-close]');
   // מזהים את הראשון: נשאר עוד אחד, והכרטיס נשאר
-  press(r, { role: 'gate-pick-product', ...offers.find(o => o.row === '2' && o.product === 'code_238') });
+  pickVia(r, 2, 'code_238');
   assert.equal(lastToast(r), '"ברמן אסלי 5 פיתות" שויך לשורה. נשאר לזהות עוד מוצר אחד.');
   assert.deepEqual(gate(r).map(g => g.line), [5]); assert.match(screen(r), /צריך רק לזהות מוצר אחד — ואז ממשיכים לקלוט/);
-  assert.match(screen(r), /מוצר אחד שזיהית מהמאגר ברמן אסלי 5 פיתות בתעודה: פיתות פרימיום · עמוד 1 · שורה 3 · קוד פריט 239 בטל את הבחירה/, 'מה שכבר זוהה — בתוך הכרטיס');
-  assert.deepEqual(buttons(r, 'gate-pick-product').map(o => [o.row, o.product]), [['4', 'code_2387']]);
-  press(r, { role: 'gate-pick-product', ...buttons(r, 'gate-pick-product')[0] });
+  assert.match(screen(r), /מוצר אחד שזיהית מהמאגר ברמן אסלי 5 פיתות עמוד 1 · שורה 3 · קוד פריט 239 בטל את הבחירה/, 'מה שכבר זוהה — בתוך הכרטיס');
+  assert.deepEqual(buttons(r, 'gate-pick-search').map(b => b.row), ['4']);
+  pickVia(r, 4, 'code_2387');
   assert.equal(gate(r), null); assert.equal(r.run('!!receiptLineCheckDocs()'), true);
   assert.match(screen(r), /2 מוצרים שזיהית מהמאגר/);
   assert.deepEqual(json(r, `receiptLineCheckDocs().docs[0].lines.map(l => [l.productId, l.paperQty])`), [['code_101', 12], ['code_1231', 6], ['code_238', 4], ['code_2381', 5], ['code_2387', 3]]);
@@ -417,7 +416,7 @@ test('10. מה שהכרטיס לא יכול לפתור נשאר כמו עד הי
 
 test('11. עד השמירה: הקליטה נשמרת עם המוצר שנבחר, והבחירה נרשמת כהחלטה של העובד; מוצר שנמחק מהמאגר — השורה חוזרת לזיהוי', async () => {
   const r = await arrived();
-  press(r, { role: 'gate-pick-product', ...buttons(r, 'gate-pick-product')[0] });
+  pickVia(r, 4, 'code_2387');
   r.click('rc-quantity-lines');
   assert.equal(listUp(r), true);
   click(r, { lineMark: '0:4:qty' }); type(r, { lineGot: '0:4' }, '2'); // מהמוצר שזוהה הגיעו 2 מתוך 3
