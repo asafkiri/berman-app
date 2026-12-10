@@ -237,7 +237,7 @@ head('[8] מקצה לקצה — בדיקה ידנית → "הכל זוכה במ�
   ok('בתעודה בלי כמויות זיכוי ישנות — השורות כלל אינן נכתבות', !('items' in write.data));
   for (let i = 0; i < 10; i++) await new Promise(res => setImmediate(res));
   ok('חזרה להיסטוריה', rt.run('currentView') === 'receiptsHistory');
-  ok('הכרטיס הפך ירוק', rt.run('renderReceiptsHistory(); document.getElementById("app").innerHTML').indexOf('<i class="fa-solid fa-circle-check"></i> אומתה') > -1);
+  ok('הכרטיס הפך ירוק', rt.run('renderReceiptsHistory(); document.getElementById("app").innerHTML').indexOf('<i class="fa-solid fa-circle-check"></i> זוכתה') > -1);
   ok('ואין יותר פער פתוח', rt.run('JSON.stringify(returnsDiscrepancyInfo(returns[0]).open)') === 'false');
 }
 

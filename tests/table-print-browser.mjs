@@ -188,7 +188,7 @@ try {
   await page.fill('#rcFrom', '2026-01-01'); await page.fill('#rcTo', '2026-01-31');
   await page.locator('#app button[data-role="rc-calc"]').click();
   await page.locator('#rcRangeResult').waitFor();
-  assert.match(await a.text(page.locator('#rcRangeResult > div').first()), /^0 תעודות קליטה · 0 תעודות החזרה · 0 מוצרים$/);
+  assert.match(await a.text(page.locator('#rcRangeResult > div').first()), /^0 קליטות · 0 חזרות · 0 מוצרים$/);
   assert.equal(await button.count(), 0, 'חודש בלי תנועה — בלי כפתור');
   await a.calcRange('2026-09-01', '2026-09-30');
   const m = await page.evaluate(() => window.t.matrix());

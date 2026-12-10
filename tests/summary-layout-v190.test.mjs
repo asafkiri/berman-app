@@ -70,11 +70,11 @@ test('מתחת ל"תמונה להדפסה" — "סגור את ספטמבר 2026 
   assert.match(card, /סגור את החודש — המאזן ימשיך מ-1\.10\.2026, והחודש הזה כבר לא יופיע בו\./);
   assert.match(card, /<button data-role="rc-month-close" data-day="2026-09-30" class="[^"]*"><i class="fa-solid fa-lock"><\/i> סגור את ספטמבר 2026 מול החשבונית<\/button><\/div>$/);
   // ומיד אחרי הכרטיס — שורת הספירה (עד 189 היא באה מיד אחרי הכפתור)
-  assert.ok(h.slice(end + card.length).startsWith('<div class="text-[11px] font-bold text-slate-500 mb-2">24 תעודות קליטה · 11 תעודות החזרה · 25 מוצרים</div>'));
+  assert.ok(h.slice(end + card.length).startsWith('<div class="text-[11px] font-bold text-slate-500 mb-2">24 קליטות · 11 חזרות · 25 מוצרים</div>'));
   // פעם אחת בלבד — כבר לא גם בתחתית
   assert.equal(count(h, 'data-role="rc-month-close"'), 1);
   assert.equal(count(h, 'השווית את ספטמבר 2026 לחשבונית?'), 1);
-  const order = ['data-role="mtx-print"', 'data-role="rc-month-close"', '24 תעודות קליטה', 'צפוי בחשבונית ברמן', 'איך הגענו לסכום?', FULL, '<table'].map(x => h.indexOf(x));
+  const order = ['data-role="mtx-print"', 'data-role="rc-month-close"', '24 קליטות', '<i class="fa-solid fa-hand-holding-dollar"></i> לתשלום', 'איך הגענו לסכום?', FULL, '<table'].map(x => h.indexOf(x));
   assert.ok(order.every(i => i >= 0) && order.every((x, i) => !i || order[i - 1] < x), 'הסדר: ' + order);
   // התוצאה נגמרת בטבלה המלאה, לא בכרטיס הסגירה
   assert.ok(h.endsWith('</table></div></div></details></div>'), h.slice(-80));
@@ -97,7 +97,7 @@ test('חודש שנסגר: הכרטיס הירוק "נסגר מול החשבונ
   assert.ok(h.slice(end).startsWith('<div class="mb-3 bg-emerald-50 border-2 border-emerald-200 rounded-xl p-3 text-emerald-900"><div class="font-black text-sm"><i class="fa-solid fa-lock"></i> ספטמבר 2026 נסגר מול החשבונית ✓</div>'), h.slice(end, end + 160));
   const card = cardAt(h, end);
   assert.match(card, /data-role="rc-month-reopen" data-day="2026-09-30"/);
-  assert.ok(h.slice(end + card.length).startsWith('<div class="text-[11px] font-bold text-slate-500 mb-2">24 תעודות קליטה'));
+  assert.ok(h.slice(end + card.length).startsWith('<div class="text-[11px] font-bold text-slate-500 mb-2">24 קליטות'));
   assert.equal(count(h, 'נסגר מול החשבונית ✓'), 1);
 });
 
@@ -116,7 +116,7 @@ test('בלי כרטיס סגירה (טווח חלקי, החודש הנוכחי) 
   // חודש בלי תנועה: אין כפתור הדפסה — ואם יש מה לסגור, הכרטיס הוא הראשון
   const jan = r.calc('2026-01-01', '2026-01-31');
   assert.ok(!jan.includes('mtx-print'));
-  assert.ok(jan.startsWith('<div class="text-[11px] font-bold text-slate-500 mb-2">0 תעודות קליטה') || jan.startsWith(CLOSE_CARD), jan.slice(0, 120));
+  assert.ok(jan.startsWith('<div class="text-[11px] font-bold text-slate-500 mb-2">0 קליטות') || jan.startsWith(CLOSE_CARD), jan.slice(0, 120));
 });
 
 test('נמחקו: "סה״כ החשבונית", "פירוט יומי" ו"פירוט לפי מוצר" (עם "אמץ")', () => {
@@ -144,7 +144,7 @@ test('נמחקו: "סה״כ החשבונית", "פירוט יומי" ו"פירו
   // הנוסח שהפנה אליהם
   assert.ok(!h.includes('בטבלה לפי מוצר') && !h.includes('לפי מוצר'));
   const card = r.run('receiptsRangeHtml()');
-  assert.match(card, /\(אספקות פחות החזרות, לפי המחיר שבתוקף בכל יום\) — להשוואה מול החשבונית</);
+  assert.match(card, />אספקות פחות החזרות, לפי המחיר של כל יום</);
   assert.ok(!card.includes('ומשווה לחשבונית'));
 });
 
@@ -155,7 +155,7 @@ test('נשאר מה שלא סומן: שורת המקרא, הערת המבצע, �
   const grid = r.run('rangeProductGridHtml(lastRangeData.matrix)');
   const part = r.run('rangeProductMatrixHtml(lastRangeData)');
   // החלק כולו: עטיפה פשוטה (בלי כרטיס, כותרת או הסבר), המקרא, הערת המבצע והטבלה המלאה
-  assert.ok(part.startsWith('<div class="mt-3">' + legend + '<div class="text-[11px] text-rose-700/80 font-bold mt-2 bg-rose-50 rounded-lg px-2 py-1.5"><i class="fa-solid fa-tag"></i> שורות מוצרי המבצע מוצגות במחיר המבצע, כמו בחשבונית — סה״כ ₪635.52 פחות ממחיר הלקוח'), part.slice(0, 300));
+  assert.ok(part.startsWith('<div class="mt-3">' + legend + '<div class="text-[11px] text-rose-700/80 font-bold mt-2 bg-rose-50 rounded-lg px-2 py-1.5"><i class="fa-solid fa-tag"></i> מבצעים: ₪635.52 פחות ממחיר הלקוח, כמו בחשבונית'), part.slice(0, 300));
   assert.ok(part.endsWith(grid + '</div>'));
   assert.equal(count(part, '<div class="pr-3">· '), 2, 'שתי שורות המבצע (1231, ברמן אקטיב)');
   assert.ok(h.includes(part), 'בתוצאה');
@@ -186,9 +186,9 @@ test('הטבלה המלאה: "חסר 2 יח׳ שטרם זוכה" בשורת הק
   const line = r.run(`rangeProductGridHtml({ days: [], list: [Object.assign(${swapRow}, { days: {}, list: 0, expectedQty: 0, credited: 0, unit: 5.03, amount: 0 })], dayAgg: {}, total: 0 })`);
   const code = /<div class="text-\[10px\] text-slate-400 font-black truncate max-w-\[10rem\]">(.*?)<\/div><\/th>/.exec(line)[1].replace(/<[^>]+>/g, '');
   assert.equal(code, '450 חסר 9 יח׳ שטרם זוכה 3 יח׳ זוכו במקום 99451 (אותו מחיר) 2 יח׳ זוכו במקום 99451 (אותו מחיר)');
-  // וההערות שהפנו ל"טבלה לפי מוצר" — מפנות לתמונה ולטבלה המלאה
-  assert.match(h, /1 תעודות פתוחות בטווח — חוסרים שטרם זוכו מסומנים בתמונה להדפסה ובטבלה המלאה<\/div>$/);
-  assert.match(h, /ההפרש \(₪17\.00\) הוא חוסרים שטרם זוכו, מסומנים בתמונה להדפסה ובטבלה המלאה/);
+  // וההערות שהפנו ל"טבלה לפי מוצר" — מפנות לתמונה להדפסה (v195: בפחות מילים)
+  assert.match(h, /תעודה אחת עם הפרש — מסומן בתמונה להדפסה<\/div>$/);
+  assert.match(h, /חוסר שמחכה לזיכוי: 2 יח׳ · ₪17\.00 — מסומן בתמונה להדפסה/);
   // ואוקטובר נסגר מכאן (היום 5.11) — הכרטיס מתחת ל"תמונה להדפסה"
   assert.ok(h.slice(printButtonEnd(h)).startsWith(CLOSE_CARD + 'אוקטובר 2026 לחשבונית?'));
 });

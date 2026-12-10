@@ -101,7 +101,7 @@ test('save keeps the known credit shortage open in the unified history, on its c
   assert.equal(rt.run('returnsDiscrepancyInfo(returns[0]).owed'), undefined);
   assert.match(rt.node('app').innerHTML, /פתוח — חסר זיכוי/);
   assert.match(rt.node('app').innerHTML, /חסר זיכוי: לחם מקמח כוסמין E-FREE/);
-  assert.match(rt.node('app').innerHTML, /תעודת חזרה אחת עם פער פתוח בזיכוי/);
+  assert.match(rt.node('app').innerHTML, /חזרה אחת עם פער בזיכוי/);
   assert.match(rt.node('app').innerHTML, /חסר זיכוי על 1 יח׳ בתעודה אחת/);
   const card = rt.run('returnCardInReceipts(returns[0])');
   assert.match(card, /פתוח — חסר זיכוי/);

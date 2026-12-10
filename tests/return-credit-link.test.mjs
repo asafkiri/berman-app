@@ -339,7 +339,7 @@ test('approve is a transaction: it closes the fresh document, and refuses one th
   assert.equal(rt2.db.get('returns/p2').credited, false);
   assert.equal(rt2.db.get('returns/p2').items.length, 3, 'the other device’s line survives');
   assert.equal(rt2.run('cloudFailedWrites.length'), 0, 'a stale approve is not queued for blind replay');
-  assert.match(rt2.toasts.at(-1), /כבר אומתה או השתנתה/);
+  assert.match(rt2.toasts.at(-1), /כבר זוכתה או השתנתה/);
   // אישור שנכשל ברשת ונכנס לתור — ובינתיים נערך במכשיר אחר: הניסיון החוזר נדחה
   const rt3 = setup([{ ...pending, id: 'p3' }]);
   rt3.fail(true);

@@ -139,7 +139,7 @@ try{
     assert.equal(s.busy,false);assert.equal(s.source,'paper');assert.equal(s.pages,0);assert.equal(s.conflict,false);
     assert.deepEqual(s.notes.map(n=>[n.units,n.lines]),[[30,5]]);assert.equal(s.per[0].paperId,'paper_77001234');
     assert.equal(s.items.length,1,'הספירה של B נשמרה');
-    assert.match(await p.locator('#app').innerText(),/העוגנים נקראו מהתעודה/);
+    assert.match(await p.locator('#app').innerText(),/התעודה נקראה והסיכום תואם/);
   }
   assert.equal((await state(a)).requests,1);assert.equal((await state(b)).requests,0);
   await a.screenshot({path:'/tmp/berman-one-button-counting.png',fullPage:true});

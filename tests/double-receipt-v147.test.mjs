@@ -73,17 +73,17 @@ async function receivedOnce(opts = {}) {
   return { r, emit, id: cloudReceipts(r)[0].split('/').pop() };
 }
 
-test('1. אחרי "שמור", לפני שהמאזין מביא אותה: הקליטה בהיסטוריה, והתעודה לא "ממתינה לקליטה"', async () => {
+test('1. אחרי "שמור", לפני שהמאזין מביא אותה: הקליטה בהיסטוריה, והתעודה לא "מחכה לקליטה"', async () => {
   const { r, id } = await receivedOnce();
   assert.equal(r.run('currentView'), 'receiptsHistory', 'אחרי השמירה — להיסטוריה');
   assert.deepEqual(json(r, 'receipts.map(x => x.id)'), [id], 'הקליטה ברשימה, בלי לחכות למאזין');
   assert.equal(r.run(`currentLedger().states['${PID}']`), 'in-receipt');
   assert.equal(r.run(`fullLedger().states['${PID}']`), 'in-receipt');
-  assert.ok(!json(r, 'paperHistoryList().map(p => p.id)').includes(PID), 'אין לתעודה כרטיס "ממתינה לקליטה"');
+  assert.ok(!json(r, 'paperHistoryList().map(p => p.id)').includes(PID), 'אין לתעודה כרטיס "מחכה לקליטה"');
   assert.equal(r.run('receivingAwaitingDeliveryPapers().length'), 0, 'אין "צרף" במסך הקליטה');
   r.run('renderReceiptsHistory()');
   const html = r.node('app').innerHTML;
-  assert.doesNotMatch(html, /ממתינה לקליטה/);
+  assert.doesNotMatch(html, /מחכה לקליטה/);
   assert.doesNotMatch(html, /data-role="ledger-start-receiving"/);
   // מסך הניירות: הכרטיס של התעודה אומר שנקלטה — בלי "לקליטה"
   const view = json(r, `paperJoinView(null, paperFind('${PID}').paper)`);
@@ -191,7 +191,7 @@ test('5. טלפון שלא יודע על הקליטה: השמירה השנייה
   assert.equal(cloudPaper(r).receivedIn, id, 'הסימון לא זז');
 });
 
-test('5ב. התשובה של השמירה אבדה, ו"נסה שוב" מאשר אותה — הקליטה ברשימה מיד, והתעודה לא "ממתינה לקליטה"', async () => {
+test('5ב. התשובה של השמירה אבדה, ו"נסה שוב" מאשר אותה — הקליטה ברשימה מיד, והתעודה לא "מחכה לקליטה"', async () => {
   let noServerRead = false;
   const r = app(delivery(NUM), { globals: { getDocFromServer: async (...args) => {
     if (noServerRead) throw Object.assign(new Error('offline'), { code: 'unavailable' });

@@ -58,7 +58,7 @@ test('עם 141 ו-142: כרטיסי נייר, וסטטוס הקליטות והה
   assert.match(strip(c141), /נספר במאזן[\s\S]*עודף לחמניות 10 בשקית ×2 בקליטה מ-4\.10 · תיקון של ברמן: לחם אחיד ברמן ×13 \(התקזז\)[\s\S]*חויבו 15 יח׳ · 2 שורות/);
   assert.doesNotMatch(strip(c141), /שאלה במאזן|בלי עודף מתאים/);
   // הקליטות
-  assert.match(strip(r.card(html, /תעודת קליטה.*4\.10\.2026/)), /אומתה — ניירות 95141, 95142/);
+  assert.match(strip(r.card(html, /תעודת קליטה.*4\.10\.2026/)), /תקינה — ניירות 95141, 95142/);
   const c510raw = r.card(html, /תעודת קליטה.*5\.10\.2026/), c510 = strip(c510raw);
   assert.match(c510, /לטיפול במאזן[\s\S]*חויבת פעמיים על לחמניות 10 בשקית ×2 — לבקש זיכוי מהנהג/);
   // המאזן מחזיק את התעודה: בלי תיבת ההפרשים הישנה ובלי קיזוז/זיכוי ידני שלא יודעים על 141
@@ -76,8 +76,8 @@ test('עם 141 ו-142: כרטיסי נייר, וסטטוס הקליטות והה
   // מסננים
   const open = strip(r.history('open')), done = strip(r.history('done'));
   assert.doesNotMatch(open, /נייר חיוב מהנהג|נייר זיכוי מהנהג/, 'שני הניירות הוסברו — לא "פתוחות"');
-  assert.match(open, /חויבת פעמיים/); assert.doesNotMatch(open, /אומתה — ניירות 95141/);
-  assert.match(done, /נייר הזיכוי 95142/); assert.match(done, /נייר חיוב מהנהג/); assert.match(done, /אומתה — ניירות 95141, 95142/);
+  assert.match(open, /חויבת פעמיים/); assert.doesNotMatch(open, /תקינה — ניירות 95141/);
+  assert.match(done, /נייר הזיכוי 95142/); assert.match(done, /נייר חיוב מהנהג/); assert.match(done, /תקינה — ניירות 95141, 95142/);
   assert.doesNotMatch(done, /נייר זיכוי מהנהג/, 'v144: בתוך כרטיס ההחזרה');
   // באנרים: החוסר של 5.10 נשאר; מה ש-142 זיכה בהחזרה של 4.10 כבר לא "חסר זיכוי"
   const rb = r.run('receiptsBalance()'), tb = r.run('returnsBalance()');
@@ -88,7 +88,7 @@ test('עם 141 ו-142: כרטיסי נייר, וסטטוס הקליטות והה
   assert.equal(r.run(`findOffsetMatch(receipts.find(x => x.id === '${R510}'))`), null);
   const pair = r.run('findAutoOffsetPair()');
   assert.ok(!pair || pair.productId !== 'code_1231');
-  assert.doesNotMatch(c510, /קיזוז מזוהה/);
+  assert.doesNotMatch(c510, /אפשר לקזז/);
   assert.deepEqual(r.context.testWrites, [], 'שום תעודה לא נכתבה');
 });
 
@@ -130,13 +130,13 @@ test('החזרה שתעודת הזיכוי שלה צולמה — "זוכתה" ג
   const R2 = ret('ret_t2', [['101', 2], ['344', 1], ['238', 1]]);
   const s = app([creditPaper('290099002', [['238', 1]])], { receipts: [], returns: [R2] });
   assert.equal(s.run(`returnStateNow(returns[0])`), 'credit');
-  assert.match(s.run('pendingReturnsBannerHtml()'), /פתוחה לאימות/);
-  assert.match(strip(s.card(s.history(), /תעודת חזרות/)), /ממתינה לתעודת זיכוי[\s\S]*ממתינה לתעודת זיכוי/);
+  assert.match(s.run('pendingReturnsBannerHtml()'), /חזרה אחת מחכה לזיכוי/);
+  assert.match(strip(s.card(s.history(), /תעודת חזרות/)), /מחכה לזיכוי[\s\S]*מחכה לתעודת זיכוי/);
   // v144: הנייר המשלים — בתוך כרטיס ההחזרה, שאומר שזוכתה חלקית ומה עוד ממתין
   const sc = strip(s.card(s.history(), /תעודת חזרות/));
   assert.match(sc, /זוכתה חלקית בנייר 99002 מ-4\.10/);
   assert.match(sc, /נייר הזיכוי 99002 מ-4\.10 10:00 שורה אחת · 1 יח׳ · זיכוי משלים פתח/);
-  assert.match(sc, /אחיד פרוס ברמן 2 0 טרם זוכה 2 — ממתינה לתעודת זיכוי/);
+  assert.match(sc, /אחיד פרוס ברמן 2 0 טרם זוכה 2 — מחכה לתעודת זיכוי/);
   assert.doesNotMatch(s.history(), /נייר זיכוי מהנהג/);
 });
 
@@ -145,7 +145,7 @@ test('תעודת משלוח שצולמה ועוד לא נקלטה — כרטיס
     rows: [{ line: 1, itemCode: '101', productId: 'code_101', qty: 7 }, { line: 2, itemCode: '344', productId: 'code_344', qty: 3 }], anchors: { units: 10, lines: 2, source: 'printed' } };
   const r = app([del], { receipts: [], returns: [] });
   const card = r.card(r.history(), /תעודת משלוח מהנהג/);
-  assert.match(strip(card), /ממתינה לקליטה[\s\S]*244799999[\s\S]*צולמה/);
+  assert.match(strip(card), /מחכה לקליטה[\s\S]*244799999[\s\S]*צולמה/);
   assert.doesNotMatch(strip(card), /יח׳/, 'הספירה עיוורת — בלי כמויות');
   assert.match(card, /data-role="ledger-start-receiving" data-paper="paper_244799999"/);
   assert.match(strip(r.history('open')), /תעודת משלוח מהנהג/);

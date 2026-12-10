@@ -272,7 +272,7 @@ test('close "handle later" after a substitution split: the saved paper quantity 
   const block = await savedHistoryBlock(r);
   assert.match(rowText(block, 'ברמן אסלי 5 פיתות'), /^חסר: ברמן אסלי 5 פיתות חויב בתעודה 12 · נסרק בפועל 4 · חסר 8 יח׳ · ₪39\.30 מצא קיזוז$/);
   assert.match(rowText(block, 'אחיד פרוס ברמן'), /^עודף: אחיד פרוס ברמן חויב בתעודה 10 · נסרק בפועל 12 · עודף 2 יח׳ · ₪11\.48 מצא קיזוז$/);
-  assert.ok(!strip(block).includes('פער יחידות שטרם שויך'), strip(block));
+  assert.ok(!strip(block).includes('פער ביחידות'), strip(block));
   assert.ok(!strip(block).includes('פער סכום שטרם שויך'), strip(block));
   assert.ok(strip(block).includes('תעודת ספק ₪116.37 · סכום מודפס, לזיהוי בלבד'), strip(block)); // v120: הכסף של התעודה לזיהוי בלבד
 });
@@ -299,7 +299,7 @@ test('partial basket closed "handle later": the summary says "billed (resolved r
   assert.deepEqual(JSON.parse(r.run('JSON.stringify([receipts[0].noteParts[0].units, receipts[0].noteParts[0].lines, receipts[0].unresolvedUnitsGap, receipts[0].status])')), [25, 3, 3, 'open']);
   assert.ok(!/חויב בתעודה/.test(strip(block)), strip(block));
   assert.match(rowText(block, 'ברמן אסלי 5 פיתות'), /^חסר: ברמן אסלי 5 פיתות 8 יח׳ · ₪[\d.]+ מצא קיזוז$/);
-  assert.ok(strip(block).includes('פער יחידות שטרם שויך'), strip(block));
+  assert.ok(strip(block).includes('פער ביחידות'), strip(block));
 });
 
 test('a credit note in the same delivery: the net quantity is never labelled as billed — main card, summary, history', async () => {

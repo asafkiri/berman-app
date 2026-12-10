@@ -200,7 +200,7 @@ test('מאזן הקליטות: פער בנייר בשני הכיוונים, וק
   assert.doesNotMatch(html, /בנייר שטרם שויכו/);
   r.run(`receipts = [{ id: 'w', schemaVersion: 2, timestamp: 2, date: '2026-09-10', status: 'open', noDoc: true, items: [{ productId: 'code_101', name: 'אחיד', qty: 2 }], noteParts: [] }];`);
   html = r.run('receiptsBalanceBannerHtml()');
-  assert.match(html, /קליטה אחת ממתינה לנייר/);
+  assert.match(html, /קליטה אחת מחכה לנייר/);
   assert.match(html, /bg-amber-500/);
 });
 

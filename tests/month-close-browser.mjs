@@ -146,7 +146,7 @@ try {
   assert.match(before.ret_312, /^תעודת חזרות \/ זיכוי זוכתה — נייר 99880 3\.12\.2026 · 08:05 /);
   assert.match(before.ret_3011, /^תעודת חזרות \/ זיכוי זוכתה — נייר 99836 30\.11\.2026 · 07:59 /);
   assert.match(before.ret_2811, /^תעודת חזרות \/ זיכוי זוכתה — 2 ניירות 28\.11\.2026 · 20:14 /);
-  assert.match(before.ret_512, /^תעודת חזרות \/ זיכוי ממתינה לאימות זיכוי 5\.12\.2026 · 18:31 /);
+  assert.match(before.ret_512, /^תעודת חזרות \/ זיכוי מחכה לזיכוי 5\.12\.2026 · 18:31 /);
   assert.equal(await page.evaluate(() => window.t.at('290099836')), 'ret_212+ret_3011');
   const decBefore = await month(...DECEMBER), novBefore = await month(...NOVEMBER);
   assert.match(novBefore, /1 יח׳ מההחזרה מ-30\.11 זוכו ב-3\.12 — נספרות בחודש של הזיכוי/, 'הזיכוי נספר בחודש של הנייר');
@@ -179,10 +179,10 @@ try {
   assert.equal(await text(banner), BANNER, 'אחרי הסגירה, מסך חדש: הבאנר עם היתרה');
   const after = await heads();
   for (const id of ['ret_512', 'ret_312', 'ret_212']) assert.equal(after[id], before[id], 'הכרטיס של ' + id + ' כמו לפני הסגירה');
-  // הכרטיסים של החודש שנסגר: עדיין "זוכתה", באותו נייר — לא "ממתינה"
+  // הכרטיסים של החודש שנסגר: עדיין "זוכתה", באותו נייר — לא "מחכה"
   assert.match(after.ret_3011, /^תעודת חזרות \/ זיכוי זוכתה — נייר 99836 30\.11\.2026 · 07:59 /);
   assert.match(after.ret_2811, /^תעודת חזרות \/ זיכוי זוכתה — 2 ניירות 28\.11\.2026 · 20:14 /);
-  assert.doesNotMatch(Object.values(after).filter((_, i) => i > 0).join(' | '), /ממתינה/, 'רק ההחזרה מ-5.12 ממתינה');
+  assert.doesNotMatch(Object.values(after).filter((_, i) => i > 0).join(' | '), /מחכה/, 'רק ההחזרה מ-5.12 מחכה');
   assert.equal(await month(...DECEMBER), decBefore, 'המרכזת של דצמבר לא השתנתה');
   assert.equal(await month(...NOVEMBER), novBefore, 'המרכזת של נובמבר לא השתנתה');
   await noScroll('היסטוריה, אחרי הסגירה');

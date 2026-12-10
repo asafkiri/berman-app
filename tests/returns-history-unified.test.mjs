@@ -77,7 +77,7 @@ test('setView("returnsHistory") is only a compatibility alias — it lands on th
   assert.equal(rt.run("currentView = 'returns'; setView('receiptsHistory'); currentView"), 'receiptsHistory');
   const page = html(rt);
   assert.match(page, /<h2 class="[^"]*">היסטוריית תעודות<\/h2>/);
-  assert.match(page, /קליטות, חזרות והניירות מהנהג יחד · פתח קודם את מה שדורש טיפול/);
+  assert.match(page, /<h2 class="[^"]*">היסטוריית תעודות<\/h2><\/div>/, 'v195: הכותרת לבד, בלי שורת הסבר');
   assert.doesNotMatch(page, /<h2[^>]*>תעודות קליטה<\/h2>/, 'the old receipts-only heading is gone');
   // ההיסטוריה המאוחדת היא מסך משני — סרגל "חזרה" מוצג, לשוניות המצב לא
   assert.equal(rt.node('homeMenu').hidden, true);
@@ -119,7 +119,7 @@ test('the unified screen carries a card for every return — pending, verified a
   // --- ממתינה לאימות ---
   const pendingCard = cardOf(page, 'ret_pending');
   assert.match(pendingCard, /^border-amber-300 /);
-  assert.match(page, /<i class="fa-solid fa-hourglass-half"><\/i> ממתינה לאימות זיכוי/);
+  assert.match(page, /<i class="fa-solid fa-hourglass-half"><\/i> מחכה לזיכוי/);
   assert.doesNotMatch(page, /לא אומתה/, 'old pending wording is gone');
   assert.doesNotMatch(page, /ממתין לאימות זיכוי(?!<)/, 'old screen wording is gone');
   ['ret-resend', 'rv-verify-inline', 'ret-edit-items', 'ret-edit-date', 'ret-unsend', 'ret-delete'].forEach(role =>
@@ -140,10 +140,10 @@ test('the unified screen carries a card for every return — pending, verified a
   const okCard = cardOf(page, 'ret_ok');
   assert.match(okCard, /^border-emerald-300 /);
   assert.doesNotMatch(okCard, /יומית/, 'weekly document has no daily tag');
-  assert.match(okCard, /<i class="fa-solid fa-circle-check"><\/i> אומתה · /);
+  assert.match(okCard, /<i class="fa-solid fa-circle-check"><\/i> זוכתה · /);
   assert.doesNotMatch(page, /הזיכוי אומת/, 'old verified wording is gone');
   assert.ok(okCard.includes(roleFor('rv-open', 'ret_ok')));
-  assert.match(okCard, /ערוך אימות/);
+  assert.match(okCard, /ערוך זיכוי/);
   assert.ok(okCard.includes(roleFor('uncredit', 'ret_ok')));
   ['ret-resend', 'rv-approve', 'rv-verify-inline', 'ret-unsend', 'ret-carry'].forEach(role =>
     assert.ok(!okCard.includes(roleFor(role, 'ret_ok')), 'verified card does not offer ' + role));
@@ -172,10 +172,10 @@ test('the unified screen carries a card for every return — pending, verified a
   assert.match(gapCard, /3 יח׳<\/div><\/div>/, 'a fully credited row shows only its qty');
 
   // שורות המצב בראש המסך
-  assert.match(page, /<div class="px-1 mb-2 text-sm font-bold text-amber-600"><i class="fa-solid fa-hourglass-half"><\/i> תעודת חזרה אחת ממתינה לאימות זיכוי<\/div>/);
-  assert.match(page, /<div class="px-1 mb-2 text-sm font-bold text-rose-700"><i class="fa-solid fa-triangle-exclamation"><\/i> תעודת חזרה אחת עם פער פתוח בזיכוי<\/div>/);
+  assert.match(page, /<div class="px-1 mb-2 text-sm font-bold text-amber-600"><i class="fa-solid fa-hourglass-half"><\/i> חזרה אחת מחכה לזיכוי<\/div>/);
+  assert.match(page, /<div class="px-1 mb-2 text-sm font-bold text-rose-700"><i class="fa-solid fa-triangle-exclamation"><\/i> חזרה אחת עם פער בזיכוי<\/div>/);
   const bodyStart = page.indexOf('<div class="space-y-2.5');
-  assert.ok(page.indexOf('ממתינה לאימות זיכוי</div>') < bodyStart, 'status lines sit above the cards');
+  assert.ok(page.indexOf('מחכה לזיכוי</div>') < bodyStart, 'status lines sit above the cards');
 
   // באנר מאזן הזיכויים — בדיוק מה ש-returnsBalanceBannerHtml מחזיר, ולפני המרכזת החודשית
   const banner = rt.run('returnsBalanceBannerHtml()');
@@ -195,7 +195,7 @@ test('the unified screen carries a card for every return — pending, verified a
   const card = rt.run('returnCardInReceipts(returns[2])');
   assert.ok(page.includes(card));
   assert.match(card, /פירוט הפער/);
-  assert.match(rt.run('returnCardInReceipts(returns[0])'), /ממתינה לאימות זיכוי/);
+  assert.match(rt.run('returnCardInReceipts(returns[0])'), /מחכה לזיכוי/);
   assert.match(rt.run('returnCardInReceipts(returns[0])'), /data-role="ret-resend"/);
 });
 
@@ -203,7 +203,7 @@ test('status lines count in plural and vanish when nothing needs attention; the 
   // שתי ממתינות: לשון רבים, מיזוג מוצע, ואין מאזן (אין תעודה מאומתת)
   const two = open([pendingReturn(), pendingReturn('ret_pending2', Date.UTC(2026, 8, 21, 5, 30))]);
   two.run("currentView = 'receiptsHistory'; renderReceiptsHistory();");
-  assert.match(html(two), /2 תעודות חזרה ממתינות לאימות זיכוי/);
+  assert.match(html(two), /2 חזרות מחכות לזיכוי/);
   assert.doesNotMatch(html(two), /פער פתוח בזיכוי/);
   assert.equal(two.run('returnsBalanceBannerHtml()'), '');
   assert.doesNotMatch(html(two), /כל מה שהחזרת זוכה|חסר זיכוי על|יותר ממה שהחזרת/);
@@ -214,7 +214,7 @@ test('status lines count in plural and vanish when nothing needs attention; the 
   const ok = open([verifiedReturn()]);
   ok.run("currentView = 'receiptsHistory'; renderReceiptsHistory();");
   assert.match(html(ok), /כל מה שהחזרת זוכה ✓/);
-  assert.doesNotMatch(html(ok), /ממתינ(ה|ות) לאימות זיכוי|פער פתוח בזיכוי/);
+  assert.doesNotMatch(html(ok), /(<\/i>|חזרה אחת|\d+ חזרות) מחכ(ה|ות) לזיכוי|עם פער בזיכוי/);
   assert.match(html(ok), /ניהול תעודות/);
 
   // v123: סכום נייר גבוה מהשורות אינו "זיכוי יתר" — רק יחידות שזוכו בעודף
@@ -229,7 +229,7 @@ test('status lines count in plural and vanish when nothing needs attention; the 
   // שני פערים פתוחים: לשון רבים
   const gaps = open([openGapReturn(), { ...openGapReturn(), id: 'ret_gap2', timestamp: Date.UTC(2026, 8, 1, 5, 30) }]);
   gaps.run("currentView = 'receiptsHistory'; renderReceiptsHistory();");
-  assert.match(html(gaps), /2 תעודות חזרה עם פער פתוח בזיכוי/);
+  assert.match(html(gaps), /2 חזרות עם פער בזיכוי/);
   assert.match(html(gaps), /חסר זיכוי על 4 יח׳ ב-2 תעודות<\/div>/);
 
   // ריק: אין שורות מצב, אין "ניהול תעודות"
@@ -237,7 +237,7 @@ test('status lines count in plural and vanish when nothing needs attention; the 
   empty.run("currentView = 'receiptsHistory'; renderReceiptsHistory();");
   assert.match(html(empty), /היסטוריית תעודות/);
   assert.match(html(empty), /אין תעודות עדיין/);
-  assert.doesNotMatch(html(empty), /ניהול תעודות|clear-returns-history|לאימות זיכוי/);
+  assert.doesNotMatch(html(empty), /ניהול תעודות|clear-returns-history|(<\/i>|חזרה אחת|\d+ חזרות) מחכ(ה|ות) לזיכוי/);
 });
 
 test('the "ממתינות לזיכוי" filter chip keeps the pending return card (with its actions) while the status lines count every return', () => {
@@ -245,8 +245,8 @@ test('the "ממתינות לזיכוי" filter chip keeps the pending return car
   rt.run("currentView = 'receiptsHistory'; receiptHistoryFilter = 'credit'; renderReceiptsHistory();");
   assert.equal((html(rt).match(/תעודת חזרות \/ זיכוי/g) || []).length, 1);
   assert.ok(html(rt).includes(roleFor('ret-resend', 'ret_pending')));
-  assert.match(html(rt), /תעודת חזרה אחת ממתינה לאימות זיכוי/, 'status lines count all returns, not only the filtered ones');
-  assert.match(html(rt), /תעודת חזרה אחת עם פער פתוח בזיכוי/);
+  assert.match(html(rt), /חזרה אחת מחכה לזיכוי/, 'status lines count all returns, not only the filtered ones');
+  assert.match(html(rt), /חזרה אחת עם פער בזיכוי/);
   assert.doesNotMatch(html(rt), /אין תעודות במסנן הזה/);
   rt.run("receiptHistoryFilter = 'all'; renderReceiptsHistory();");
   assert.equal((html(rt).match(/תעודת חזרות \/ זיכוי/g) || []).length, 3);
@@ -267,7 +267,7 @@ test('every "returns history" entry point lands on the unified screen', async ()
   // הבאנר "לאימות ←" כשיש תעודה ממתינה — אותו תפקיד, אותו יעד. v141: ממתינה (בלי פער) — בכתום, לא באדום
   const red = open([pendingReturn()]);
   red.run("setView('returns')");
-  assert.match(html(red), /<button data-role="ret-history"[^>]*bg-amber-400[^>]*>.*יש תעודת חזרות פתוחה לאימות.*לאימות ←/);
+  assert.match(html(red), /<button data-role="ret-history"[^>]*bg-amber-400[^>]*>.*חזרה אחת מחכה לזיכוי.*לטיפול ←/);
   assert.doesNotMatch(html(red), /<button data-role="ret-history"[^>]*bg-rose-600/);
   await red.click('ret-history');
   assert.equal(red.run('currentView'), 'receiptsHistory');
@@ -374,7 +374,7 @@ test('the gap breakdown on the card has both directions, the carried-forward not
   assert.match(overCard, /זוכה 5/);
   assert.doesNotMatch(overCard, /חסר זיכוי:|הספק חייב לך|הספק זיכה ₪/);
   assert.match(html(over), /זוכו 2 יח׳ יותר ממה שהחזרת/);
-  assert.match(html(over), /תעודת חזרה אחת עם פער פתוח בזיכוי/);
+  assert.match(html(over), /חזרה אחת עם פער בזיכוי/);
 
   // הוחזר לחזרות: יחידה אחת מהחוסר כבר עברה לרשימת החזרות הפתוחה — יורדת מהחוסר ונאמרת בהערה
   const carried = open([{ ...openGapReturn(), id: 'ret_carried',
@@ -420,8 +420,8 @@ test('the flows that used to go back to the returns screen — a saved verificat
   assert.equal(rv.run('currentView'), 'receiptsHistory');
   assert.equal(rv.run('returnVerify'), null);
   assert.equal(rv.run('returns[0].credited'), true);
-  assert.match(cardOf(html(rv), 'ret_pending'), /<i class="fa-solid fa-circle-check"><\/i> אומתה/);
-  assert.doesNotMatch(html(rv), /לאימות זיכוי/, 'nothing pending any more');
+  assert.match(cardOf(html(rv), 'ret_pending'), /<i class="fa-solid fa-circle-check"><\/i> זוכתה/);
+  assert.doesNotMatch(html(rv), /(<\/i>|חזרה אחת|\d+ חזרות) מחכ(ה|ות) לזיכוי/, 'nothing pending any more');
   assert.deepEqual(rv.toasts, ['הזיכוי אומת ✓']);
 
   // תעודה חדשה שנשמרה בלי שליחה: הרשימה מתרוקנת ונוחתים במסך המאוחד
@@ -450,7 +450,7 @@ test('the flows that used to go back to the returns screen — a saved verificat
   const newId = write.path.slice(-1)[0];
   saved.context.testNewDoc = structuredClone(write.data);
   saved.run("returns = [{ id: '" + newId + "', ...testNewDoc }]; renderReceiptsHistory();");
-  assert.match(html(saved), /תעודת חזרה אחת ממתינה לאימות זיכוי/);
+  assert.match(html(saved), /חזרה אחת מחכה לזיכוי/);
   ['ret-resend', 'rv-verify-inline', 'ret-edit-items', 'ret-delete'].forEach(role =>
     assert.ok(html(saved).includes(roleFor(role, newId)), 'new pending card offers ' + role));
 
@@ -473,7 +473,7 @@ test('approving, checking and un-verifying on the unified screen redraw it in pl
   // v128: "הכל זוכה במלואו" בבדיקה הידנית (rv-all-credited → חלון אישור → markReturnVerified): חוזרים למסך, הכרטיס ירוק, שורת ההמתנה נעלמת
   const rt = open([pendingReturn(), openGapReturn()]);
   rt.run("currentView = 'receiptsHistory'; renderReceiptsHistory();");
-  assert.match(html(rt), /תעודת חזרה אחת ממתינה לאימות זיכוי/);
+  assert.match(html(rt), /חזרה אחת מחכה לזיכוי/);
   await rt.click('rv-verify-inline', 'ret_pending');
   await rt.click('rv-all-credited');
   assert.equal(rt.node('confirmTitle').textContent, 'אישור תעודת זיכוי');
@@ -486,9 +486,9 @@ test('approving, checking and un-verifying on the unified screen redraw it in pl
   assert.equal(rt.run('returns[0].creditNoteTotal'), undefined, 'no computed amount is stored');
   let page = html(rt);
   assert.match(cardOf(page, 'ret_pending'), /^border-emerald-300 /, 'the card was redrawn green');
-  assert.match(cardOf(page, 'ret_pending'), /<i class="fa-solid fa-circle-check"><\/i> אומתה/);
-  assert.doesNotMatch(page, /ממתינ(ה|ות) לאימות זיכוי/, 'the amber status line is gone');
-  assert.match(page, /תעודת חזרה אחת עם פער פתוח בזיכוי/, 'the other card is still counted');
+  assert.match(cardOf(page, 'ret_pending'), /<i class="fa-solid fa-circle-check"><\/i> זוכתה/);
+  assert.doesNotMatch(page, /(<\/i>|חזרה אחת|\d+ חזרות) מחכ(ה|ות) לזיכוי/, 'the amber status line is gone');
+  assert.match(page, /חזרה אחת עם פער בזיכוי/, 'the other card is still counted');
   assert.match(cardOf(page, 'ret_gap'), /פירוט הפער/, 'the other card is still drawn in full');
   assert.equal(roleCount(page, 'ret-resend'), 0);
   assert.ok(page.includes(roleFor('uncredit', 'ret_pending')));
@@ -499,14 +499,14 @@ test('approving, checking and un-verifying on the unified screen redraw it in pl
 
   // ביטול אימות (uncredit → חלון אישור → clearReturnVerification): הכרטיס חוזר להיות כתום, עם כל הפעולות
   await rt.click('uncredit', 'ret_pending');
-  assert.equal(rt.node('confirmTitle').textContent, 'ביטול אימות');
+  assert.equal(rt.node('confirmTitle').textContent, 'פתיחה מחדש');
   await rt.events.get('confirmOk:click')();
   await rt.run('Promise.resolve()');
   assert.equal(rt.run('currentView'), 'receiptsHistory');
   assert.equal(rt.run('returns[0].credited'), false);
   page = html(rt);
   assert.match(cardOf(page, 'ret_pending'), /^border-amber-300 /);
-  assert.match(page, /תעודת חזרה אחת ממתינה לאימות זיכוי/);
+  assert.match(page, /חזרה אחת מחכה לזיכוי/);
   ['ret-resend', 'rv-verify-inline', 'ret-edit-items', 'ret-delete'].forEach(role =>
     assert.ok(page.includes(roleFor(role, 'ret_pending')), 'reopened card offers ' + role));
   assert.deepEqual([rt.writes[rt.writes.length - 1].data.credited, rt.writes[rt.writes.length - 1].data.creditNoteTotal], [false, null]);
@@ -524,7 +524,7 @@ test('approving, checking and un-verifying on the unified screen redraw it in pl
   assert.equal(rt.run('returns[0].credited'), true);
   assert.equal(rt.run('returns[0].creditNoteTotal'), 30);
   assert.match(cardOf(html(rt), 'ret_pending'), /^border-emerald-300 /);
-  assert.doesNotMatch(html(rt), /ממתינ(ה|ות) לאימות זיכוי/);
+  assert.doesNotMatch(html(rt), /(<\/i>|חזרה אחת|\d+ חזרות) מחכ(ה|ות) לזיכוי/);
   assert.equal(rt.requests.length, 0, 'no network');
 });
 
@@ -539,7 +539,7 @@ test('a filter chip chosen earlier never hides the returns the entry points prom
   assert.equal((html(rt).match(/תעודת חזרות \/ זיכוי/g) || []).length, 1, 'under "הושלמו" only the fully credited return');
   assert.ok(html(rt).includes(roleFor('rv-open', 'ret_ok')));
   rt.run("receiptHistoryFilter = 'open'; renderReceiptsHistory()");
-  assert.match(html(rt), /תעודת חזרה אחת ממתינה לאימות זיכוי/, 'but the status line still counts it');
+  assert.match(html(rt), /חזרה אחת מחכה לזיכוי/, 'but the status line still counts it');
   rt.run("setView('returns')");
   await rt.click('ret-history');
   assert.equal(rt.run('currentView'), 'receiptsHistory');
@@ -580,7 +580,7 @@ test('v115: a verified card has exactly one "בטל אימות" button — the l
   for (const id of ['ret_ok', 'ret_gap']) {
     const card = cardOf(page, id);
     assert.equal(roleCount(card, 'uncredit'), 1, id + ': one uncredit button');
-    assert.match(card, /<i class="fa-solid fa-rotate-left"><\/i> בטל אימות — פתח מחדש לתיקון/, id + ': the labelled one');
+    assert.match(card, /<i class="fa-solid fa-rotate-left"><\/i> פתח מחדש לתיקון/, id + ': the labelled one');
     assert.doesNotMatch(card, /title="בטל אימות"/, id + ': the icon-only one is gone');
     assert.ok(card.indexOf(roleFor('rv-open', id)) < card.indexOf(roleFor('uncredit', id)), id + ': below the main action');
     assert.ok(card.indexOf(roleFor('uncredit', id)) < card.indexOf(roleFor('ret-edit-items', id)), id + ': above the edit buttons');
@@ -588,11 +588,11 @@ test('v115: a verified card has exactly one "בטל אימות" button — the l
   assert.equal(roleCount(cardOf(page, 'ret_pending'), 'uncredit'), 0, 'a pending card has nothing to un-verify');
   // the remaining button still works: confirmation first, then the card reopens
   await rt.click('uncredit', 'ret_ok');
-  assert.equal(rt.node('confirmTitle').textContent, 'ביטול אימות');
+  assert.equal(rt.node('confirmTitle').textContent, 'פתיחה מחדש');
   await rt.events.get('confirmOk:click')();
   await rt.run('Promise.resolve()');
   assert.equal(rt.run("returns.find(x => x.id === 'ret_ok').credited"), false);
-  assert.match(cardOf(html(rt), 'ret_ok'), /ממתינה לאימות זיכוי/);
+  assert.match(cardOf(html(rt), 'ret_ok'), /מחכה לזיכוי/);
 });
 
 

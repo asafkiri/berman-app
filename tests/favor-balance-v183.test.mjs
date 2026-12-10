@@ -72,7 +72,7 @@ const ASLI = name('238'), ANANIM = name('2387'), KUSMIN = name('401'), BRIOCHE =
 const LINE = 'יתרה לטובתך: ' + ASLI + ' ×1';
 const NOTE = 'ברמן זיכתה יותר ממה שהחזרת. אם יחסר זיכוי על אותו מוצר, זה יתקזז לבד.';
 const CALM = '[info] עודף זיכוי על ' + ASLI + ' ×1 בהחזרה מ-2.12 (החזרת 1, זוכו 2) — לטובתך, אין מה לבקש';
-const WAIT512 = '[pending] ההחזרה מ-5.12 (3 מוצרים, 28 יח׳) — ממתינה לתעודת זיכוי';
+const WAIT512 = '[pending] ההחזרה מ-5.12 (3 מוצרים, 28 יח׳) — מחכה לתעודת זיכוי';
 // הבאנר הירוק של מאזן הזיכויים: עם יתרה — השורה ומה שהיא אומרת; בלעדיה — כמו עד 182
 const BOX = 'bg-emerald-500 text-white rounded-2xl p-4 mb-3 shadow-md';
 const GREEN = line => '<div class="' + BOX + '"><div class="font-black text-lg flex items-center gap-2"><i class="fa-solid fa-scale-balanced"></i> כל מה שהחזרת זוכה ✓</div>' +
@@ -115,7 +115,7 @@ test('המקרה מ-6.12: בראש ההיסטוריה ובראש מסך המאז
   const screen = r.ledgerScreen();
   assert.ok(screen.includes('<div data-ledger-top class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-center mb-4"><div class="text-emerald-800 font-black"><i class="fa-solid fa-circle-check"></i> אין מה לבקש מברמן</div>' +
     '<div data-favor-balance class="text-emerald-800 font-black mt-1">' + LINE + '</div><div class="text-xs text-emerald-700 font-bold mt-1">' + NOTE + ' הפירוט ב"לידיעה" למטה.</div></div>'), screen.slice(0, 1500));
-  assert.equal(r.ledgerTop(), 'מאזן מול ברמן מה שחויב וזוכה בניירות, מול מה שנקלט והוחזר — מ-1.9 אין מה לבקש מברמן ' + LINE + ' ' + NOTE + ' הפירוט ב"לידיעה" למטה. ממתין (1) ההחזרה מ-5.12 (3 מוצרים, 28 יח׳) — ממתינה לתעודת זיכוי למה? ' +
+  assert.equal(r.ledgerTop(), 'מאזן מול ברמן מה שחויב וזוכה בניירות, מול מה שנקלט והוחזר — מ-1.9 אין מה לבקש מברמן ' + LINE + ' ' + NOTE + ' הפירוט ב"לידיעה" למטה. ממתין (1) ההחזרה מ-5.12 (3 מוצרים, 28 יח׳) — מחכה לתעודת זיכוי למה? ' +
     AHID_PARUS + ' ×8, ' + name('339') + ' ×3, ' + name('242') + ' ×17. כשיש נייר — צלם אותו בכפתור "צלם נייר מהנהג" למעלה. לידיעה (1) עודף זיכוי על ' + ASLI +
     ' ×1 בהחזרה מ-2.12 (החזרת 1, זוכו 2) — לטובתך, אין מה לבקש למה? בהחזרה מ-2.12, בנייר הזיכוי 99836 מ-3.12. הכמויות בנייר תואמות לסיכום המודפס בתחתיתו, ולכן אין מה לבדוק. אם יחסר זיכוי על אותו מוצר בהחזרה אחרת — זה יתקזז לבד. פרטים');
   assert.doesNotMatch(strip(screen), /הכל מאוזן|תואם למה שנקלט והוחזר|יש עודף זיכוי לטובתך/, 'המאזן לטובת החנות — לא "מאוזן"');
@@ -170,12 +170,12 @@ test('היתרה היא מה שנשאר אחרי הקיזוז של המאזן: �
   assert.equal(two.banner(), 'כל מה שהחזרת זוכה ✓ יתרה לטובתך: ' + ASLI + ' ×2 ' + NOTE);
   // … ואז החזרה חדשה עם אסלי ×1 שעוד לא זוכה: אחד מתקזז מולה, ונשאר אחד (וההחזרה ממתינה רק על השאר)
   const one = CASE({ rows836: [['238', 4], ['2387', 1]], returns: [R512([['238', 1], ['101', 8]]), OLD()] });
-  assert.deepEqual(one.items(), ['[pending] ההחזרה מ-5.12 (' + AHID_PARUS + ' ×8) — ממתינה לתעודת זיכוי', '[info] עודף זיכוי על ' + ASLI + ' ×1 בהחזרה מ-2.12 (החזרת 1, זוכו 3) — לטובתך, אין מה לבקש']);
+  assert.deepEqual(one.items(), ['[pending] ההחזרה מ-5.12 (' + AHID_PARUS + ' ×8) — מחכה לתעודת זיכוי', '[info] עודף זיכוי על ' + ASLI + ' ×1 בהחזרה מ-2.12 (החזרת 1, זוכו 3) — לטובתך, אין מה לבקש']);
   assert.deepEqual(one.favor(), [['code_238', ASLI, 1]]);
   assert.equal(one.banner(), 'כל מה שהחזרת זוכה ✓ ' + LINE + ' ' + NOTE);
   // "אפילו אולי זה יתאזן בעתיד": האסלי המיותר של המקרה, והחזרה חדשה עם אסלי ×1 — התקזז כולו. אין יתרה, והכול כמו עד 182
   const none = CASE({ returns: [R512([['238', 1], ['101', 8]]), OLD()] });
-  assert.deepEqual(none.items(), ['[pending] ההחזרה מ-5.12 (' + AHID_PARUS + ' ×8) — ממתינה לתעודת זיכוי']);
+  assert.deepEqual(none.items(), ['[pending] ההחזרה מ-5.12 (' + AHID_PARUS + ' ×8) — מחכה לתעודת זיכוי']);
   assert.equal(none.j(`currentLedger().products.code_238.net`), 0);
   assert.deepEqual(none.favor(), []);
   assert.equal(none.banner(), NO_FAVOR);

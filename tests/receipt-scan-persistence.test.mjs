@@ -19,7 +19,7 @@ test('complete app: scan -> count -> reload -> Finish shows the same differences
   assert.deepEqual(findings(s), expected);
   assert.deepEqual(plain(s.run('aiScanResponse')), before);
   assert.match(s.node('app').innerHTML, /יש הבדלים מול הנייר/);
-  assert.doesNotMatch(s.node('app').innerHTML, /0 עמודים|פענח את כל התעודות/);
+  assert.doesNotMatch(s.node('app').innerHTML, /0 עמודים|קרא את התעודות/);
   assert.equal(r.requests.length, 1); assert.equal(s.requests.length, 0);
   assert.equal(s.run('aiTotalPages()'), 0, 'No fake photos after reload');
   assert.ok(s.run('aiScanEvaluation.aggregates instanceof Map'));
@@ -125,7 +125,7 @@ test('a partial multi-document scan survives without declaring the missing docum
   assert.equal(s.run('aiScanResponse.scan.documents.length'), 1);
   assert.equal(s.run('receiptPaperScanState'), 'failed');
   assert.equal(s.run('receiptNotes.length'), 0);
-  assert.match(s.run('paperScanStatusHtml()'), /אינו תואם לכל נתוני/);
+  assert.match(s.run('paperScanStatusHtml()'), /לא תואמת לנתוני/);
 });
 
 test('a restored payload cannot silently replace existing supplier anchors', async () => {
@@ -143,7 +143,7 @@ test('legacy drafts retain counts and summaries but no longer claim that detaile
   const s = runtime({ storage: r.storage });
   assert.deepEqual(plain(s.run('receiptList')), old.items);
   assert.deepEqual(plain(s.run('receiptNotes')), old.notes);
-  assert.match(s.run('paperScanStatusHtml()'), /פירוט הפענוח אינו זמין/);
+  assert.match(s.run('paperScanStatusHtml()'), /פירוט הקריאה לא זמין/);
   assert.equal(s.run('aiScanResponse'), null);
 });
 
@@ -204,11 +204,11 @@ test('insufficient local storage warns explicitly and preserves the latest count
   r.run('receiptList[0].qty++;');
   assert.equal(r.run('saveReceiptDraft()'), false);
   assert.ok(r.run('aiScanResponse'));
-  assert.match(r.toasts.at(-1), /לא ניתן לשמור את הפענוח/);
+  assert.match(r.toasts.at(-1), /לא ניתן לשמור את הקריאה/);
   assert.equal(draft(r).paperScan, null);
   assert.deepEqual(draft(r).items, plain(r.run('receiptList')));
   await r.run('bermanRunPaperScanInBackground()');
-  assert.match(r.toasts.at(-1), /לא ניתן לשמור את הפענוח/, 'A scan-success toast must not hide the storage failure');
+  assert.match(r.toasts.at(-1), /לא ניתן לשמור את הקריאה/, 'A scan-success toast must not hide the storage failure');
 });
 
 test('a failed new scan does not restore the result it explicitly replaced', async () => {

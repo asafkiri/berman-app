@@ -114,7 +114,7 @@ test('החזרה קטנה שהנהג זיכה רק חלק ממנה, בנייר �
   assert.deepEqual([at.id, at.also], ['ret_b', [{ id: 'ret_a', role: 'main' }]]);
   assert.deepEqual(targets(at), ['0:ret_a', '1:ret_b', '2:ret_b', '3:ret_b']);
   assert.deepEqual(r.items(), [{ kind: 'returnedNotCredited', state: 'problem', part: 'ret_a', keys: [{ key: 'code_238', units: 1 }] }],
-    'עד כאן: "ההחזרה מ-20.10 (ברמן אסלי 5 פיתות ×1) — ממתינה לתעודת זיכוי", ואחרי כמה ביקורים "לא הגיעה תעודת זיכוי"');
+    'עד כאן: "ההחזרה מ-20.10 (ברמן אסלי 5 פיתות ×1) — מחכה לתעודת זיכוי", ואחרי כמה ביקורים "לא הגיעה תעודת זיכוי"');
   assert.deepEqual([r.state('ret_a'), r.state('ret_b')], ['open', 'done']);
   const ca = strip(r.card('ret_a'));
   assert.match(ca, /חסר זיכוי על 1 יח׳ 20\.10\.2026 · 07:05 זוכתה בנייר 99805 מ-22\.10 חסר זיכוי על ברמן אסלי 5 פיתות ×1 מההחזרה של 20\.10 — לבקש זיכוי מהנהג/);

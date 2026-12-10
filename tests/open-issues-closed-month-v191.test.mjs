@@ -53,8 +53,8 @@ test('אוקטובר שנסגר בניירות: "הכל מאוזן" לפני ה�
   assert.doesNotMatch(r.screen('receiving'), /לטיפול מול ברמן/);
   // הכרטיסים בהיסטוריה — ירוקים, עם הניירות שסגרו אותם; והמרכזת של אוקטובר לא מונה תעודה פתוחה
   const c410 = r.historyCard(rcOf('2026-10-04').id), c510 = r.historyCard(rcOf('2026-10-05').id);
-  assert.match(c410, /אומתה — ניירות 95141, 95142/);
-  assert.match(c510, /אומתה — נייר 95232/);
+  assert.match(c410, /תקינה — ניירות 95141, 95142/);
+  assert.match(c510, /תקינה — נייר 95232/);
   assert.doesNotMatch(c410 + c510, /הפרש פתוח/);
   assert.equal(r.j(`receiptRangeData('2026-10-01', '2026-10-31').openCnt`), 0);
   // ובסגירה ישר מספטמבר לנובמבר (כמו ב-7.12) — אותו דבר

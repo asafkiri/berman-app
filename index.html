@@ -254,13 +254,13 @@
     <!-- חלון אישור -->
     <div id="shortCreditModal" class="hidden fixed inset-0 bg-black/50 z-[70] items-center justify-center p-6">
       <div class="bg-white rounded-2xl p-5 w-full max-w-sm shadow-2xl max-h-[85vh] overflow-y-auto">
-        <div class="font-black text-lg text-slate-800 mb-1">התקבל בזיכוי</div>
+        <div class="font-black text-lg text-slate-800 mb-1">הגיע זיכוי</div>
         <!-- v123: הזיכוי ביחידות — כמה יחידות מכל מוצר זוכו. היחידות יורדות מהחיוב בחשבונית. -->
         <div class="text-sm text-slate-500 font-bold mb-2">סמן כמה יחידות זוכו: <span id="shortCreditRemaining" class="text-emerald-700 font-black"></span></div>
         <div id="shortCreditLines" class="mb-2"></div>
         <label class="text-[11px] font-bold text-slate-400 block mb-1">מספר תעודת הזיכוי (לא חובה — לזיהוי)</label>
         <input id="shortCreditNoteNumber" type="text" inputmode="numeric" class="w-full h-11 text-center text-base font-black border-2 border-slate-200 rounded-xl outline-none focus:border-emerald-500 mb-1" dir="ltr">
-        <div class="text-[11px] text-slate-400 font-bold mb-3">אפשר גם זיכוי חלקי — היתרה תישאר פתוחה, וזיכויים מצטברים.</div>
+        <div class="text-[11px] text-slate-400 font-bold mb-3">אפשר גם חלק. השאר יחכה לזיכוי הבא.</div>
         <!-- v66: הנהג סוגר חוסר גם בתוך תעודת החזרות. אז אין נייר נפרד — בוחרים את התעודה, והזיכוי נרשם בשני הצדדים. -->
         <div id="shortCreditSources" class="mb-3"></div>
         <div class="flex gap-2">
@@ -421,7 +421,7 @@
           <button id="aiOrientationRestore" type="button" class="hidden btn-tap py-2.5 rounded-xl bg-white/10 border border-white/15 text-white font-bold text-sm">חזור לתמונה המקורית</button>
         </div>
         <button id="aiOrientationConfirm" type="button" class="btn-tap w-full py-3.5 rounded-xl bg-emerald-600 text-white font-black text-lg"><i class="fa-solid fa-check ml-1"></i> אשר תמונה מלאה</button>
-        <p id="aiOrientationNote" class="text-[11px] text-slate-400 font-bold text-center mt-2">התמונה לא תישלח ל-AI לפני האישור.</p>
+        <p id="aiOrientationNote" class="text-[11px] text-slate-400 font-bold text-center mt-2">התמונה לא תישלח לפני האישור.</p>
       </div>
     </div>
 
@@ -955,7 +955,7 @@ let sharedReceiptScanToken = null;
 
 let receivingDigitsMissTimer = null;
 let receivingDigitsMissNotified = '';
-const APP_VERSION = '194'; // החזרות
+const APP_VERSION = '195'; // פחות מילים
 // מאותחל לפני ההתחברות: גם נפילה מיידית לעבודה מקומית יכולה לצייר את המסך.
 let ledgerLoadingSources = null;
 let ledgerFailedSources = new Set();
@@ -1393,7 +1393,7 @@ function noteEditorBodyHtml() {
   // v51: כשיש זיכוי במקבץ מציגים את החשבון עצמו — חיובים פחות זיכויים.
   const breakdown = hasCredit
     ? (noteSideSum('charge') > 0 || noteSideSum('credit') > 0 ? '<div class="text-[11px] font-bold text-slate-500 mt-1">חיובים ₪' + fmtMoney(noteSideSum('charge')) + ' פחות זיכויים ₪' + fmtMoney(noteSideSum('credit')) + ' (לזיהוי)</div>' : '') +
-      '<div class="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2 mt-1.5 leading-relaxed"><i class="fa-solid fa-circle-info"></i> יש זיכוי במקבץ, ולכן עוגן "סה״כ שורות" הכולל מושהה — הוא אינו מתקזז. היחידות ממשיכות להיבדק, וספירת השורות של כל תעודה בנפרד נבדקת בסריקת ה-AI.</div>'
+      '<div class="text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2 mt-1.5 leading-relaxed"><i class="fa-solid fa-circle-info"></i> יש זיכוי במקבץ, ולכן "סה״כ שורות" הכולל לא נבדק. היחידות נבדקות, והשורות נבדקות בכל תעודה לחוד.</div>'
     : '';
   const total = receiptNotes.length ? '<div class="flex items-center justify-between mt-2 pt-2 border-t border-slate-200"><span class="font-bold text-slate-500 text-sm">' + (hasCredit ? 'נטו מ-' + receiptNotes.length + ' תעודות' : 'סה"כ ' + receiptNotes.length + ' תעודות') + '</span><span class="font-black text-blue-600 text-lg">' + (receiptNoteUnits != null ? receiptNoteUnits + ' יח׳' : '—') + (receiptNoteLines != null ? ' · ' + receiptNoteLines + ' שורות' : '') + '</span></div>' + (noteSum() > 0 ? '<div class="text-[11px] font-bold text-slate-400 mt-0.5">₪' + fmtMoney(noteSum()) + ' — סכום מודפס, לזיהוי בלבד</div>' : '') + breakdown + anchorsSummary : '';
   const kindBtn = (kind, label, icon) => {
@@ -1502,7 +1502,7 @@ function saveReceiptDraft() {
     // אם רק הפענוח חורג ממקום האחסון, שומרים לפחות את הספירה העדכנית
     // ומחליפים פענוח ישן שהיה עלול לחזור בטעות אחרי צילום חדש שנכשל בשמירה.
     try { draft.paperScan = null; localStorage.setItem(RECEIPT_DRAFT_KEY, JSON.stringify(draft)); } catch (draftError) {}
-    showToast(aiScanResponse ? 'לא ניתן לשמור את הפענוח במכשיר. הוא עדיין פתוח כאן — אל תרענן או תסגור לפני שמירת התעודה.' : 'לא ניתן לשמור את טיוטת התעודה במכשיר', null, null, 7000);
+    showToast(aiScanResponse ? 'לא ניתן לשמור את הקריאה במכשיר. היא עדיין פתוחה כאן — אל תרענן ואל תסגור לפני שמירת התעודה.' : 'לא ניתן לשמור את טיוטת התעודה במכשיר', null, null, 7000);
     return false;
   }
 }
@@ -1534,7 +1534,7 @@ function restoreReceiptDraft() {
         const sameAnchors = !receiptNotes.length || (paper.notes.length === receiptNotes.length
           && paper.notes.every((note, i) => JSON.stringify(normNote(note)) === JSON.stringify(normNote(receiptNotes[i]))));
         if (paper.ok && paper.notes.length === aiScanDocuments.length && sameAnchors) bermanSetPaperAnchors(paper);
-        else { receiptPaperScanState = 'failed'; receiptPaperScanProblems = paper.problems.length ? paper.problems : ['הפענוח השמור אינו תואם לכל נתוני התעודות']; }
+        else { receiptPaperScanState = 'failed'; receiptPaperScanProblems = paper.problems.length ? paper.problems : ['הקריאה השמורה לא תואמת לנתוני התעודות']; }
       } else if (receiptAnchorSource === 'paper' && receiptNotes.length) receiptPaperScanState = 'summary-only';
       if (o.localReconcile && Array.isArray(o.localReconcile.rows)) {
         const local = sharedReceiptDecode(o.localReconcile); reconcileData = local.rows; localReconcileSource = local.source; localReconcilePaper = local.paper; reconcileAiAudit = local.audit; reconcilePaperEntered = !!local.entered; reconcileCheckMode = !!local.checkMode; rcStep = local.step || null; aiReceivedEdits = aiReceivedEditsSanitize(local.edits); // v149
@@ -2301,7 +2301,7 @@ async function restoreTrashItem(trashId) {
   if (!it || !it.collectionName || !it.originalId || !it.data) { showToast('לא ניתן לשחזר את הרשומה הזאת', null, null, 3000); return; }
   if (it.reason === 'merge-return' && it.mergeTargetId && it.mergeTargetBackup) {
     const plan = mergeRestorePlan(it, returns.find(x => x.id === it.mergeTargetId));
-    if (plan.mode === 'blocked-credited') { showToast('התעודה המאוחדת כבר אומתה — בטל קודם את אימות הזיכוי שלה ואז שחזר.', null, null, 4500); return; }
+    if (plan.mode === 'blocked-credited') { showToast('התעודה המאוחדת כבר זוכתה — קודם "פתח מחדש לתיקון", ואז שחזר.', null, null, 4500); return; }
     if (plan.mode === 'blocked-newer-merge') { showToast('בוצע לתעודה מיזוג נוסף מאוחר יותר — שחזר קודם את רשומת המיזוג החדשה יותר בסל.', null, null, 4500); return; }
     const writes = [{ op: 'set', path: dataPath('returns', it.originalId), data: cloneSafe({ ...it.data, id: it.originalId }) }];
     if (plan.mode === 'full-unmerge') writes.push({ op: 'set', path: dataPath('returns', it.mergeTargetId), data: cloneSafe({ ...it.mergeTargetBackup, id: it.mergeTargetId }) });
@@ -3029,14 +3029,14 @@ function buildSystemHealth() {
     status: openReceipts.length ? 'warn' : 'ok',
     title: 'תעודות עם הפרש פתוח',
     text: openReceipts.length ? ('יש ' + openReceipts.length + ' תעודות קליטה עם חוסר/עודף שלא נסגר.') : 'אין תעודות קליטה עם הפרש פתוח.',
-    detail: openReceipts.length ? (function () { const b = receiptsBalance(); return ['חוסר ' + mtxQty(b.shortUnits) + ' יח׳ · עודף ' + mtxQty(b.overUnits) + ' יח׳', b.gapUnits > 0 ? mtxQty(b.gapUnits) + ' יח׳ בנייר שטרם שויכו' : '', b.gapExtra > 0 ? mtxQty(b.gapExtra) + ' יח׳ מעבר לנייר' : '', b.awaiting > 0 ? b.awaiting + ' ממתינות לנייר' : ''].filter(Boolean).join(' · '); })() : '',
+    detail: openReceipts.length ? (function () { const b = receiptsBalance(); return ['חוסר ' + mtxQty(b.shortUnits) + ' יח׳ · עודף ' + mtxQty(b.overUnits) + ' יח׳', b.gapUnits > 0 ? mtxQty(b.gapUnits) + ' יח׳ בנייר שטרם שויכו' : '', b.gapExtra > 0 ? mtxQty(b.gapExtra) + ' יח׳ מעבר לנייר' : '', b.awaiting > 0 ? b.awaiting + ' מחכות לנייר' : ''].filter(Boolean).join(' · '); })() : '',
     actionRole: openReceipts.length ? 'health-go-receipts' : null,
     actionText: 'תעודות'
   });
   items.push({
     status: noDocReceipts.length ? 'warn' : 'ok',
     title: 'קליטות בלי תעודה',
-    text: noDocReceipts.length ? ('יש ' + noDocReceipts.length + ' קליטות שנעשו לפי ספירה בלבד וממתינות לנייר מהספק.') : 'אין קליטות שממתינות לתעודה.',
+    text: noDocReceipts.length ? ('יש ' + noDocReceipts.length + ' קליטות לפי ספירה — מחכות לנייר.') : 'אין קליטות שמחכות לנייר.',
     detail: noDocReceipts.length ? ('הישנה ביותר: ' + dDisp(storedReceiptDate(noDocReceipts.slice().sort((a, b) => (Number(a.timestamp) || 0) - (Number(b.timestamp) || 0))[0]))) : '',
     actionRole: noDocReceipts.length ? 'health-go-receipts' : null,
     actionText: 'תעודות'
@@ -3372,8 +3372,8 @@ function pendingReturnsBannerHtml() {
   // v141: אדום רק כשבאחת מהן פער בזיכוי (חסר או עודף לטיפול); החזרה שרק ממתינה לתעודת זיכוי — בכתום
   const gaps = states.filter(s => s === 'open').length;
   const cls = gaps ? 'bg-rose-600 text-white' : 'bg-amber-400 text-amber-900';
-  const text = gaps ? (gaps === 1 ? 'יש פער בזיכוי בתעודת חזרות' : 'יש פער בזיכוי ב-' + gaps + ' תעודות חזרות') : (pendingRet === 1 ? 'יש תעודת חזרות פתוחה לאימות' : 'יש ' + pendingRet + ' תעודות חזרות פתוחות לאימות');
-  return '<div class="flex gap-2 mb-3"><button data-role="ret-history" class="btn-tap flex-1 min-w-0 ' + cls + ' rounded-xl py-3.5 px-3 font-black text-base flex items-center justify-between gap-2 shadow-md"><span class="min-w-0 truncate"><i class="fa-solid ' + (gaps ? 'fa-triangle-exclamation' : 'fa-hourglass-half') + '"></i> ' + text + '</span><span class="text-xs font-black bg-white/20 px-2 py-1 rounded-lg shrink-0">' + (gaps ? 'לפרטים ←' : 'לאימות ←') + '</span></button>' +
+  const text = gaps ? (gaps === 1 ? 'חזרה אחת עם פער בזיכוי' : gaps + ' חזרות עם פער בזיכוי') : (pendingRet === 1 ? 'חזרה אחת מחכה לזיכוי' : pendingRet + ' חזרות מחכות לזיכוי');
+  return '<div class="flex gap-2 mb-3"><button data-role="ret-history" class="btn-tap flex-1 min-w-0 ' + cls + ' rounded-xl py-3.5 px-3 font-black text-base flex items-center justify-between gap-2 shadow-md"><span class="min-w-0 truncate"><i class="fa-solid ' + (gaps ? 'fa-triangle-exclamation' : 'fa-hourglass-half') + '"></i> ' + text + '</span><span class="text-xs font-black bg-white/20 px-2 py-1 rounded-lg shrink-0">' + (gaps ? 'לפרטים ←' : 'לטיפול ←') + '</span></button>' +
     '</div>'; // v126: צילום — רק בכפתור "צלם נייר מהנהג" שבפס העליון
 }
 // v152: הבאנר יושב במיכל משלו ומתרענן במקום (refreshPendingReturnsBanner) בכל פעם שמקור של המאזן מגיע או משתנה,
@@ -3938,7 +3938,7 @@ function openReturnApproveConfirm(id) {
       // v103: אם התעודה השתנתה או אומתה ממכשיר אחר בזמן שהחלון היה פתוח, היא
       // כבר אינה "כל מה שהוחזר" — לא סוגרים אותה בשמו
       const cur = returns.find(x => x.id === id);
-      if (!cur || cur.credited) { showToast('התעודה כבר אומתה או הוסרה במכשיר אחר', null, null, 2600); return; }
+      if (!cur || cur.credited) { showToast('התעודה כבר זוכתה או נמחקה במכשיר אחר', null, null, 2600); return; }
       if (returnItemsSignature(cur) !== sig) { showToast('התעודה השתנתה בזמן האישור — בדוק שוב מול הנייר', null, null, 3200); return; }
       markReturnVerified(id, typed, sig).then(ok => { if (ok && currentView === 'returnReconcile' && returnVerify && returnVerify.id === id) { returnVerify = null; setView('receiptsHistory'); } });
     });
@@ -4616,7 +4616,7 @@ function renderReturnItemsEdit() {
       '<div class="flex justify-between text-sm font-bold text-amber-900"><span>לפני העריכה</span><span>' + returnEdit.baseUnits + ' יח׳ · ' + returnEdit.baseLines + ' שורות</span></div>' +
       (returnEdit.wasCredited && returnEdit.creditedUnits != null ? '<div class="flex justify-between text-sm font-bold text-amber-900 mt-1"><span>זוכו לפי האימות</span><span>' + returnEdit.creditedUnits + ' יח׳</span></div>' : '') +
       '<div class="flex justify-between text-lg font-black text-amber-900 mt-1.5 pt-1.5 border-t border-amber-200"><span>אחרי העריכה</span><span id="reUnits">' + retEditUnitsText() + '</span></div>' +
-      (returnEdit.wasCredited ? '<div class="text-[11px] font-bold text-amber-800 mt-1">התעודה כבר אומתה: מה שזוכה על כל שורה נשמר. הוספת יחידות פותחת חוסר בזיכוי עד שתאמת שוב.</div>' : '') +
+      (returnEdit.wasCredited ? '<div class="text-[11px] font-bold text-amber-800 mt-1">התעודה כבר זוכתה — הזיכוי בכל שורה נשמר. הוספת יחידות תפתח חוסר בזיכוי.</div>' : '') +
     '</div>' +
     (hasDeposit ? '<div class="bg-indigo-50 border border-indigo-200 rounded-xl p-2.5 mb-3 text-[11px] font-bold text-indigo-800"><i class="fa-solid fa-circle-info"></i> יש בתעודה שורות פיקדון — אם שינית כמות של מוצר עם פיקדון, עדכן גם את שורת הפיקדון שלו.</div>' : '') +
     '<div class="space-y-2 mb-3">' + items.map(retEditRowHtml).join('') + '</div>' +
@@ -6716,8 +6716,8 @@ function receivingAttachBannerHtml() {
   if (!receiptAttachTarget) return '';
   return '<div class="rounded-2xl bg-amber-50 border-2 border-amber-300 p-3 mb-3">' +
     '<div class="font-black text-amber-900 text-sm"><i class="fa-solid fa-paperclip"></i> צירוף תעודה לקליטה מ-' + htmlEscape(receiptAttachTarget.label || '') + '</div>' +
-    '<div class="text-[11px] font-bold text-amber-800 leading-relaxed mt-0.5">' + receiptList.length + ' שורות מהספירה כבר בפנים. צלם את התעודה בכפתור "צלם נייר מהנהג" למעלה — מכאן זו קליטה רגילה לגמרי, והבדיקה תרוץ מול מה שנספר אז.</div>' +
-    '<button data-role="rc-attach-cancel" class="btn-tap w-full mt-2 bg-white border border-amber-300 text-amber-800 rounded-xl py-2 font-black text-xs">בטל צירוף — התעודה תישאר ממתינה לנייר</button>' +
+    '<div class="text-[11px] font-bold text-amber-800 leading-relaxed mt-0.5">' + receiptList.length + ' שורות מהספירה כבר בפנים. צלם את התעודה בכפתור "צלם נייר מהנהג" למעלה.</div>' +
+    '<button data-role="rc-attach-cancel" class="btn-tap w-full mt-2 bg-white border border-amber-300 text-amber-800 rounded-xl py-2 font-black text-xs">בטל צירוף — התעודה תחכה לנייר</button>' +
   '</div>';
 }
 // Manual checking supplies only the physical quantities. The paper, pricing,
@@ -6751,16 +6751,16 @@ function receiptUsesManualQuantities() {
 function receiptManualReceivingHtml() {
   const running = aiScanBusy || receiptPaperScanState === 'running';
   const ready = !running && receiptPaperScanState === 'ok' && !!aiScanResponse;
-  const problems = receiptPaperScanProblems.length ? receiptPaperScanProblems : [aiScanError || 'הפענוח לא הושלם. בדוק את צילומי התעודה כדי להמשיך.'];
+  const problems = receiptPaperScanProblems.length ? receiptPaperScanProblems : [aiScanError || 'הקריאה לא הושלמה. בדוק את צילומי התעודה.'];
   // v171: בזמן שהנייר נקרא אפשר כבר לסרוק — "התחל לסרוק בינתיים" פותח את חלון הבדיקה; לא מוצע כשכבר יש בדיקה שסומנו בה שורות
   // ועוד נייר נקרא (receiptLinePendingAllowed)
   const scanNow = (text, cls) => receiptLinePendingAllowed() ? '<button data-role="rc-quantity-lines" class="btn-tap w-full min-h-[52px] ' + cls + ' rounded-2xl bg-indigo-600 text-white font-black text-base flex items-center justify-center gap-2"><i class="fa-solid fa-barcode" aria-hidden="true"></i> ' + text + '</button>' : '';
   // הנייר לא אישר את עצמו — אותו כרטיס כמו במסך הסריקה (להקליד את שני המספרים, או לצלם שוב); הסבב נגמר בלי תעודת משלוח —
   // הכרטיס שמעל (receivingNoDeliveryBoxHtml)
   const failed = receivingNoDeliveryYet() ? '' : (paperScanStatusHtml() ||
-    '<div role="status" class="rounded-xl bg-amber-50 border border-amber-300 p-4 mb-3 text-base font-bold text-amber-900">צריך להשלים את פענוח התעודה<div class="mt-2 text-sm">' + problems.map(htmlEscape).join('<br>') + '</div><button data-role="rc-paper-rescan" class="btn-tap w-full bg-white border border-amber-300 rounded-xl py-3 mt-3">בדוק את צילומי התעודה</button></div>');
+    '<div role="status" class="rounded-xl bg-amber-50 border border-amber-300 p-4 mb-3 text-base font-bold text-amber-900">צריך להשלים את קריאת התעודה<div class="mt-2 text-sm">' + problems.map(htmlEscape).join('<br>') + '</div><button data-role="rc-paper-rescan" class="btn-tap w-full bg-white border border-amber-300 rounded-xl py-3 mt-3">בדוק את צילומי התעודה</button></div>');
   const status = running
-    ? '<div role="status" class="rounded-xl bg-blue-50 border border-blue-200 p-4 mb-3 text-base font-bold text-blue-800"><i class="fa-solid fa-circle-notch fa-spin"></i> ' + htmlEscape(aiScanProgressText || 'מפענח את התעודה…') + '<div class="mt-2 text-sm">כשתעודת המשלוח תיכנס לקליטה אפשר לבדוק שורה-שורה, לאשר שהכל הגיע או לדווח על חוסרים ועודפים. אפשר כבר לסרוק מוצרים.</div>' +
+    ? '<div role="status" class="rounded-xl bg-blue-50 border border-blue-200 p-4 mb-3 text-base font-bold text-blue-800"><i class="fa-solid fa-circle-notch fa-spin"></i> ' + htmlEscape(aiScanProgressText || 'קורא את התעודה…') + '<div class="mt-2 text-sm">כשהקריאה תסתיים, תבחר איך לבדוק. אפשר כבר לסרוק מוצרים.</div>' +
       scanNow(receiptList.length ? 'המשך לסרוק בינתיים' : 'התחל לסרוק בינתיים — בדיקה שורה-שורה', 'mt-3') + '</div>'
     : ready ? ''
     : failed + scanNow(receiptList.length ? 'המשך לסרוק בינתיים' : 'סרוק מוצרים בינתיים', 'mb-3');
@@ -7153,7 +7153,7 @@ function receiptGateCompleteNewProduct(savedProduct, context) {
 function receiptCountBlocked(lines) {
   const gate = receiptPaperGate();
   if (!gate) {
-    showToast('צריך להשלים את זיהוי המוצרים ובדיקת הפענוח לפני אישור הכמויות', null, null, 4500);
+    showToast('צריך להשלים את זיהוי המוצרים ובדיקת התעודה לפני אישור הכמויות', null, null, 4500);
     if (aiScanResponse && !aiScanBusy && receiptPaperScanState === 'ok') openReconcile();
     return;
   }
@@ -8720,7 +8720,7 @@ function renderReceivingScreen() {
   const opened = receiptAttachTarget ? receiptOpened : (receiptOpened || (receiptList.length > 0 && !receiptPhotoStepPending()));
   if (opened) document.body.classList.remove('photo-start');
   const noDocRecs = receipts.filter(receiptAwaitingDoc);
-  const noDocBanner = noDocRecs.length ? '<button data-role="rc-history" class="btn-tap w-full bg-amber-50 border border-amber-300 text-amber-800 rounded-xl py-2.5 px-3 font-bold text-sm flex items-center justify-between gap-2 mb-3"><span><i class="fa-solid fa-file-circle-xmark"></i> ' + (noDocRecs.length === 1 ? 'קליטה אחת בלי תעודה — ממתינה לנייר' : noDocRecs.length + ' קליטות בלי תעודה — ממתינות לנייר') + '</span><span class="text-xs font-black bg-amber-100 px-2 py-0.5 rounded-lg">לצירוף ←</span></button>' : '';
+  const noDocBanner = noDocRecs.length ? '<button data-role="rc-history" class="btn-tap w-full bg-amber-50 border border-amber-300 text-amber-800 rounded-xl py-2.5 px-3 font-bold text-sm flex items-center justify-between gap-2 mb-3"><span><i class="fa-solid fa-file-circle-xmark"></i> ' + (noDocRecs.length === 1 ? 'קליטה אחת בלי תעודה — מחכה לנייר' : noDocRecs.length + ' קליטות בלי תעודה — מחכות לנייר') + '</span><span class="text-xs font-black bg-amber-100 px-2 py-0.5 rounded-lg">לצירוף ←</span></button>' : '';
   // v129: במקום "N תעודות עם הפרש פתוח" וכפתור המאזן בפס — מה פתוח מול ברמן, משפט לכל דבר (בזמן ספירה — שורה אחת)
   const openBanner = openIssuesBannerHtml({ compact: opened });
   const banner = receiptDuplicatePaperHtml() + noDocBanner + openBanner;
@@ -9051,7 +9051,7 @@ function finishReceipt() {
       (receiptNoteLines != null ? '<div class="flex items-center justify-between font-black text-sm mt-1 ' + (receiptNoteLines === receiptList.length ? 'text-emerald-700' : 'text-amber-600') + '"><span>סה"כ שורות בנייר</span><span>' + receiptNoteLines + (receiptNoteLines === receiptList.length ? ' ✓' : ' (נקלטו ' + receiptList.length + ')') + '</span></div>' : '')
     : '';
   $('rsBody').innerHTML = '<div id="rsOcrReview">' + ocrReviewPanelHtml() + '</div>' +
-    (savingNoDoc ? '<div class="rounded-xl bg-amber-50 border-2 border-amber-300 p-3 mb-3 text-xs font-bold text-amber-900 leading-relaxed"><span class="font-black"><i class="fa-solid fa-file-circle-xmark"></i> אין תעודה — נשמר לפי ספירה.</span> הכמויות לא אומתו מול נייר. התעודה תישמר <b>פתוחה</b>, וכשהנייר יגיע תצלם אותו מכרטיס התעודה בהיסטוריה והבדיקה תרוץ מול הספירה הזאת.</div>' : '') +
+    (savingNoDoc ? '<div class="rounded-xl bg-amber-50 border-2 border-amber-300 p-3 mb-3 text-xs font-bold text-amber-900 leading-relaxed"><span class="font-black"><i class="fa-solid fa-file-circle-xmark"></i> אין תעודה — נשמר לפי ספירה.</span> התעודה תישמר <b>פתוחה</b>. כשהנייר יגיע — צלם אותו בכפתור "צלם נייר מהנהג" למעלה.</div>' : '') +
     '<div class="bg-slate-50 rounded-xl p-3 max-h-56 overflow-y-auto border border-slate-100 mb-3">' + listHtml + '</div>' +
     '<div class="flex items-center justify-between text-slate-900 font-black text-xl mt-2 pt-2 border-t border-slate-200"><span>נספר</span><span>' + scannedUnits + ' יח׳ · ' + receiptList.length + ' שורות</span></div>' +
     anchorsHtml +
@@ -9403,7 +9403,7 @@ function bermanSetPaperAnchors(paper) {
 function paperScanStatusHtml() {
   if (receiptEntryMode !== 'photo') return '';
   if (receiptPaperScanState === 'summary-only') {
-    return '<div class="rounded-xl bg-amber-50 border border-amber-300 p-3 mb-3 text-xs font-bold text-amber-900">סיכום התעודה שמור, אך פירוט הפענוח אינו זמין בטיוטה הזאת. לבדיקת פערים יידרש צילום מחדש.</div>';
+    return '<div class="rounded-xl bg-amber-50 border border-amber-300 p-3 mb-3 text-xs font-bold text-amber-900">סיכום התעודה שמור, אבל פירוט הקריאה לא זמין בטיוטה הזאת. לבדיקת פערים צריך לצלם שוב.</div>';
   }
   if (aiScanBusy || receiptPaperScanState === 'running') {
     return '<div class="rounded-xl bg-violet-50 border border-violet-200 p-2.5 mb-3 text-[11px] font-black text-violet-800 flex items-center gap-2">' +
@@ -9412,7 +9412,7 @@ function paperScanStatusHtml() {
   if (receiptPaperScanState === 'ok' && receiptNoteUnits != null) {
     // v122: העוגנים הם יחידות ושורות; הסכום המודפס מוצג לזיהוי בלבד.
     return '<div class="rounded-xl bg-emerald-50 border border-emerald-200 p-2.5 mb-3 text-[11px] font-black text-emerald-800">' +
-      '<i class="fa-solid fa-file-circle-check"></i> העוגנים נקראו מהתעודה ואומתו מול בלוק הסיכום שלה — ' + receiptNoteUnits + ' יח׳' +
+      '<i class="fa-solid fa-file-circle-check"></i> התעודה נקראה והסיכום תואם ✓ — ' + receiptNoteUnits + ' יח׳' +
       (receiptNoteLines != null ? ' · ' + receiptNoteLines + ' שורות' : '') +
       (Number(receiptNoteTotal) > 0 ? ' · ₪' + fmtMoney(receiptNoteTotal) + ' (לזיהוי בלבד)' : '') + '</div>';
   }
@@ -11441,7 +11441,7 @@ function aiUpdateOrientationControls() {
   // v177: תעודה ארוכה שחולקה מוצגת כולה (aiPaintOrientationReview) — וכך גם ההנחיה, התרשים וכפתור האישור
   const whole = aiOrientationWhole(session, aiOrientationLocation(session.page));
   if (title) title.textContent = reviewOnly ? 'צילום העמוד' : cropMode ? 'חיתוך התמונה' : 'בדיקת התמונה';
-  if (hint) hint.textContent = reviewOnly ? 'צפייה בתמונה ששימשה לפענוח.'
+  if (hint) hint.textContent = reviewOnly ? 'צפייה בתמונה ששימשה לקריאה.'
     // v177: חיתוך ידני של תעודה שחולקה נעשה על הצילום המלא (aiCropWholeNote), ומה שנחתך ביד נשלח כתמונה אחת
     : cropMode ? (session.wasSplit ? 'גרור את הפינות כך שכל התעודה בתוך המסגרת, מהכותרת עד הסיכום. תמונה שנחתכת ביד נשלחת כתמונה אחת.' : 'גרור את הפינות רק אם צריך. השאר את כל הטקסט והסיכומים בתוך המסגרת.')
     // v177: כל התעודה על המסך — אומרים זאת ראשון, ואז למה יש קו מקווקו, ומה לבדוק. (עד 176: "חולקה ל-2 חלקים… האזור
@@ -11460,7 +11460,7 @@ function aiUpdateOrientationControls() {
   if (hint && !reviewOnly && !cropMode && session.page.autoRotated) hint.textContent = 'הצילום יצא שוכב ויושר לבד — ודא שהכותרת למעלה (הפוך? סובב פעמיים). ' + hint.textContent;
   // v175: צילום של נייר מהנהג נקרא מיד אחרי האישור — בלי כפתור "קרא" נוסף
   const note = $('aiOrientationNote');
-  if (note) note.textContent = session.paper ? 'התמונה לא תישלח ל-AI לפני האישור. אחרי האישור הקריאה מתחילה לבד.' : 'התמונה לא תישלח ל-AI לפני האישור.';
+  if (note) note.textContent = session.paper ? 'התמונה לא תישלח לפני האישור. אחרי האישור הקריאה מתחילה לבד.' : 'התמונה לא תישלח לפני האישור.';
   ['aiOrientationCancel', 'aiOrientationRotateRow', 'aiOrientationCropRow'].forEach(id => { const node = $(id); if (node) node.classList.toggle('hidden', reviewOnly); });
   if (crop) crop.innerHTML = cropMode ? 'בטל חיתוך' : '<i class="fa-solid fa-crop-simple ml-1"></i> חתוך תמונה';
   const canRestore = !!((cropMode || session.page.cropped) && (session.page.originalImage || session.page.sourceBlob));
@@ -12163,7 +12163,7 @@ function bermanOcrReviewHtml() {
     // אישור; במקומו נאמר במפורש מה לא אומת, ומאשרים במשפט אחד.
     if (!reviewFields.length) {
       return '<div data-ocr-review class="ocr-review"><div class="ocr-review-notice">'
-        + '<div class="font-black">הקריאה לא אומתה במלואה</div><p>לא נמצא מספר מסוים לבדיקה. השווה את בלוק הסיכום בתחתית התעודה למה שמוצג למעלה, ואשר. הספירה שלך שמורה.</p></div>'
+        + '<div class="font-black">הקריאה לא אומתה במלואה</div><p>אין מספר לבדיקה. השווה את הסיכום בתחתית התעודה למה שמוצג למעלה, ואשר. הספירה שלך שמורה.</p></div>'
         + '<button data-role="berman-ocr-confirm" data-id="' + doc.noteIndex + '" class="btn-tap w-full bg-amber-700 text-white rounded-xl p-3 mt-3 font-black">בדקתי מול התעודה — המשך</button></div>';
     }
     reviewFields.forEach(field => {
@@ -13014,7 +13014,7 @@ function aiEvaluateInvoiceScan(payload) {
   const returned = new Map();
   scan.documents.forEach(doc => {
     const idx = Number(doc.noteIndex);
-    if (!Number.isInteger(idx) || returned.has(idx)) errors.push('מספור המסמכים שחזר מה-AI אינו תקין');
+    if (!Number.isInteger(idx) || returned.has(idx)) errors.push('מספור התעודות בקריאה לא תקין');
     else returned.set(idx, doc);
   });
   let extractedUnits = 0;
@@ -13035,7 +13035,7 @@ function aiEvaluateInvoiceScan(payload) {
       missingDocuments++;
       unitsAnchorsOk = false;
       const why = documentFailureReason(index);
-      errors.push('תעודה ' + (index + 1) + ': לא התקבל פענוח מה-AI' + (why ? ' — ' + why : '') + '. צלם את התעודה הזאת שוב — בלעדיה אי אפשר להשוות מול הנייר.');
+      errors.push('תעודה ' + (index + 1) + ': התעודה לא נקראה' + (why ? ' — ' + why : '') + '. צלם את התעודה הזאת שוב — בלעדיה אי אפשר להשוות מול הנייר.');
       return;
     }
     if (!Array.isArray(doc.rows) || !doc.rows.length) {
@@ -13047,10 +13047,10 @@ function aiEvaluateInvoiceScan(payload) {
     // הכותרת שה-AI קרא — שני עדים בלתי תלויים על אותו נייר. סתירה עוצרת.
     const docIsCredit = inputDoc && inputDoc.kind === 'credit';
     const docSign = docIsCredit ? -1 : 1;
-    if (doc.docType === 'credit' && !docIsCredit) errors.push('תעודה ' + (index + 1) + ': ה-AI קרא בכותרת תעודת זיכוי/החזרה, אך היא הוקלדה כחיוב. אם היא מבטלת חיוב מאותו משלוח — סמן אותה "זיכוי (מינוס)" בנתוני התעודה; אם הסחורה הוחזרה לנהג — מקומה במסך החזרות.');
-    else if (doc.docType === 'invoice' && docIsCredit) errors.push('תעודה ' + (index + 1) + ': סומנה כזיכוי (מינוס), אך ה-AI קרא בכותרת תעודת משלוח/חשבונית רגילה. בדוק את הסימון.');
+    if (doc.docType === 'credit' && !docIsCredit) errors.push('תעודה ' + (index + 1) + ': בכותרת כתוב זיכוי/החזרה, אבל היא הוקלדה כחיוב. אם היא מבטלת חיוב מאותו משלוח — סמן "זיכוי (מינוס)" בנתוני התעודה; אם הסחורה הוחזרה לנהג — היא שייכת למסך החזרות.');
+    else if (doc.docType === 'invoice' && docIsCredit) errors.push('תעודה ' + (index + 1) + ': סומנה כזיכוי (מינוס), אבל בכותרת כתוב תעודת משלוח/חשבונית. בדוק את הסימון.');
     else if (docIsCredit && doc.docType !== 'credit') warnings.push('תעודה ' + (index + 1) + ': סומנה כזיכוי אך כותרת המסמך לא נקראה בוודאות — הסימון שהוקלד הוא הקובע.');
-    if (Number(doc.pageCount) !== aiScanDocumentPageCount(inputDoc)) errors.push('תעודה ' + (index + 1) + ': מספר העמודים שפוענחו אינו זהה למספר התמונות שצולמו');
+    if (Number(doc.pageCount) !== aiScanDocumentPageCount(inputDoc)) errors.push('תעודה ' + (index + 1) + ': מספר העמודים שנקראו לא שווה למספר התמונות');
     const docConfidence = Number(doc.confidence);
     if (!isFinite(docConfidence) || docConfidence < 0.55) warnings.push('תעודה ' + (index + 1) + ': ביטחון הקריאה של הכותרת נמוך — השורות יאושרו רק אם היחידות והשורות נסגרות מול המודפס');
     else if (docConfidence < 0.78) warnings.push('תעודה ' + (index + 1) + ': ביטחון הקריאה בינוני — בדוק היטב לפני אישור');
@@ -13451,8 +13451,8 @@ async function aiRequestSingleDocScan(token, pages, expected, verificationTarget
     const error = new Error(
       code === 'rate_limited' ? 'בוצעו יותר מדי ניסיונות. המתן 10 דקות ונסה שוב.'
         : (code === 'invalid_auth' || code === 'auth_required') ? 'האימות המאובטח נכשל. רענן את האפליקציה ונסה שוב.'
-        : (code === 'incomplete_model_output' || code === 'model_refusal' || code === 'invalid_model_output') ? 'ה-AI לא החזיר פענוח מלא ובטוח לתעודה זו.'
-        : (code === 'openai_error' && payload.message) ? 'שירות ה-AI החזיר שגיאה: ' + payload.message
+        : (code === 'incomplete_model_output' || code === 'model_refusal' || code === 'invalid_model_output') ? 'התעודה הזו לא נקראה עד הסוף.'
+        : (code === 'openai_error' && payload.message) ? 'שירות הקריאה החזיר שגיאה: ' + payload.message
         : (typeof payload.message === 'string' && payload.message.trim()) ? payload.message.trim() // v50: שרת שמוותר עם הסבר עברי (למשל anchor_pre_discount) — ההסבר מוצג כלשונו
         : 'הסריקה החכמה לא הצליחה לתעודה זו.'
     );
@@ -13631,7 +13631,7 @@ async function aiScanSingleDocPipeline(token, docIndex, opts) {
     }
   }
   if (!best.doc) {
-    const error = new Error('ה-AI לא החזיר פענוח עבור התעודה.');
+    const error = new Error('התעודה לא נקראה.');
     throw error;
   }
   const verification = best.payload.verification;
@@ -13730,16 +13730,16 @@ async function aiRunInvoiceScan({ background = false, onStarted = null } = {}) {
     if (aiScanBusy) return;
     if (!canEditSharedReceipt()) { sharedReceiptReadOnlyNotice(); refreshScanHost(); return; } // v137: בזמן ההמתנה הקליטה עברה לטלפון אחר — לא קוראים בתשלום
   }
-  if (aiScanDocuments.length > 4) { showToast('ניתן לפענח עד 4 תעודות בפעולה אחת', null, null, 3200); return; }
-  if (aiTotalPages() > 8) { showToast('ניתן לפענח עד 8 עמודים בפעולה אחת', null, null, 3200); return; }
+  if (aiScanDocuments.length > 4) { showToast('אפשר לקרוא עד 4 תעודות בפעם אחת', null, null, 3200); return; }
+  if (aiTotalPages() > 8) { showToast('אפשר לקרוא עד 8 עמודים בפעם אחת', null, null, 3200); return; }
   if (!aiScanDocuments.length || aiScanDocuments.some(d => !d.pages.length)) { showToast('צלם לפחות עמוד אחד מכל תעודה', null, null, 3000); return; }
-  if (!aiAllPagesOrientationConfirmed()) { showToast('אשר שכל התמונות ישרות לפני הפענוח', null, null, 3200); aiOpenNextUnconfirmedOrientation(); return; }
+  if (!aiAllPagesOrientationConfirmed()) { showToast('אשר שכל התמונות ישרות לפני הקריאה', null, null, 3200); aiOpenNextUnconfirmedOrientation(); return; }
   if (!auth || !auth.currentUser) { showToast('עדיין אין חיבור מאובטח — המתן רגע ונסה שוב', null, null, 3000); return; }
   invalidateAiInvoiceResult();
   const scanSession = aiScanSession;
   if (onStarted) onStarted(scanSession);
   aiDetailsOpen = false; // v43: כל סריקה מתחילה במסך הפשוט
-  aiScanBusy = true; aiScanProgressText = aiScanDocuments.length > 1 ? 'ה-AI קורא ' + aiScanDocuments.length + ' תעודות, אחת אחרי השנייה…' : 'ה-AI קורא את דפי התעודה…'; aiScanError = ''; aiScanResponse = null; aiScanEvaluation = null; aiScanAutoRotationNote = ''; aiScanAttemptCount = 0; refreshScanHost();
+  aiScanBusy = true; aiScanProgressText = aiScanDocuments.length > 1 ? 'קורא ' + aiScanDocuments.length + ' תעודות, אחת אחרי השנייה…' : 'קורא את התעודה…'; aiScanError = ''; aiScanResponse = null; aiScanEvaluation = null; aiScanAutoRotationNote = ''; aiScanAttemptCount = 0; refreshScanHost();
   receivingUploads++;
   saveReceiptDraft();
   try {
@@ -13754,8 +13754,8 @@ async function aiRunInvoiceScan({ background = false, onStarted = null } = {}) {
     const results = [];
     for (let docIndex = 0; docIndex < aiScanDocuments.length; docIndex++) {
       aiScanProgressText = aiScanDocuments.length > 1
-        ? 'ה-AI קורא תעודה ' + (docIndex + 1) + ' מתוך ' + aiScanDocuments.length + '…'
-        : 'ה-AI קורא את דפי התעודה…';
+        ? 'קורא תעודה ' + (docIndex + 1) + ' מתוך ' + aiScanDocuments.length + '…'
+        : 'קורא את התעודה…';
       refreshScanHost();
       saveReceiptDraft();
       try {
@@ -13776,7 +13776,7 @@ async function aiRunInvoiceScan({ background = false, onStarted = null } = {}) {
       const text = (aiScanDocuments.length > 1 ? 'תעודה ' + (result.docIndex + 1) + ': ' : '') + warning;
       if (!mergedWarnings.includes(text)) mergedWarnings.push(text);
     }));
-    results.filter(result => !result.ok).forEach(result => mergedWarnings.push('תעודה ' + (result.docIndex + 1) + ': הפענוח נכשל — ' + (result.errorMessage || '')));
+    results.filter(result => !result.ok).forEach(result => mergedWarnings.push('תעודה ' + (result.docIndex + 1) + ': הקריאה נכשלה — ' + (result.errorMessage || '')));
     okResults.forEach(result => { aiScanDocuments[result.docIndex] = Object.assign({}, aiScanDocuments[result.docIndex], { pages: result.pages }); });
     aiScanAttemptCount = results.reduce((max, result) => Math.max(max, result.attempts || 1), 1);
     aiScanAutoRotationNote = okResults.map(result => result.rotationText).filter(Boolean).join(' · ');
@@ -14220,7 +14220,7 @@ function aiSetFindingReceived(productId, value) {
   aiAnalyzeBusy = false; aiAnalyzeResult = null; aiAnalyzeError = '';
   reconcileAiAudit = null;
   try { aiScanEvaluation = aiEvaluateInvoiceScan(aiScanResponse); aiScanError = ''; }
-  catch (e) { aiScanError = 'לא הצלחתי להשוות כרגע. הפענוח נשמר; חזור לספירה ונסה שוב.'; }
+  catch (e) { aiScanError = 'לא הצלחתי להשוות כרגע. הקריאה נשמרה; חזור לספירה ונסה שוב.'; }
   saveReceiptDraft();
   try { updateCart(); } catch (cartError) {}
   if (currentView === 'reconcile') renderReconcile();
@@ -14721,7 +14721,7 @@ function aiBarcodeSuggestionPreviewHtml(suggestion) {
     const leftPct = (-100 * region.x / region.width).toFixed(4);
     const topPct = (-100 * region.y / region.height).toFixed(4);
     image = '<div class="relative h-28 overflow-hidden rounded-lg bg-white border border-slate-200" dir="ltr"><img src="' + location.page.dataUrl + '" alt="תקריב משורת התעודה" class="absolute max-w-none" style="width:' + widthPct + '%;height:' + heightPct + '%;left:' + leftPct + '%;top:' + topPct + '%;object-fit:fill"></div>' +
-      '<div class="text-[10px] font-bold text-slate-500 mt-1">תקריב משוער של השורה — המלבן סומן בידי ה־AI ומשמש לתצוגה בלבד.</div>';
+      '<div class="text-[10px] font-bold text-slate-500 mt-1">תקריב משוער של השורה — לתצוגה בלבד.</div>';
   } else {
     image = '<div class="h-32 rounded-lg overflow-hidden bg-white border border-slate-200"><img src="' + location.page.dataUrl + '" alt="צילום עמוד התעודה" class="w-full h-full object-contain"></div>' +
       '<div class="text-[10px] font-bold text-slate-500 mt-1">מיקום השורה לא נקרא בוודאות, לכן מוצג העמוד המלא.</div>';
@@ -14809,14 +14809,14 @@ function aiCompleteUnknownProduct(savedProduct, createContext) {
   });
   aiUnknownProductCreateContext = null;
   aiRefreshScanEvaluation();
-  aiScanError = aiScanEvaluation.valid ? '' : 'הפענוח עדיין דורש בדיקה — התעודה לא שונתה.';
+  aiScanError = aiScanEvaluation.valid ? '' : 'התעודה עדיין צריכה בדיקה — היא לא שונתה.';
   if (currentView === 'reconcile') renderReconcile();
   const rowCountText = verifiedRows.length > 1 ? (' · שויכו ' + verifiedRows.length + ' שורות') : '';
   showToast((aiScanEvaluation.valid ? 'המוצר נוסף והתוצאות חושבו מחדש' : 'המוצר נוסף. נשארו עוד שורות שדורשות טיפול') + rowCountText + '.', null, null, 3200);
   return true;
 }
 function aiInvoiceCaptureHtml() {
-  if (aiScanBusy) return '<div class="bg-white rounded-2xl border-2 border-violet-200 p-6 text-center mb-24"><i class="fa-solid fa-spinner fa-spin text-4xl text-violet-600"></i><div class="font-black text-lg mt-3">' + htmlEscape(aiScanProgressText || (aiScanResponse ? 'מכין את התוצאות…' : 'ה-AI קורא את כל דפי התעודות…')) + '</div><div class="text-xs text-slate-500 mt-1">אל תסגור את המסך. הקריאה והאימות עשויים לקחת כמה דקות.</div></div>';
+  if (aiScanBusy) return '<div class="bg-white rounded-2xl border-2 border-violet-200 p-6 text-center mb-24"><i class="fa-solid fa-spinner fa-spin text-4xl text-violet-600"></i><div class="font-black text-lg mt-3">' + htmlEscape(aiScanProgressText || (aiScanResponse ? 'מכין את התוצאות…' : 'קורא את התעודות…')) + '</div><div class="text-xs text-slate-500 mt-1">אל תסגור את המסך. זה יכול לקחת כמה דקות.</div></div>';
   if (aiScanEvaluation) {
     const ev = aiScanEvaluation;
     const actionableFindings = (Array.isArray(ev.findings) ? ev.findings : []).filter(aiIsActionableFinding);
@@ -14827,8 +14827,8 @@ function aiInvoiceCaptureHtml() {
     // שורה שלא שויכה היא בעיה לכל דבר — היא חוסמת סגירה, ולכן חייבת להיראות.
     const residualLines = residuals.map(residual => {
       const meta = residual.qty != null ? residual.qty + ' יח׳' : '';
-      return '<details class="rounded-xl border p-2.5 text-sm font-black bg-slate-50 border-slate-300 text-slate-700"><summary class="cursor-pointer list-none">🔎 נקראה אך לא שויכה: ' + htmlEscape(residual.description || ('שורה בתעודה ' + residual.docNumber)) + (meta ? ' — ' + htmlEscape(meta) : '') + '</summary>' +
-        '<div class="mt-1 text-[10px] font-bold text-slate-500">תעודה ' + residual.docNumber + (residual.lineNumber != null ? ', שורה ' + residual.lineNumber : '') + ' · ' + htmlEscape(residual.reason || 'לא נקראה בוודאות') + ' · אינה נתבעת ואינה משתתפת בחישוב.</div>' +
+      return '<details class="rounded-xl border p-2.5 text-sm font-black bg-slate-50 border-slate-300 text-slate-700"><summary class="cursor-pointer list-none">🔎 שורה שלא זוהתה: ' + htmlEscape(residual.description || ('שורה בתעודה ' + residual.docNumber)) + (meta ? ' — ' + htmlEscape(meta) : '') + '</summary>' +
+        '<div class="mt-1 text-[10px] font-bold text-slate-500">תעודה ' + residual.docNumber + (residual.lineNumber != null ? ', שורה ' + residual.lineNumber : '') + ' · ' + htmlEscape(residual.reason || 'לא נקראה בוודאות') + ' · לא נכנסת לחישוב.</div>' +
         aiBarcodeSuggestionPreviewHtml(residual) + '</details>';
     }).join('');
     // v178: פאנל האבחון היה תלוי בקיום ממצא פעיל, ולכן נעלם בדיוק במצב
@@ -14843,12 +14843,12 @@ function aiInvoiceCaptureHtml() {
     const findingsHtml = (!analyzerLed && actionableFindings.length ? aiActionableFindingsHtml(actionableFindings) : '') + balanceHtml + aiSafeBlock('הערות הקריאה', () => aiScanWarningsHtml(ev)) + residualLines + unknownCards + aiSafeBlock('המנתח', () => aiAnalyzeHtml(ev)) + aiSafeBlock('נתוני אבחון', () => aiScanDiagnosticsHtml(ev));
     const allGood = aiScanAllGood(ev);
     const statusHtml = allGood
-      ? '<div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 font-black text-emerald-800"><i class="fa-solid fa-circle-check ml-1"></i>הכול תואם — לא נמצאו חוסר או עודף.</div>'
+      ? '<div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 font-black text-emerald-800"><i class="fa-solid fa-circle-check ml-1"></i>הכול תואם ✓</div>'
       : (ev.valid ? '' :
-        '<div class="rounded-xl bg-amber-50 border border-amber-300 p-3"><div class="font-black text-amber-900 text-sm"><i class="fa-solid fa-triangle-exclamation ml-1"></i>הסריקה לא נסגרה במלואה — סגירת התעודה נעולה עד תיקון.' + (ev.basketComplete ? '' : ' עודפים יוצגו כשכל השורות ייקראו.') + '</div>' +
+        '<div class="rounded-xl bg-amber-50 border border-amber-300 p-3"><div class="font-black text-amber-900 text-sm"><i class="fa-solid fa-triangle-exclamation ml-1"></i>הסריקה לא הושלמה — אי אפשר עדיין לסגור את התעודה.' + (ev.basketComplete ? '' : ' עודפים יוצגו כשכל השורות ייקראו.') + '</div>' +
         (blockingReasonsHtml ? '<details class="mt-2 text-right"><summary class="cursor-pointer text-[11px] font-black text-amber-800">מה לא נסגר?</summary><ul class="list-disc pr-5 mt-2 space-y-1 text-[10px] font-bold text-amber-800">' + blockingReasonsHtml + '</ul></details>' : '') + '</div>');
     const autoNote = Array.isArray(ev.autoResolutions) && ev.autoResolutions.length
-      ? '<div class="text-[10px] font-bold text-slate-500 text-center">' + ev.autoResolutions.length + ' שורות הותאמו אוטומטית לפי קוד/שם/כמות — מתועד ביומן.</div>'
+      ? '<div class="text-[10px] font-bold text-slate-500 text-center">' + ev.autoResolutions.length + ' שורות הותאמו אוטומטית</div>'
       : '';
     // v44: שלב האישור הנפרד הוסר. הוא נולד ב-v133 כשהמסך היה רשימת ממצאים
     // בלי הסבר, והיה בו היגיון: המשתמש אישר שהבין לפני שהתוצאות הוחלו.
@@ -14898,10 +14898,10 @@ function aiInvoiceCaptureHtml() {
   const keptNote = aiTotalPages()
     ? '<div class="rounded-xl bg-slate-50 border border-slate-200 p-2 mb-3 flex items-center justify-between gap-2"><span class="text-[11px] font-black text-slate-600"><i class="fa-solid fa-images"></i> ' + aiTotalPages() + ' צילומים שמורים מהתעודה הזאת</span><button data-role="ai-reset-scan" class="btn-tap text-[11px] font-black text-slate-400 underline shrink-0">צלם הכול מחדש</button></div>'
     : '';
-  return '<div class="bg-white rounded-2xl border-2 border-violet-200 p-4 shadow-sm mb-24"><div class="font-black text-xl text-slate-800"><i class="fa-solid fa-camera-retro text-violet-600"></i> סריקה חכמה של התעודות</div><div class="rounded-xl bg-emerald-50 border-2 border-emerald-300 p-2.5 text-[12px] font-black text-emerald-800 mt-2"><i class="fa-solid fa-circle-check"></i> הסריקה פעילה ומחוברת לשירות הפענוח.</div>' + '<div class="text-xs text-slate-500 font-bold leading-relaxed mt-1 mb-2">צלם פעם אחת כל עמוד מכל תעודה. התמונות נשלחות לפענוח בלבד ואינן נשמרות באפליקציה.</div><div class="rounded-xl bg-blue-50 border border-blue-200 p-2 text-[11px] font-black text-blue-800 mb-3"><i class="fa-solid fa-expand"></i> כל צילום נפתח בגודל גדול. סובב עד שהכותרת למעלה והכתב ישר, ואז אשר. ללא אישור התמונה לא תישלח.</div>' +
+  return '<div class="bg-white rounded-2xl border-2 border-violet-200 p-4 shadow-sm mb-24"><div class="font-black text-xl text-slate-800"><i class="fa-solid fa-camera-retro text-violet-600"></i> סריקה חכמה של התעודות</div><div class="rounded-xl bg-emerald-50 border-2 border-emerald-300 p-2.5 text-[12px] font-black text-emerald-800 mt-2"><i class="fa-solid fa-circle-check"></i> הסריקה מחוברת ופעילה</div>' + '<div class="text-xs text-slate-500 font-bold leading-relaxed mt-1 mb-2">צלם כל דף של כל תעודה. התמונות לא נשמרות.</div><div class="rounded-xl bg-blue-50 border border-blue-200 p-2 text-[11px] font-black text-blue-800 mb-3"><i class="fa-solid fa-expand"></i> אחרי כל צילום: סובב עד שהכתב ישר, ואשר.</div>' +
     (aiScanError ? '<div class="rounded-xl bg-rose-50 border border-rose-300 p-2.5 text-xs font-black text-rose-700 mb-3">' + htmlEscape(aiScanError) + '</div>' : '') + keptNote + docCards +
-    '<button data-role="ai-run" ' + (ready ? '' : 'disabled') + ' class="btn-tap w-full rounded-xl py-3.5 font-black ' + (ready ? 'bg-violet-600 text-white' : 'bg-slate-200 text-slate-400') + '"><i class="fa-solid fa-wand-magic-sparkles"></i> פענח את כל התעודות ב-AI</button>' +
-    '<div class="text-[10px] text-slate-400 font-bold text-center mt-2">בדרך כלל מתבצעת קריאת AI אחת. אם הקריאה חסרה או אינה נסגרת מול "סה"כ כללי" ו"סה"כ שורות", המערכת עשויה לנסות עד שתי זוויות נוספות.</div><button data-role="rc-goto-units" class="btn-tap w-full bg-white border border-slate-200 text-slate-500 rounded-xl py-2 font-bold text-xs mt-2">או: בדיקה ידנית בלי סריקה</button><button data-role="rc-goto-units" class="btn-tap w-full text-slate-400 py-2 font-black text-xs underline">המשך בלי AI — בדיקה ידנית</button></div>';
+    '<button data-role="ai-run" ' + (ready ? '' : 'disabled') + ' class="btn-tap w-full rounded-xl py-3.5 font-black ' + (ready ? 'bg-violet-600 text-white' : 'bg-slate-200 text-slate-400') + '"><i class="fa-solid fa-wand-magic-sparkles"></i> קרא את התעודות</button>' +
+    '<button data-role="rc-goto-units" class="btn-tap w-full bg-white border border-slate-200 text-slate-500 rounded-xl py-2 font-bold text-xs mt-2">בדיקה ידנית בלי סריקה</button></div>';
 }
 function aiAutomaticNamePriceMappingsAudit() {
   const documents = aiScanResponse && aiScanResponse.scan && Array.isArray(aiScanResponse.scan.documents)
@@ -15095,7 +15095,7 @@ function renderReconcile() {
         else if (d < 0) overLines.push('עודף ' + (-d) + ' × ' + l.name);
       });
       const aiVerified = reconcileAiAudit
-        ? '<div class="rounded-xl bg-violet-50 border border-violet-200 p-2.5 mt-3 text-xs font-black text-violet-800"><i class="fa-solid fa-shield-halved"></i> ה-AI קרא את כל הדפים; הכמויות והיחידות אומתו מול מה שהוקלד בתחילת הקליטה.</div>'
+        ? '<div class="rounded-xl bg-violet-50 border border-violet-200 p-2.5 mt-3 text-xs font-black text-violet-800"><i class="fa-solid fa-shield-halved"></i> כל הדפים נקראו, והכמויות והיחידות תואמות ✓</div>'
         : '';
       const aiFindingsHtml = aiActionable.length
         ? '<div class="space-y-2 mt-3">' + aiActionable.map(aiFindingHtml).join('') + '</div>'
@@ -15107,21 +15107,21 @@ function renderReconcile() {
           shortLines.map(s => '<div class="text-sm font-black text-rose-700">🔴 ' + s + '</div>').join('') +
           overLines.map(s => '<div class="text-sm font-black text-amber-700">🟠 ' + s + '</div>').join('') +
         '</div>') + aiVerified +
-        '<div class="text-xs text-slate-500 mt-3 text-center">התעודה תסומן "הפרש פתוח" עד שיוסדר — חוסר יורד מהחיוב בחשבונית רק אחרי זיכוי; עודף ממתין לתעודת השלמה</div>' +
+        '<div class="text-xs text-slate-500 mt-3 text-center">התעודה תישאר פתוחה. חוסר יורד מהחשבונית אחרי זיכוי; עודף מחכה לתעודה מהספק.</div>' +
       '</div>';
     } else {
       body = '<div class="bg-white rounded-2xl border-2 border-emerald-200 p-6 text-center shadow-sm mb-24">' +
         '<div class="text-5xl mb-2">✅</div>' +
         '<div class="font-black text-xl text-emerald-700 mb-1">התעודה מאוזנת</div>' +
         '<div class="text-sm text-slate-500">כל מה שנסרק תואם לכמויות בתעודת הספק</div>' +
-        (reconcileAiAudit ? '<div class="text-xs font-black text-violet-700 mt-2"><i class="fa-solid fa-shield-halved"></i> הכמויות והיחידות אומתו גם בסריקת AI</div>' : '') +
+        (reconcileAiAudit ? '<div class="text-xs font-black text-violet-700 mt-2"><i class="fa-solid fa-shield-halved"></i> הכמויות והיחידות תואמות גם בסריקה</div>' : '') +
       '</div>';
     }
   }
   else if (rcStep === 'ai') {
     if (!AI_SCAN_ENABLED) { rcStep = 'units'; return renderReconcile(); }
-    body = aiInvoiceCaptureHtml() +
-      '<div class="text-center mb-2"><button data-role="rc-goto-units" class="btn-tap text-xs font-bold text-slate-500 underline">או: עבור על הנייר ידנית — כמות לכל שורה</button></div>';
+    body = aiInvoiceCaptureHtml() + (aiScanBusy || aiScanEvaluation
+      ? '<div class="text-center mb-2"><button data-role="rc-goto-units" class="btn-tap text-xs font-bold text-slate-500 underline">בדיקה ידנית בלי סריקה</button></div>' : '');
   }
   else {
     // 'units': הנייר הוא העד — לכל שורה מקלידים כמה חויב; מוצר שבנייר ולא נסרק מתווסף
@@ -15287,20 +15287,19 @@ function presentReconcileSummary(lines, open, extra) {
       extra.internalOffsets.map(o => '<div class="font-bold mt-1">' + receiptSideText(o.shortItems) + ' ⇄ ' + receiptSideText(o.overItems) + '</div>').join('') + '</div>'
     : '';
   const aiSummary = (extra.aiAudit && Array.isArray(extra.aiAudit.findings))
-    ? '<div class="mt-2 rounded-xl bg-violet-50 border-2 border-violet-200 p-3"><div class="font-black text-sm text-violet-900"><i class="fa-solid fa-shield-halved"></i> תוצאות AI שאישרת</div>' +
-      '<div class="text-[11px] font-bold text-violet-700 mt-1">הכמויות והיחידות אומתו מול הנייר. התמונות לא נשמרות.</div>' +
+    ? '<div class="mt-2 rounded-xl bg-violet-50 border-2 border-violet-200 p-3"><div class="font-black text-sm text-violet-900"><i class="fa-solid fa-shield-halved"></i> תוצאות הסריקה שאישרת</div>' +
       (extra.aiAudit.findings.filter(f => ['shortage', 'surplus'].includes(f.type)).map(f => '<div class="text-xs font-black mt-1.5 ' + (f.type === 'shortage' ? 'text-rose-700' : 'text-amber-700') + '">• ' + htmlEscape(f.text || '') + '</div>').join('') || '<div class="text-xs font-black text-emerald-700 mt-1.5">לא נמצא פער בכמויות.</div>') + '</div>'
     : '';
   const units = receiptCountedUnits(lines), docLines = receiptPaperLineCount(lines);
   $('rsBody').innerHTML = '<div id="rsOcrReview">' + ocrReviewPanelHtml() + '</div>' +
-    (open ? '<div class="bg-rose-50 border border-rose-200 rounded-xl p-2.5 mb-3 text-xs font-bold text-rose-700"><i class="fa-solid fa-triangle-exclamation"></i> נשמר עם הפרשים — התעודה תסומן כפתוחה עד שתתוקן</div>' : '') +
+    (open ? '<div class="bg-rose-50 border border-rose-200 rounded-xl p-2.5 mb-3 text-xs font-bold text-rose-700"><i class="fa-solid fa-triangle-exclamation"></i> יש הפרשים — התעודה תישאר פתוחה</div>' : '') +
     '<div class="bg-slate-50 rounded-xl p-3 max-h-56 overflow-y-auto border border-slate-100 mb-3">' + listHtml + '</div>' +
     internalOffsetSummary + aiSummary +
-    (extra.unresolvedUnitsGap ? '<div class="mt-2 text-xs font-black text-rose-700"><i class="fa-solid fa-triangle-exclamation"></i> פער יחידות שטרם שויך: ' + Math.abs(extra.unresolvedUnitsGap) + ' (' + (extra.unresolvedUnitsGap > 0 ? 'חסרות' : 'עודפות') + ')</div>' : '') +
+    (extra.unresolvedUnitsGap ? '<div class="mt-2 text-xs font-black text-rose-700"><i class="fa-solid fa-triangle-exclamation"></i> פער ביחידות: ' + Math.abs(extra.unresolvedUnitsGap) + ' (' + (extra.unresolvedUnitsGap > 0 ? 'חסרות' : 'עודפות') + ')</div>' : '') +
     '<div class="flex items-center justify-between text-slate-900 font-black text-xl mt-2 pt-2 border-t border-slate-200"><span>נספר</span><span>' + units + ' יח׳ · ' + docLines + ' שורות</span></div>' +
     (receiptNoteUnits != null ? '<div class="flex items-center justify-between text-sm font-bold text-slate-600 mt-1"><span>סה"כ כללי בנייר</span><span>' + receiptNoteUnits + ' יח׳' + (receiptNoteLines != null ? ' · ' + receiptNoteLines + ' שורות' : '') + '</span></div>' : '') +
-    (open ? '<div class="text-xs font-bold text-slate-500 mt-1">חוסר יורד מהחיוב בחשבונית אחרי זיכוי · עודף מופיע כהערה בלבד</div>' : '') +
-    (receiptNoteTotal > 0 ? '<div class="text-[11px] text-slate-400 mt-1">סכום מודפס בתעודה: ₪' + fmtMoney(receiptNoteTotal) + ' · לזיהוי בלבד, הכסף מחושב במרכזת</div>' : '');
+    (open ? '<div class="text-xs font-bold text-slate-500 mt-1">חוסר יורד מהחשבונית אחרי זיכוי · עודף לא נוסף</div>' : '') +
+    (receiptNoteTotal > 0 ? '<div class="text-[11px] text-slate-400 mt-1">סכום מודפס בתעודה: ₪' + fmtMoney(receiptNoteTotal) + ' · לזיהוי בלבד</div>' : '');
   const m = $('receiptSummaryModal'); m.classList.remove('hidden'); m.classList.add('flex');
 }
 // ===== תיקון תעודה פתוחה (מההיסטוריה) =====
@@ -15421,7 +15420,7 @@ function receiptFixHeaderHtml() {
   const t = receiptFixTotals();
   const anchor = receiptFixUnitAnchorState(receiptFix.items || []);
   const di = receiptFixEffectiveInfo(), openLines = receiptFixOpenLines().length, open = di.open;
-  const gapTxt = openLines ? openLines + ' שורות עם הפרש' : (di.unresolvedUnitsGap ? 'פער של ' + Math.abs(di.unresolvedUnitsGap) + ' יחידות שטרם שויך' : 'הפרש פתוח');
+  const gapTxt = openLines ? openLines + ' שורות עם הפרש' : (di.unresolvedUnitsGap ? 'פער של ' + Math.abs(di.unresolvedUnitsGap) + ' יחידות' : 'הפרש פתוח');
   return '<div id="rfHead">' +
     '<div class="flex justify-between text-sm font-bold text-slate-800"><span>נספר בפועל</span><span>' + mtxQty(t.units) + ' יח׳ · ' + t.lines + ' שורות</span></div>' +
     '<div class="flex justify-between text-sm font-bold text-slate-600 mt-1"><span>חויב בתעודה</span><span>' + mtxQty(t.billed) + ' יח׳' + (anchor.complete ? ' · עוגן הנייר ' + mtxQty(anchor.paperUnits) + (anchor.matches ? ' ✓' : ' ✗') : '') + '</span></div>' +
@@ -15503,7 +15502,7 @@ async function saveReceiptFix() {
   const offRc = receipts.find(x => x.id === id);
   const autoApplied = await autoApplyExactOffsets(); // v106: זוג מדויק מתקזז לבד
   if (autoApplied.length) showToast(autoOffsetToastText(autoApplied), null, null, 4200);
-  else if (offRc && findOffsetMatch(offRc)) showToast('💡 זוהה קיזוז אפשרי מול תעודה קודמת — ראה בכרטיס התעודה', null, null, 3500);
+  else if (offRc && findOffsetMatch(offRc)) showToast('💡 אפשר לקזז מול תעודה קודמת — ראה בכרטיס התעודה', null, null, 3500);
   else showToast(open ? 'נשמר — עדיין נותר הפרש' : 'התעודה תוקנה ✓', null, null, 2000);
 }
 // v63: הנייר הגיע. הקליטה שנשמרה בלי תעודה חוזרת להיות הטיוטה הפתוחה —
@@ -15551,7 +15550,7 @@ function cancelReceiptAttach() {
   receiptDupConfirmed = false; receiptLinesConfirmed = false;
   resetAiInvoiceScan(); aiScanDocuments = []; saveReceiptDraft();
   setView('receiptsHistory');
-  showToast('הצירוף בוטל — התעודה נשארה ממתינה לנייר', null, null, 2800);
+  showToast('הצירוף בוטל — התעודה מחכה לנייר', null, null, 2800);
 }
 const RECEIPT_LINK_KEYS = ['externalOffsets', 'offsetClosed', 'offsetWith', 'offsetAt', 'offsetSchemaVersion', 'legacyOffsetMigratedAt', 'offsetNeedsReview', 'canceledOffsetIds', 'shortCreditUnits', 'shortCreditNotes', 'shortGoodsNotes'];
 async function confirmReceipt() {
@@ -15686,7 +15685,7 @@ async function receiptAfterSave(opId, data, attach, noDoc) {
   const autoApplied = await autoApplyExactOffsets(); // v106: זוג מדויק מתקזז לבד
   const newOpen = receipts.filter(r => receiptDiscrepancyInfo(r).open).find(r => findOffsetMatch(r));
   if (autoApplied.length) showToast(autoOffsetToastText(autoApplied), null, null, 4200);
-  else if (newOpen) showToast('💡 זוהה קיזוז אפשרי מול תעודה קודמת — ראה בכרטיס התעודה', null, null, 3500);
+  else if (newOpen) showToast('💡 אפשר לקזז מול תעודה קודמת — ראה בכרטיס התעודה', null, null, 3500);
   else if (noDoc && !attach) showToast('נקלט לפי ספירה — התעודה פתוחה עד שיגיע הנייר', null, null, 3600);
   else if (attach) showToast('התעודה צורפה ונבדקה ✓', null, null, 2600);
   else showToast('התעודה נקלטה ✓ · ' + receivingBalanceLine({ id: opId, ...data }), null, null, 4200); // v130: ובסוף — המאזן
@@ -15870,7 +15869,7 @@ async function mergeReturnDocs(targetId, sourceId) {
       if (!tSnap.exists() || !sSnap.exists()) { const err = new Error('אחת התעודות כבר לא קיימת — ייתכן שמוזגה או נמחקה ממכשיר אחר.'); err.code = 'merge-abort'; throw err; }
       const tFresh = { id: tSnap.id, ...tSnap.data() };
       const sFresh = { id: sSnap.id, ...sSnap.data() };
-      if (tFresh.credited || sFresh.credited) { const err = new Error('אחת התעודות אומתה בינתיים ממכשיר אחר — מיזוג אפשרי רק בין תעודות פתוחות.'); err.code = 'merge-abort'; throw err; }
+      if (tFresh.credited || sFresh.credited) { const err = new Error('אחת התעודות זוכתה בינתיים במכשיר אחר — אפשר למזג רק תעודות פתוחות.'); err.code = 'merge-abort'; throw err; }
       if (creditAllocationList(sFresh).length || returnCreditNotes(sFresh).length) { const err = new Error('לתעודה שנבחרה יש קישור זיכוי לתעודה אחרת — בטל קודם את הקישור.'); err.code = 'merge-abort'; throw err; }
       const updateData = mergedReturnUpdateData(tFresh, sFresh);
       const targetBackup = cloneSafe({ ...tFresh });
@@ -15930,10 +15929,10 @@ function returnCardInReceipts(r, isOpenCard) {
   const barCls = lsBar ? lsBar.bar : !credited ? 'bg-amber-400 text-amber-900' : (openGap ? 'bg-rose-500 text-white' : 'bg-emerald-500 text-white');
   const borderCls = lsBar ? lsBar.border : !credited ? 'border-amber-300' : (openGap ? 'border-rose-300' : 'border-emerald-300');
   const statusTxt = lsBar ? lsBar.text : !credited
-    ? '<i class="fa-solid fa-hourglass-half"></i> ממתינה לאימות זיכוי'
+    ? '<i class="fa-solid fa-hourglass-half"></i> מחכה לזיכוי'
     : (openGap
       ? '<i class="fa-solid fa-triangle-exclamation"></i> ' + (di.shortItems.length ? 'פתוח — חסר זיכוי' : 'פתוח — זוכה ביתר')
-      : '<i class="fa-solid fa-circle-check"></i> אומתה' + (r.creditedAt ? ' · ' + new Date(r.creditedAt).toLocaleDateString('he-IL') : ''));
+      : '<i class="fa-solid fa-circle-check"></i> זוכתה' + (r.creditedAt ? ' · ' + new Date(r.creditedAt).toLocaleDateString('he-IL') : ''));
   // v123: התעודה ביחידות — כמה הוחזר בכל שורה, וכמה זוכה כשזה שונה
   const isDep = l => !!(l && (l.isDeposit || String(l.productId || '').indexOf('deposit-') === 0));
   const live = (r.items || []).filter(l => !isDep(l) && (Number(l.qty) || 0) > 0);
@@ -15975,9 +15974,9 @@ function returnCardInReceipts(r, isOpenCard) {
   // v187: חלק מההחזרה נסגר ב"ברמן זיכתה — אין נייר" — התיבה אומרת מה אושר ומה זיכה הנייר, עם "בטל את האישור"
   const declDone = !todo && ledgerDone && (ls.declared || []).length && !(ls.closedMonth && !ls.closed);
   const doneBox = declDone ? retDeclaredDoneHtml(retMainPaper(lv), ls) : !todo && ledgerDone ? '<div class="w-full rounded-xl px-3 py-2.5 mb-3 text-sm font-black bg-emerald-50 border border-emerald-200 text-emerald-800">✓ ' +
-    htmlEscape(ls.closedMonth && !ls.closed ? 'החודש נסגר מול החשבונית — מה שהיה פתוח בהחזרה הזו כבר לא לטיפול.'
+    htmlEscape(ls.closedMonth && !ls.closed ? 'החודש נסגר מול החשבונית — אין מה לעשות.'
       // v145: אומתה ידנית, והנייר רק השלים — לא "הנייר זיכה את כל מה שהוחזר"
-      : credited && !retMainPaper(lv) ? 'ההחזרה אומתה ידנית, ו' + ledgerPapersShort(ls.papers) + ' מהנהג ' + (ls.papers.length === 1 ? 'נספר' : 'נספרו') + ' — אין מה לעשות.'
+      : credited && !retMainPaper(lv) ? 'ההחזרה זוכתה ביד, ו' + ledgerPapersShort(ls.papers) + ' מהנהג ' + (ls.papers.length === 1 ? 'נספר' : 'נספרו') + ' — אין מה לעשות.'
       : retDoneText(retMainPaper(lv), ls.papers, retTogetherText(r.id, retMainPaper(lv), ls.lg), (ls.favor || []).reduce((a, it) => a + (Number(it.units) || 0), 0))) + '</div>' : '';
   const papersHtml = byLedger ? retPapersHtml(r, ls) : '';
   // v127: כשהמאזן מחזיק את התעודה — בלי פירוט הפער הישן ובלי "העבר להחזרה הבאה": הם לא יודעים מה הניירות
@@ -15998,8 +15997,8 @@ function returnCardInReceipts(r, isOpenCard) {
     : '<div class="mt-2">' + breakdown + retCarryBoxHtml(r) + creditAllocationsHtml(r) + creditPartsInfoHtml(r) + (gapShown ? creditAddNoteHtml(r) + retCarryBtnHtml(r) : '') +
       '</div>' +
       // v115: פעולת האימות הראשית ברוחב מלא, ומתחתיה כפתור "בטל אימות" אחד עם טקסט — האייקון הבודד שישב לצידה ירד
-      '<button data-role="rv-open" data-id="' + rid + '" class="btn-tap w-full font-black py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 ' + (openGap ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700') + '"><i class="fa-solid ' + (openGap ? 'fa-wrench' : 'fa-pen') + '"></i> ' + (openGap ? 'תקן פער' : 'ערוך אימות') + '</button>' +
-      '<button data-role="uncredit" data-id="' + rid + '" class="btn-tap w-full mt-2 bg-white border border-slate-300 text-slate-500 rounded-xl py-2 font-black text-[11px]"><i class="fa-solid fa-rotate-left"></i> בטל אימות — פתח מחדש לתיקון</button>' +
+      '<button data-role="rv-open" data-id="' + rid + '" class="btn-tap w-full font-black py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 ' + (openGap ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700') + '"><i class="fa-solid ' + (openGap ? 'fa-wrench' : 'fa-pen') + '"></i> ' + (openGap ? 'תקן פער' : 'ערוך זיכוי') + '</button>' +
+      '<button data-role="uncredit" data-id="' + rid + '" class="btn-tap w-full mt-2 bg-white border border-slate-300 text-slate-500 rounded-xl py-2 font-black text-[11px]"><i class="fa-solid fa-rotate-left"></i> פתח מחדש לתיקון</button>' +
       '<button data-role="ret-edit-items" data-id="' + rid + '" class="btn-tap w-full mt-2 bg-white border border-indigo-200 text-indigo-700 rounded-xl py-2 font-black text-[11px]"><i class="fa-solid fa-pen-to-square"></i> ערוך פריטים בתעודה</button>' + '<button data-role="ret-edit-date" data-id="' + rid + '" class="btn-tap w-full mt-2 bg-white border border-blue-200 text-blue-700 rounded-xl py-2 font-black text-[11px]"><i class="fa-solid fa-calendar-days"></i> ערוך תאריך תעודה</button>' + '<button data-role="ret-delete" data-id="' + rid + '" class="btn-tap w-full mt-2 bg-white border border-red-200 text-red-600 rounded-xl py-2 font-black text-[11px]"><i class="fa-solid fa-trash-can"></i> מחק תעודה</button>';
   // סכום תעודת הזיכוי — לזיהוי בלבד, באפור
   const paperId = r.creditNoteTotal != null ? '<div class="text-[11px] text-slate-400 mt-0.5">תעודת זיכוי ₪' + fmtMoney(r.creditNoteTotal) + (r.creditNoteNumber ? ' · ' + htmlEscape(r.creditNoteNumber) : '') + ' (לזיהוי)</div>' : '';
@@ -16024,7 +16023,7 @@ function returnCardInReceipts(r, isOpenCard) {
 function receiptsRangeHtml() {
   return '<div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm mb-4">' +
       '<div class="font-black text-slate-800 mb-1 flex items-center gap-2"><i class="fa-solid fa-scale-balanced text-amber-600"></i> מרכזת חודשית — מול חשבונית ברמן</div>' +
-      '<div class="text-[11px] text-slate-400 font-bold mb-2">האפליקציה בונה את החודש (אספקות פחות החזרות, לפי המחיר שבתוקף בכל יום) — להשוואה מול החשבונית</div>' +
+      '<div class="text-[11px] text-slate-400 font-bold mb-2">אספקות פחות החזרות, לפי המחיר של כל יום</div>' +
       '<div class="grid grid-cols-2 gap-2 mb-2">' +
         '<button data-role="rc-month-prev" class="btn-tap bg-slate-100 text-slate-700 rounded-lg py-2 font-black text-xs">חודש שעבר</button>' +
         '<button data-role="rc-month-cur" class="btn-tap bg-slate-100 text-slate-700 rounded-lg py-2 font-black text-xs">החודש הנוכחי</button>' +
@@ -18215,7 +18214,7 @@ function ledgerItemText(it, lg, papers) {
       const from = 'עבר מ' + ledgerMonthName(x.day) + ': ';
       const wait = it.state === 'pending';
       const what = x.of === 'receipt' ? 'חוסר בקליטה של ' + d + ': ' + list
-        : x.of === 'return' ? (wait ? 'ההחזרה מ-' + d + ' (' + list + ') — ממתינה לתעודת זיכוי' : 'חסר זיכוי על ' + list + ' מההחזרה של ' + d)
+        : x.of === 'return' ? (wait ? 'ההחזרה מ-' + d + ' (' + list + ') — מחכה לתעודת זיכוי' : 'חסר זיכוי על ' + list + ' מההחזרה של ' + d)
         : x.of === 'paper' ? paperLabel(P(x.id)) + ' מחייב ' + list + ' שלא קיבלת' : list;
       return { text: from + what + (wait ? '' : ' — לבקש זיכוי מהנהג'),
         detail: 'בסגירת החודש מול החשבונית נרשם שהזיכוי עוד לא הגיע, ושהוא עובר לחודש הבא.' + ' כשיגיע נייר זיכוי — צלם אותו בכפתור "צלם נייר מהנהג" למעלה, וזה ייסגר לבד. ' + LEDGER_CREDITED_HINT,
@@ -18256,7 +18255,7 @@ function ledgerItemText(it, lg, papers) {
       const units = (it.keys || [{ units: it.units }]).reduce((a, z) => a + (Number(z.units) || 0), 0);
       const what = many ? (it.keys.length + ' מוצרים, ' + mtxQty(units) + ' יח׳') : list;
       return it.state === 'pending'
-        ? { text: 'ההחזרה מ-' + d + ' (' + what + ') — ממתינה לתעודת זיכוי', detail: (many ? list + '.' : '') + LEDGER_PHOTO_HINT, actions: [] }
+        ? { text: 'ההחזרה מ-' + d + ' (' + what + ') — מחכה לתעודת זיכוי', detail: (many ? list + '.' : '') + LEDGER_PHOTO_HINT, actions: [] }
         : { text: 'חסר זיכוי על ההחזרה מ-' + d + ' (' + what + ') — לא הגיעה תעודת זיכוי. לבקש זיכוי מהנהג', detail: (many ? list + '.' : '') + LEDGER_PHOTO_HINT, actions: [] };
     }
     case 'paperChargeNotReceived': return it.state !== 'problem'
@@ -21042,7 +21041,7 @@ function retLedgerStatusBar(r, ls) {
     if (over > 0) return { ...tone, text: warn + 'עודף זיכוי ' + mtxQty(over) + ' יח׳' };
     return base;
   }
-  if ((ls.extra || []).length && over > 0) return { bar: 'bg-amber-500 text-white', border: 'border-amber-300', text: '<i class="fa-solid ' + (ls.pending.length ? 'fa-hourglass-half"></i> ממתינה' : 'fa-circle-check"></i> זוכתה') + ' · עודף זיכוי ' + mtxQty(over) + ' יח׳' };
+  if ((ls.extra || []).length && over > 0) return { bar: 'bg-amber-500 text-white', border: 'border-amber-300', text: '<i class="fa-solid ' + (ls.pending.length ? 'fa-hourglass-half"></i> מחכה' : 'fa-circle-check"></i> זוכתה') + ' · עודף זיכוי ' + mtxQty(over) + ' יח׳' };
   // v182: עודף "לידיעה" (favor) — ההחזרה זוכתה, בירוק; העודף כתוב, ולא מבקש כלום
   const fav = (ls.favor || []).reduce((a, it) => a + (Number(it.units) || 0), 0);
   if (fav > 0) return { ...base, text: '<i class="fa-solid fa-circle-check"></i> זוכתה · עודף זיכוי ' + mtxQty(fav) + ' יח׳' };
@@ -21067,7 +21066,7 @@ function retCreditNoteHtml(v, sent, closedMonth, carried) {
   // "1 מהן" אחרי "חסר 2" היה נקרא כאילו מדובר במה שחסר
   const declared = Number(v.declared) || 0;
   if (declared) out.push(['emerald', 'fa-check', (declared < credit ? q(declared) + ' מהן ' : '') + 'בלי נייר — אישרת שברמן זיכתה']);
-  if (short) out.push(v.state === 'pending' ? ['amber', 'fa-hourglass-half', 'טרם זוכה ' + q(short) + ' — ממתינה לתעודת זיכוי']
+  if (short) out.push(v.state === 'pending' ? ['amber', 'fa-hourglass-half', 'טרם זוכה ' + q(short) + ' — מחכה לתעודת זיכוי']
     : ['rose', 'fa-circle-exclamation', 'חסר ' + q(short) + (credit ? '' : ' — לא בנייר הזיכוי')]);
   v.swaps.forEach(s => {
     const ok = s.how !== 'open';
@@ -21240,8 +21239,8 @@ function ledgerStatusBar(ls, type) {
   if (ls.open.length) return ls.open.some(i => i.state === 'problem')
     ? { bar: 'bg-rose-500 text-white', border: 'border-rose-300', text: '<i class="fa-solid fa-triangle-exclamation"></i> ' + (ls.open.length === 1 ? 'לטיפול במאזן' : ls.open.length + ' לטיפול במאזן'), meta: ' · <span class="text-rose-600 font-black">לטיפול</span>' }
     : { bar: 'bg-amber-500 text-white', border: 'border-amber-300', text: '<i class="fa-solid fa-circle-question"></i> שאלה במאזן', meta: ' · <span class="text-amber-700 font-black">שאלה במאזן</span>' };
-  if (ls.pending.length) return { bar: 'bg-amber-400 text-amber-900', border: 'border-amber-300', text: '<i class="fa-solid fa-hourglass-half"></i> ' + (type === 'return' ? 'ממתינה לתעודת זיכוי' : 'ממתינה לנייר'), meta: ' · <span class="text-amber-700 font-black">ממתינה לנייר</span>' };
-  const what = type === 'return' ? 'זוכתה' : 'אומתה';
+  if (ls.pending.length) return { bar: 'bg-amber-400 text-amber-900', border: 'border-amber-300', text: '<i class="fa-solid fa-hourglass-half"></i> ' + (type === 'return' ? 'מחכה לזיכוי' : 'מחכה לנייר'), meta: ' · <span class="text-amber-700 font-black">מחכה לנייר</span>' };
+  const what = type === 'return' ? 'זוכתה' : 'תקינה';
   return { bar: 'bg-emerald-500 text-white', border: 'border-emerald-300', text: '<i class="fa-solid fa-circle-check"></i> ' + what + (ls.closed ? ' — ' + htmlEscape(ledgerPapersShort(ls.papers)) : ls.closedMonth ? ' · החודש נסגר מול החשבונית' : ' · מאוזנת במאזן'),
     meta: ' · <span class="text-emerald-700 font-black">' + (ls.closed ? 'נסגרה בנייר' : ls.closedMonth ? 'החודש נסגר' : 'מאוזנת במאזן') + '</span>' };
 }
@@ -21284,7 +21283,7 @@ function paperCardInHistory(p, lg, all, isOpenCard) {
   let tone = 'emerald', status = '<i class="fa-solid fa-circle-check"></i> ' + (pv.closedMonth ? 'נספר · החודש נסגר' : 'נספר במאזן');
   if (st === 'unproven') { tone = 'amber'; status = '<i class="fa-solid fa-magnifying-glass"></i> לבדיקה — עוד לא נספר'; }
   else if (st === 'needs-attach') { tone = 'amber'; status = '<i class="fa-solid fa-circle-question"></i> לאיזו החזרה?'; }
-  else if (st === 'awaiting-receipt') { tone = 'amber'; status = '<i class="fa-solid fa-hourglass-half"></i> ממתינה לקליטה'; }
+  else if (st === 'awaiting-receipt') { tone = 'amber'; status = '<i class="fa-solid fa-hourglass-half"></i> מחכה לקליטה'; }
   else if (st === 'outside') { tone = 'slate'; status = 'מחוץ לתקופת המאזן'; }
   else if (st === 'unsupported') { tone = 'slate'; status = 'רענן את האפליקציה'; }
   else if (st === 'nominal') { tone = 'slate'; status = 'מחיר אפסי — לא נספר'; } // v173: כל שורות הנייר במחיר אפסי
@@ -21691,7 +21690,7 @@ function rangeProductMatrixHtml(d) {
   const m = d.matrix || rangeProductMatrixData(d);
   if (!m.days.length || !m.list.length) return '';
   const promoNote = m.promoEx !== 0
-    ? '<div class="text-[11px] text-rose-700/80 font-bold mt-2 bg-rose-50 rounded-lg px-2 py-1.5"><i class="fa-solid fa-tag"></i> שורות מוצרי המבצע מוצגות במחיר המבצע, כמו בחשבונית — סה״כ ₪' + fmtMoney(Math.abs(m.promoEx)) + ' פחות ממחיר הלקוח' +
+    ? '<div class="text-[11px] text-rose-700/80 font-bold mt-2 bg-rose-50 rounded-lg px-2 py-1.5"><i class="fa-solid fa-tag"></i> מבצעים: ₪' + fmtMoney(Math.abs(m.promoEx)) + ' פחות ממחיר הלקוח, כמו בחשבונית' +
       m.list.filter(r => r.rebate).map(r => '<div class="pr-3">· ' + htmlEscape(r.name) + ': −₪' + fmtMoney(r.rebate) + '</div>').join('') + '</div>'
     : '';
   // v190: בלי הכרטיס "פירוט לפי מוצר" — נשארו מה שבעל העסק לא סימן: שורת המקרא, הערת המבצע והטבלה המלאה (סגורה)
@@ -22314,11 +22313,11 @@ function receiptsBalanceBannerHtml() {
   const b = receiptsBalance();
   if (!(b.n > 0)) return '';
   const docs = b.shortDocs === 1 ? 'בתעודה אחת' : 'ב-' + b.shortDocs + ' תעודות';
-  if (b.shortUnits > 0) return '<div class="bg-rose-600 text-white rounded-2xl p-4 mb-3 shadow-md"><div class="font-black text-lg flex items-center gap-2"><i class="fa-solid fa-scale-unbalanced"></i> חסרות ' + mtxQty(b.shortUnits) + ' יח׳ ' + docs + '</div><div class="text-xs text-white/90 mt-1">יחידות שחויבו בתעודה ולא הגיעו, וטרם זוכו או הושלמו' + (b.overUnits > 0 ? ' · ועוד ' + mtxQty(b.overUnits) + ' יח׳ בעודף' : '') + '</div></div>';
-  if (b.overUnits > 0) return '<div class="bg-blue-600 text-white rounded-2xl p-4 mb-3 shadow-md"><div class="font-black text-lg flex items-center gap-2"><i class="fa-solid fa-scale-unbalanced-flip"></i> התקבלו ' + mtxQty(b.overUnits) + ' יח׳ מעבר לתעודות</div><div class="text-xs text-white/90 mt-1">העודף מתועד בלבד — במרכזת החודשית משלמים לפי מה שחויב</div></div>';
+  if (b.shortUnits > 0) return '<div class="bg-rose-600 text-white rounded-2xl p-4 mb-3 shadow-md"><div class="font-black text-lg flex items-center gap-2"><i class="fa-solid fa-scale-unbalanced"></i> חסרות ' + mtxQty(b.shortUnits) + ' יח׳ ' + docs + '</div><div class="text-xs text-white/90 mt-1">חויבו ולא הגיעו, ועוד לא זוכו' + (b.overUnits > 0 ? ' · ועוד ' + mtxQty(b.overUnits) + ' יח׳ בעודף' : '') + '</div></div>';
+  if (b.overUnits > 0) return '<div class="bg-blue-600 text-white rounded-2xl p-4 mb-3 shadow-md"><div class="font-black text-lg flex items-center gap-2"><i class="fa-solid fa-scale-unbalanced-flip"></i> התקבלו ' + mtxQty(b.overUnits) + ' יח׳ מעבר לתעודות</div><div class="text-xs text-white/90 mt-1">לידיעה בלבד — לא נוסף לתשלום</div></div>';
   if (b.gapUnits > 0 || b.gapExtra > 0 || b.awaiting > 0) return '<div class="bg-amber-500 text-white rounded-2xl p-4 mb-3 shadow-md"><div class="font-black text-lg flex items-center gap-2"><i class="fa-solid fa-hourglass-half"></i> ' + (b.n === 1 ? 'תעודה אחת פתוחה' : b.n + ' תעודות פתוחות') + ' בלי חוסר או עודף בשורות</div><div class="text-xs text-white/90 mt-1">' +
-    [b.gapUnits > 0 ? mtxQty(b.gapUnits) + ' יח׳ בנייר שטרם שויכו לשורות' : '', b.gapExtra > 0 ? mtxQty(b.gapExtra) + ' יח׳ שנספרו מעבר לנייר' : '', b.awaiting > 0 ? (b.awaiting === 1 ? 'קליטה אחת ממתינה לנייר' : b.awaiting + ' קליטות ממתינות לנייר') : ''].filter(Boolean).join(' · ') + '</div></div>';
-  return '<div class="bg-emerald-500 text-white rounded-2xl p-4 mb-3 shadow-md"><div class="font-black text-lg flex items-center gap-2"><i class="fa-solid fa-scale-balanced"></i> מאזן הסחורה מול הספק מאוזן ✓</div><div class="text-xs text-white/90 mt-1">אין יחידות חסרות או עודפות בתעודות הפתוחות</div></div>';
+    [b.gapUnits > 0 ? mtxQty(b.gapUnits) + ' יח׳ בנייר שטרם שויכו לשורות' : '', b.gapExtra > 0 ? mtxQty(b.gapExtra) + ' יח׳ שנספרו מעבר לנייר' : '', b.awaiting > 0 ? (b.awaiting === 1 ? 'קליטה אחת מחכה לנייר' : b.awaiting + ' קליטות מחכות לנייר') : ''].filter(Boolean).join(' · ') + '</div></div>';
+  return '<div class="bg-emerald-500 text-white rounded-2xl p-4 mb-3 shadow-md"><div class="font-black text-lg flex items-center gap-2"><i class="fa-solid fa-scale-balanced"></i> הסחורה מאוזנת ✓</div></div>';
 }
 // ===== v66: בלש הזיכוי המשולב — לאיזה חוסר שייך העודף שעל תעודת החזרות =====
 // מרחק בימים בין שני תאריכי YYYY-MM-DD. ריק/לא תקין = null, כדי שתעודה בלי
@@ -22767,7 +22766,7 @@ function openShortCreditPrompt(rcId) {
     ? '<div class="text-[11px] font-black text-slate-500 mb-1.5 pt-2 border-t border-slate-100"><i class="fa-solid fa-rotate-left"></i> או — הזיכוי הגיע בתוך תעודת חזרות:</div>' +
       sources.slice(0, 4).map(s => '<button data-role="short-credit-from-returns" data-id="' + htmlEscape(s.returnsId) + '" class="btn-tap w-full text-right bg-white border-2 border-emerald-200 rounded-xl px-3 py-2 mb-1.5">' +
         '<div class="font-black text-[13px] text-emerald-800">תעודת חזרות ' + dDisp(s.docDate) + '</div>' +
-        '<div class="text-[11px] font-bold text-slate-500">' + (s.kind === 'pending' ? 'ממתינה לאימות' : 'אומתה') + ' · הוחזרו ' + s.units + ' יח׳ — הזיכוי יירשם בשתי התעודות</div>' +
+        '<div class="text-[11px] font-bold text-slate-500">' + (s.kind === 'pending' ? 'מחכה לזיכוי' : 'זוכתה') + ' · הוחזרו ' + s.units + ' יח׳ — הזיכוי יירשם בשתי התעודות</div>' +
       '</button>').join('')
     : '';
   const m = $('shortCreditModal'); m.classList.remove('hidden'); m.classList.add('flex');
@@ -23141,7 +23140,7 @@ async function executeLedgerCloseTask(task) {
   ledgerInvalidate();
 }
 function staleReturnApprove() {
-  const error = new Error('התעודה כבר אומתה או השתנתה במכשיר אחר — האישור לא נשמר. בדוק אותה שוב מול הנייר.');
+  const error = new Error('התעודה כבר זוכתה או השתנתה במכשיר אחר — האישור לא נשמר. בדוק אותה שוב מול הנייר.');
   error.code = 'stale-return-approve';
   return error;
 }
@@ -23459,7 +23458,7 @@ function renderReceiptsHistory() {
   // ומחק מה שהוקלד בו — גם מיד אחרי "שמור הנחה", כך שהשמירה נראתה כאילו לא
   // קרתה. כרטיס שהיה פתוח נשאר פתוח, ואחוז שהוקלד ועוד לא נשמר נשאר בשדה.
   const openCards = new Set(Array.from(app.querySelectorAll('details[data-rc-card][open]')).map(d => d.dataset.rcCard));
-  const head ='<div class="px-1 py-1 mb-2"><h2 class="font-black text-2xl text-slate-800">היסטוריית תעודות</h2><div class="text-xs text-slate-500 font-bold">קליטות, חזרות והניירות מהנהג יחד · פתח קודם את מה שדורש טיפול</div></div>';
+  const head ='<div class="px-1 py-1 mb-2"><h2 class="font-black text-2xl text-slate-800">היסטוריית תעודות</h2></div>';
   const filterBtn = (key, label) => '<button data-role="rc-history-filter" data-filter="' + key + '" class="btn-tap px-3 py-2 rounded-lg text-xs font-black whitespace-nowrap ' + (receiptHistoryFilter === key ? 'bg-blue-600 text-white' : 'bg-white text-slate-600 border border-slate-200') + '">' + label + '</button>';
   // v114: המסך הזה הוא עכשיו גם היסטוריית החזרות — שורות המצב שהמסך הנפרד הראה בראשו
   // v127: מהמאזן כשנייר זיכוי נוגע בתעודה (returnStateNow)
@@ -23468,8 +23467,8 @@ function renderReceiptsHistory() {
   const pendingRet = returns.filter(r => retState.get(r.id) === 'credit').length;
   const openCredits = returns.filter(r => retState.get(r.id) === 'open').length;
   const returnsStatus =
-    (pendingRet ? '<div class="px-1 mb-2 text-sm font-bold text-amber-600"><i class="fa-solid fa-hourglass-half"></i> ' + (pendingRet === 1 ? 'תעודת חזרה אחת ממתינה לאימות זיכוי' : pendingRet + ' תעודות חזרה ממתינות לאימות זיכוי') + '</div>' : '') +
-    (openCredits ? '<div class="px-1 mb-2 text-sm font-bold text-rose-700"><i class="fa-solid fa-triangle-exclamation"></i> ' + (openCredits === 1 ? 'תעודת חזרה אחת עם פער פתוח בזיכוי' : openCredits + ' תעודות חזרה עם פער פתוח בזיכוי') + '</div>' : '');
+    (pendingRet ? '<div class="px-1 mb-2 text-sm font-bold text-amber-600"><i class="fa-solid fa-hourglass-half"></i> ' + (pendingRet === 1 ? 'חזרה אחת מחכה לזיכוי' : pendingRet + ' חזרות מחכות לזיכוי') + '</div>' : '') +
+    (openCredits ? '<div class="px-1 mb-2 text-sm font-bold text-rose-700"><i class="fa-solid fa-triangle-exclamation"></i> ' + (openCredits === 1 ? 'חזרה אחת עם פער בזיכוי' : openCredits + ' חזרות עם פער בזיכוי') + '</div>' : '');
   // v114: ניקוי שתי הקולקציות מתחת לכותרת אחת — "ניהול תעודות", כל כפתור בשורה משלו
   const manageBlock = (receipts.length || returns.length)
     ? '<details class="mb-3"><summary class="cursor-pointer text-xs font-bold text-slate-400 px-1">ניהול תעודות</summary>' +
@@ -23477,7 +23476,7 @@ function renderReceiptsHistory() {
       (returns.length ? '<div><button data-role="clear-returns-history" class="btn-tap mt-2 text-xs font-bold text-red-500 bg-red-50 px-3 py-2 rounded-lg"><i class="fa-solid fa-trash-can"></i> מחק את כל היסטוריית החזרות</button></div>' : '') +
       '</details>'
     : '';
-  const filterBar = '<div class="flex flex-wrap gap-2 pb-2 mb-2">' + filterBtn('open', 'פתוחות') + filterBtn('credit', 'ממתינות לזיכוי') + filterBtn('done', 'הושלמו') + filterBtn('all', 'הכול') + '</div>' +
+  const filterBar = '<div class="flex flex-wrap gap-2 pb-2 mb-2">' + filterBtn('open', 'פתוחות') + filterBtn('credit', 'מחכות לזיכוי') + filterBtn('done', 'הושלמו') + filterBtn('all', 'הכול') + '</div>' +
     returnsStatus + manageBlock;
   // v127: הניירות מהנהג — תעודות לכל דבר ברשימה
   let paperLg = null, paperAll = [], paperList = [];
@@ -23525,16 +23524,16 @@ function renderReceiptsHistory() {
       ? rc.aiAudit.findings.filter(f => ['shortage', 'surplus'].includes(f.type))
       : [];
     const aiHistoryHtml = rc.aiAudit
-      ? '<div class="mt-2 bg-violet-50 border border-violet-200 rounded-xl p-2.5 text-xs"><div class="font-black text-violet-900 mb-1"><i class="fa-solid fa-shield-halved"></i> פוענח ואושר בסריקת AI</div><div class="text-[11px] font-bold text-violet-700 mb-1">הכמויות והיחידות אומתו מול הנייר; התמונות לא נשמרו.</div>' +
+      ? '<div class="mt-2 bg-violet-50 border border-violet-200 rounded-xl p-2.5 text-xs"><div class="font-black text-violet-900 mb-1"><i class="fa-solid fa-shield-halved"></i> בדיקת כמויות בסריקה</div>' +
         (aiHistoryFindings.map(f => '<div class="font-black mt-1 ' + (f.type === 'shortage' ? 'text-rose-700' : 'text-amber-700') + '">• ' + htmlEscape(f.text || '') + '</div>').join('') || '<div class="font-black text-emerald-700">לא נמצא פער בכמויות.</div>') + '</div>'
       : '';
     const hasInternalOffset = !effectiveOpen && !!(di.priceOffsets && di.priceOffsets.length);
-    let barCls = 'bg-emerald-500 text-white', borderCls = 'border-emerald-300', statusTxt = '<i class="fa-solid fa-circle-check"></i> אומתה';
+    let barCls = 'bg-emerald-500 text-white', borderCls = 'border-emerald-300', statusTxt = '<i class="fa-solid fa-circle-check"></i> תקינה';
     let metaStatus = '';
     if (di.awaitingDoc) {
       barCls = 'bg-amber-500 text-white';
       borderCls = 'border-amber-300';
-      statusTxt = '<i class="fa-solid fa-file-circle-xmark"></i> אין תעודה — ממתינה לנייר';
+      statusTxt = '<i class="fa-solid fa-file-circle-xmark"></i> אין תעודה — מחכה לנייר';
       metaStatus = ' · <span class="text-amber-700 font-black">נקלטה לפי ספירה</span>';
     } else if (byLedger) {
       const s = ledgerStatusBar(ls, 'receipt');
@@ -23545,13 +23544,13 @@ function renderReceiptsHistory() {
       statusTxt = '<i class="fa-solid fa-triangle-exclamation"></i> הפרש פתוח';
       metaStatus = ' · <span class="text-rose-600 font-black">הפרש פתוח</span>';
     } else if ((di.externalOffsets || []).length) {
-      statusTxt = '<i class="fa-solid fa-circle-check"></i> אומתה · קיזוז מול תעודה אחרת';
+      statusTxt = '<i class="fa-solid fa-circle-check"></i> תקינה · קיזוז מול תעודה אחרת';
       metaStatus = ' · <span class="text-emerald-700 font-black">קיזוז מול תעודה אחרת</span>';
     } else if (hasInternalOffset) {
-      statusTxt = '<i class="fa-solid fa-circle-check"></i> אומתה · קיזוז פנימי';
+      statusTxt = '<i class="fa-solid fa-circle-check"></i> תקינה · קיזוז פנימי';
       metaStatus = ' · <span class="text-emerald-700 font-black">קיזוז פנימי</span>';
     } else if (di.shortFullyCredited || ((di.creditedUnits || []).length && !(di.shortItems || []).length)) {
-      statusTxt = '<i class="fa-solid fa-circle-check"></i> אומתה · החוסר נסגר בזיכוי';
+      statusTxt = '<i class="fa-solid fa-circle-check"></i> תקינה · החוסר נסגר בזיכוי';
       metaStatus = ' · <span class="text-emerald-700 font-black">נסגר בזיכוי</span>';
     }
     return '<details data-rc-card="' + htmlEscape(rc.id) + '"' + (openCards.has(rc.id) ? ' open' : '') + ' class="bg-white rounded-2xl border-2 ' + borderCls + ' shadow-sm overflow-hidden">' +
@@ -23572,14 +23571,14 @@ function renderReceiptsHistory() {
         ((rc.noteTotalInc != null || paperNumbers.length) ? '<div class="text-[11px] text-slate-400 font-bold mt-1 px-1"><i class="fa-solid fa-file-invoice"></i> ' + (paperNumbers.length ? 'תעודה ' + paperNumbers.map(htmlEscape).join(', ') + ' · ' : (rc.noteParts && rc.noteParts.length > 1 ? rc.noteParts.length + ' תעודות ספק · ' : 'תעודת ספק · ')) + (rc.noteTotalInc != null ? 'סכום מודפס ₪' + fmtMoney(rc.noteTotalInc) + ' (לזיהוי בלבד)' : '') + '</div>' : '') +
         (di.awaitingDoc ? '<div class="mt-2 bg-amber-50 border-2 border-amber-300 rounded-xl p-3">' +
           '<div class="font-black text-amber-900 text-sm mb-1"><i class="fa-solid fa-file-circle-xmark"></i> נקלטה בלי תעודה</div>' +
-          '<div class="text-[11px] font-bold text-amber-800 leading-relaxed mb-2">הכמויות כאן הן מה שנספר בפועל — אין נייר לאמת מולו, ולכן אי אפשר לתבוע מהספק חוסר. כשהתעודה תגיע, צלם אותה בכפתור "צלם נייר מהנהג" למעלה — האפליקציה תציע לצרף אותה לקליטה הזאת, והבדיקה הרגילה תרוץ מול הספירה.</div>' +
+          '<div class="text-[11px] font-bold text-amber-800 leading-relaxed mb-2">הכמויות לפי מה שנספר. כשהתעודה תגיע — צלם אותה בכפתור "צלם נייר מהנהג" למעלה.</div>' +
           '<button data-role="rc-attach-doc" data-id="' + rc.id + '" class="btn-tap w-full min-h-[44px] bg-amber-500 text-white rounded-xl py-2.5 font-black text-sm"><i class="fa-solid fa-paperclip"></i> התעודה הגיעה — צרף אותה</button>' +
         '</div>' : '') +
         (fixOpen ? '<div class="mt-2 bg-rose-50 border border-rose-200 rounded-xl p-2.5 text-xs">' +
           '<div class="font-black text-rose-700 mb-1"><i class="fa-solid fa-triangle-exclamation"></i> הפרשים מול התעודה</div>' +
           di.shortItems.map(s => receiptDiffRowHtml(rc, s, 'short', di)).join('') +
           di.overItems.map(s => receiptDiffRowHtml(rc, s, 'over', di)).join('') +
-          (di.unresolvedUnitsGap ? '<div class="flex justify-between text-rose-700 font-black"><span>פער יחידות שטרם שויך</span><span>' + Math.abs(di.unresolvedUnitsGap) + ' (' + (di.unresolvedUnitsGap > 0 ? 'חסרות' : 'עודפות') + ')</span></div>' : '') +
+          (di.unresolvedUnitsGap ? '<div class="flex justify-between text-rose-700 font-black"><span>פער ביחידות</span><span>' + Math.abs(di.unresolvedUnitsGap) + ' (' + (di.unresolvedUnitsGap > 0 ? 'חסרות' : 'עודפות') + ')</span></div>' : '') +
           (rc.noteTotalInc != null ? '<div class="mt-1 pt-1 border-t border-rose-200 text-rose-700/80">תעודת ספק ₪' + fmtMoney(rc.noteTotalInc) + (rc.noteParts && rc.noteParts.length > 1 ? ' (' + notePartsBreakdown(rc.noteParts) + ')' : '') + ' · סכום מודפס, לזיהוי בלבד</div>' : '') +
         '</div>' : '') +
         aiHistoryHtml +
@@ -23587,13 +23586,13 @@ function renderReceiptsHistory() {
         (((rc.shortGoodsNotes || []).length) ? '<div class="mt-2 bg-blue-50 border border-blue-200 rounded-xl p-2.5 text-xs text-blue-800">' +
           '<div class="font-black mb-1"><i class="fa-solid fa-truck-ramp-box"></i> החוסר התקבל בזיכוי סחורה</div>' +
           (rc.shortGoodsNotes || []).map(x => '<div class="flex justify-between text-blue-700"><span>' + new Date(Number(x.at) || 0).toLocaleDateString('he-IL') + ' · ' + (x.items || []).map(i => htmlEscape(i.name) + ' ×' + i.qty).join(' · ') + '</span>' + (x.amount != null ? '<span class="shrink-0">₪' + fmtMoney(x.amount) + '</span>' : '<span class="shrink-0">' + (x.items || []).reduce((a, i) => a + (Number(i.qty) || 0), 0) + ' יח׳</span>') + '</div>').join('') +
-          '<div class="mt-1 pt-1 border-t border-blue-200 text-blue-700/80">היחידות נכנסו לתעודה הזאת ונספרות בחודש. אין זיכוי על החוסר הזה.</div></div>' : '') +
+          '</div>' : '') +
         // v123: חוסר שזוכה ביחידות — מאיזה נייר, וביטול
         ((di.creditedUnits || []).length ? '<div class="mt-2 bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-xs text-emerald-800"><div class="font-black mb-1"><i class="fa-solid fa-file-invoice"></i> ' + (!(di.shortItems || []).length ? 'החוסר נסגר בזיכוי ✓' : 'זוכה חלק מהחוסר') + '</div>' +
           di.creditedUnits.map(x => '<div class="flex items-center justify-between gap-2 py-1 border-b border-emerald-100 last:border-0"><span class="min-w-0 font-bold">' + htmlEscape(x.name || '') + ' × ' + x.qty +
             (x.fromReturnsId ? '<span class="block text-[11px] opacity-80 font-normal">מתוך תעודת חזרות ' + dDisp(x.returnsDate || '') + (x.noteNumber ? ' · תעודה ' + htmlEscape(x.noteNumber) : '') + '</span>' : (x.noteNumber ? '<span class="block text-[11px] opacity-80 font-normal">תעודת זיכוי ' + htmlEscape(x.noteNumber) + '</span>' : '')) + '</span>' +
             (x.id ? '<button data-role="' + (x.fromReturnsId ? 'credit-alloc-cancel' : 'rc-short-credit-undo') + '" data-id="' + htmlEscape(x.fromReturnsId || rc.id) + '" data-alloc="' + htmlEscape(x.id) + '" class="btn-tap shrink-0 bg-white border border-emerald-300 text-rose-600 rounded-lg px-2 py-1 text-[10px] font-black">בטל</button>' : '') + '</div>').join('') +
-          '<div class="mt-1 pt-1 border-t border-emerald-200 text-emerald-700/80">היחידות יורדות מהחיוב בחשבונית. החוסר המקורי נשמר בשורות.</div></div>' : '') +
+          '</div>' : '') +
         ((di.shortCreditNotes || []).length ? (function () {
           const rem = Math.max(0, r2((Number(di.shortValRaw) || 0) - (Number(di.shortCreditEx) || 0)));
           if (!di.shortFullyCredited && !(di.shortItems || []).length) {
@@ -23602,14 +23601,14 @@ function renderReceiptsHistory() {
               di.shortCreditNotes.map(x => '<div class="flex justify-between gap-2"><span>זיכוי ' + new Date(Number(x.at) || 0).toLocaleDateString('he-IL') + '</span><span class="shrink-0">₪' + fmtMoney(x.amount) + '</span></div>').join('') + '</div>';
           }
           return '<div class="mt-2 ' + (di.shortFullyCredited ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200') + ' border rounded-xl p-2.5 text-xs">' +
-            '<div class="font-black mb-1 ' + (di.shortFullyCredited ? 'text-emerald-800' : 'text-amber-800') + '"><i class="fa-solid fa-file-invoice-dollar"></i> ' + (di.shortFullyCredited ? 'החוסר התקבל בזיכוי ✓' : 'זיכוי חלקי — נותר חוב ₪' + fmtMoney(rem)) + '</div>' +
+            '<div class="font-black mb-1 ' + (di.shortFullyCredited ? 'text-emerald-800' : 'text-amber-800') + '"><i class="fa-solid fa-file-invoice-dollar"></i> ' + (di.shortFullyCredited ? 'החוסר התקבל בזיכוי ✓' : 'זיכוי חלקי — חסר עוד ₪' + fmtMoney(rem)) + '</div>' +
             di.shortCreditNotes.map(x => '<div class="flex justify-between gap-2 ' + (di.shortFullyCredited ? 'text-emerald-700' : 'text-amber-700') + '">' +
               '<span class="min-w-0">זיכוי ' + new Date(Number(x.at) || 0).toLocaleDateString('he-IL') +
               // v66: זיכוי שהגיע בתוך תעודת חזרות — אומרים מאיפה, כדי שלא ייראה כמו נייר שני שלא קיים
               (x.fromReturnsId ? '<span class="block text-[11px] opacity-80">מתוך תעודת חזרות ' + dDisp(x.returnsDate || '') + (x.noteNumber ? ' · תעודה ' + htmlEscape(x.noteNumber) : '') + '</span>' : '') +
               '</span><span class="shrink-0">₪' + fmtMoney(x.amount) + '</span></div>').join('') +
-            ((di.shortFullyCredited && (Number(di.shortCreditGapCents) || 0) > 0) ? '<div class="mt-1 text-emerald-700/80 font-bold">הפרש עיגול נסבל: ' + di.shortCreditGapCents + ' אג׳ — הספק מזכה בשורה מעוגלת משלו</div>' : '') +
-            '<div class="mt-1 pt-1 border-t ' + (di.shortFullyCredited ? 'border-emerald-200 text-emerald-700/80' : 'border-amber-200 text-amber-700/80') + '">החוסר המקורי (₪' + fmtMoney(di.shortValRaw) + ') נשמר למעלה בהיסטוריה; הוא נסגר בכסף, לא בהשלמת סחורה, ולא יקוזז מול תעודה עתידית.</div>' +
+            ((di.shortFullyCredited && (Number(di.shortCreditGapCents) || 0) > 0) ? '<div class="mt-1 text-emerald-700/80 font-bold">הפרש עיגול: ' + di.shortCreditGapCents + ' אג׳</div>' : '') +
+            '<div class="mt-1 pt-1 border-t ' + (di.shortFullyCredited ? 'border-emerald-200 text-emerald-700/80' : 'border-amber-200 text-amber-700/80') + '">החוסר המקורי: ₪' + fmtMoney(di.shortValRaw) + '</div>' +
           '</div>';
         })() : '') +
         // חוסר ועודף מוצגים בנפרד: חוסר מופחת מהתשלום; עודף אינו מכסה אותו
@@ -23617,7 +23616,7 @@ function renderReceiptsHistory() {
         (() => {
           if (!(di.shortItems || []).length || di.shortFullyCredited || byLedger) return '';
           const balanceLine = (di.overUnits || 0) > 0
-            ? '<div class="mt-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-black text-slate-700"><i class="fa-solid fa-scale-balanced"></i> חוסר ' + di.shortUnits + ' יח׳ · עודף ' + di.overUnits + ' יח׳ — עודף אינו מקזז חוסר בלי אישור</div>'
+            ? '<div class="mt-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs font-black text-slate-700"><i class="fa-solid fa-scale-balanced"></i> חוסר ' + di.shortUnits + ' יח׳ · עודף ' + di.overUnits + ' יח׳ — לא מתקזזים בלי אישור</div>'
             : '';
           const creditLabel = 'התקבל בזיכוי (' + receiptOpenShortTotal(rc, di) + ' יח׳)';
           // v59: שתי דרכים לסגור חוסר, ותוצאה כספית הפוכה לכל אחת. הכפתורים
@@ -23625,25 +23624,25 @@ function renderReceiptsHistory() {
           const creditBtn = '<button data-role="rc-short-credit" data-id="' + rc.id + '" class="btn-tap w-full bg-white border-2 border-emerald-300 text-emerald-700 rounded-xl py-2.5 font-black text-sm"><i class="fa-solid fa-file-invoice-dollar"></i> ' + creditLabel + '</button>';
           const goodsBtn = '<button data-role="rc-short-goods" data-id="' + rc.id + '" class="btn-tap w-full bg-white border-2 border-blue-300 text-blue-700 rounded-xl py-2.5 font-black text-sm"><i class="fa-solid fa-truck-ramp-box"></i> התקבל בזיכוי סחורה</button>';
           const hint = '<div class="mt-1.5 text-[11px] font-bold text-slate-500 leading-relaxed">' +
-            '<b class="text-emerald-700">בזיכוי</b> — הנהג הביא תעודת זיכוי במקום הסחורה: היחידות יורדות מהחיוב בחשבונית. ' +
-            '<b class="text-blue-700">בזיכוי סחורה</b> — הנהג הביא אחר כך את מה שחסר: היחידות נכנסות לתעודה ונספרות בחודש.</div>';
+            '<b class="text-emerald-700">בזיכוי</b> — הגיעה תעודת זיכוי. ' +
+            '<b class="text-blue-700">בזיכוי סחורה</b> — הגיע מה שחסר.</div>';
           return balanceLine + '<div class="mt-2 grid gap-2">' + creditBtn + goodsBtn + '</div>' + hint;
         })() +
         ((rc.externalOffsets || []).length ? (function () {
           const groups = [], seen = new Set();
           (rc.externalOffsets || []).forEach(o => { const key = o.groupId || o.id; if (!key || seen.has(key)) return; seen.add(key); groups.push(o); });
           const hasAuto = groups.some(o => o.source === 'auto');
-          return '<div class="mt-2 bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-xs text-emerald-800"><div class="font-black mb-1"><i class="fa-solid fa-scale-balanced"></i> ' + (hasAuto ? 'קיזוזים פעילים — כולל קיזוז אוטומטי' : 'קיזוזים שאושרו במודע') + '</div>' + groups.map(o => '<div class="flex items-center justify-between gap-2 py-1 border-b border-emerald-100 last:border-0"><div class="font-bold min-w-0">' + (o.source === 'manual-value' ? manualOffsetSummary(o) : ((Number(o.qty) || 0) + ' × ' + htmlEscape(o.name || '') + (o.source === 'auto' ? ' — קוזז אוטומטית (מוצר, מחיר וכמות זהים)' : ' — קוזז'))) + '</div><button data-role="rc-offset-cancel" data-id="' + htmlEscape(rc.id) + '" data-group="' + htmlEscape(o.groupId || o.id) + '" class="btn-tap shrink-0 bg-white border border-emerald-300 text-rose-600 rounded-lg px-2 py-1 text-[10px] font-black">בטל</button></div>').join('') + (effectiveOpen ? '<div class="mt-1 pt-1 border-t border-emerald-200 text-rose-700 font-black"><i class="fa-solid fa-triangle-exclamation"></i> נשארו הפרשים נוספים — התעודה עדיין פתוחה</div>' : '<div class="mt-1 font-black">כל ההפרשים בתעודה הזאת טופלו ✓</div>') + '</div>';
+          return '<div class="mt-2 bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-xs text-emerald-800"><div class="font-black mb-1"><i class="fa-solid fa-scale-balanced"></i> ' + (hasAuto ? 'קיזוזים (כולל אוטומטי)' : 'קיזוזים שאושרו') + '</div>' + groups.map(o => '<div class="flex items-center justify-between gap-2 py-1 border-b border-emerald-100 last:border-0"><div class="font-bold min-w-0">' + (o.source === 'manual-value' ? manualOffsetSummary(o) : ((Number(o.qty) || 0) + ' × ' + htmlEscape(o.name || '') + (o.source === 'auto' ? ' — קוזז אוטומטית' : ' — קוזז'))) + '</div><button data-role="rc-offset-cancel" data-id="' + htmlEscape(rc.id) + '" data-group="' + htmlEscape(o.groupId || o.id) + '" class="btn-tap shrink-0 bg-white border border-emerald-300 text-rose-600 rounded-lg px-2 py-1 text-[10px] font-black">בטל</button></div>').join('') + (effectiveOpen ? '<div class="mt-1 pt-1 border-t border-emerald-200 text-rose-700 font-black"><i class="fa-solid fa-triangle-exclamation"></i> נשארו הפרשים נוספים — התעודה עדיין פתוחה</div>' : '<div class="mt-1 font-black">כל ההפרשים בתעודה הזאת טופלו ✓</div>') + '</div>';
         })() : '') +
-        (legacyRecovering ? '<div class="mt-2 bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-xs font-black text-amber-800"><i class="fa-solid fa-rotate"></i> משחזר קיזוז ישן ובודק מחדש את שאר החוסרים…</div>' : '') +
+        (legacyRecovering ? '<div class="mt-2 bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-xs font-black text-amber-800"><i class="fa-solid fa-rotate"></i> משחזר קיזוז ישן…</div>' : '') +
         // v127: findOffsetMatch לא מציע מה שנייר מהנהג נגע בו (עודף שכבר חויב בנייר אינו מקזז חוסר)
         (legacyRecovering ? '' : (function () { const m = findOffsetMatch(rc); if (!m) return ''; const od = new Date(m.other.timestamp).toLocaleDateString('he-IL');
             return '<div class="mt-2 bg-indigo-50 border-2 border-indigo-200 rounded-xl p-3">' +
-              '<div class="text-xs font-black text-indigo-900 mb-1.5"><i class="fa-solid fa-lightbulb"></i> קיזוז מזוהה</div>' +
+              '<div class="text-xs font-black text-indigo-900 mb-1.5"><i class="fa-solid fa-lightbulb"></i> אפשר לקזז — לאשר?</div>' +
               (m.byPrice
-                ? '<div class="text-xs font-bold text-slate-700 mb-2">' + m.qty + ' × ' + htmlEscape(m.name) + ' ' + (m.myDir === 'over' ? 'שבעודף' : 'שחסרו') + ' כאן מתקזזים מול ' + m.qty + ' × ' + htmlEscape(m.otherName) + ' בתעודת ' + od + ' — אותו מחירון (החלפת וריאנט)</div>'
+                ? '<div class="text-xs font-bold text-slate-700 mb-2">' + m.qty + ' × ' + htmlEscape(m.name) + ' ' + (m.myDir === 'over' ? 'שבעודף' : 'שחסרו') + ' כאן מתקזזים מול ' + m.qty + ' × ' + htmlEscape(m.otherName) + ' בתעודת ' + od + ' — אותו מחירון</div>'
                 : '<div class="text-xs font-bold text-slate-700 mb-2">' + m.qty + ' × ' + htmlEscape(m.name) + ' ' + (m.myDir === 'over' ? 'שקיבלת בעודף' : 'שחסרו') + ' כאן מתקזזים בדיוק מול תעודת ' + od + '</div>') +
-              '<button data-role="rc-offset" data-id="' + rc.id + '" data-other="' + m.other.id + '" data-product="' + m.productId + '" data-other-product="' + (m.otherProductId || m.productId) + '" class="btn-tap w-full bg-indigo-600 text-white rounded-xl py-2 font-black text-sm"><i class="fa-solid fa-check"></i> אשר קיזוז לפריט הזה</button>' +
+              '<button data-role="rc-offset" data-id="' + rc.id + '" data-other="' + m.other.id + '" data-product="' + m.productId + '" data-other-product="' + (m.otherProductId || m.productId) + '" class="btn-tap w-full bg-indigo-600 text-white rounded-xl py-2 font-black text-sm"><i class="fa-solid fa-check"></i> אשר קיזוז</button>' +
             '</div>'; })()) +
         (legacyRecovering ? '<button disabled class="mt-2 w-full font-black py-2.5 rounded-xl text-sm bg-slate-100 text-slate-400"><i class="fa-solid fa-spinner fa-spin"></i> ממתין לשחזור הקיזוז</button>' : '<button data-role="rc-fix-open" data-id="' + rc.id + '" class="btn-tap mt-2 w-full font-black py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 ' + (fixOpen ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700') + '"><i class="fa-solid ' + (fixOpen ? 'fa-wrench' : 'fa-pen') + '"></i> ' + (fixOpen ? 'תקן הפרשים' : 'ערוך תעודה') + '</button>') +
         '<button data-role="del-receipt" data-id="' + rc.id + '" class="btn-tap mt-2 w-full bg-red-50 text-red-600 font-bold py-2 rounded-xl text-sm flex items-center justify-center gap-2"><i class="fa-solid fa-trash-can"></i> מחק תעודה</button>' +
@@ -23740,13 +23739,13 @@ function renderRangeResult(from, to) {
   out.innerHTML =
     rangePrintButtonHtml(d) + // v186: "תמונה להדפסה" — הדבר הראשון בתוצאה
     monthCloseHtml(d) + // v190: מיד מתחתיו — "סגור את <החודש> מול החשבונית" (עד 189: בתחתית התוצאה)
-    '<div class="text-[11px] font-bold text-slate-500 mb-2">' + d.recs.length + ' תעודות קליטה · ' + d.rets.length + ' תעודות החזרה' + (d.paperCount ? ' · ' + (d.paperCount === 1 ? 'נייר אחד מהנהג' : d.paperCount + ' ניירות מהנהג') : '') + ' · ' + d.matrix.list.length + ' מוצרים</div>' +
-    (d.paperFailed ? '<div class="text-[11px] font-black text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2 mb-2"><i class="fa-solid fa-triangle-exclamation"></i> הניירות מהנהג לא חושבו — הסכום כאן בלי ניירות החיוב והזיכוי. רענן את האפליקציה ונסה שוב.</div>' : '') +
+    '<div class="text-[11px] font-bold text-slate-500 mb-2">' + (d.recs.length === 1 ? 'קליטה אחת' : d.recs.length + ' קליטות') + ' · ' + (d.rets.length === 1 ? 'חזרה אחת' : d.rets.length + ' חזרות') + (d.paperCount ? ' · ' + (d.paperCount === 1 ? 'נייר אחד מהנהג' : d.paperCount + ' ניירות מהנהג') : '') + ' · ' + d.matrix.list.length + ' מוצרים</div>' +
+    (d.paperFailed ? '<div class="text-[11px] font-black text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2 mb-2"><i class="fa-solid fa-triangle-exclamation"></i> הניירות מהנהג לא חושבו — הסכום בלעדיהם. רענן את האפליקציה ונסה שוב.</div>' : '') +
     rangeReturnMovedHtml(d) + // v153
     supplierPaymentModeCardsHtml(d) +
     supplierCalculationStepsHtml(d) +
     rangeProductMatrixHtml(d) +
-    (d.openCnt ? '<div class="text-[11px] text-rose-700/80 font-bold mt-2 bg-rose-50 rounded-lg p-2"><i class="fa-solid fa-clipboard-question"></i> ' + d.openCnt + ' תעודות פתוחות בטווח — חוסרים שטרם זוכו מסומנים בתמונה להדפסה ובטבלה המלאה</div>' : '');
+    (d.openCnt ? '<div class="text-[11px] text-rose-700/80 font-bold mt-2 bg-rose-50 rounded-lg p-2"><i class="fa-solid fa-clipboard-question"></i> ' + (d.openCnt === 1 ? 'תעודה אחת עם הפרש' : d.openCnt + ' תעודות עם הפרש') + ' — מסומן בתמונה להדפסה</div>' : '');
   out.classList.remove('hidden');
 }
 // v153: החזרות (או שורות מהן) שנספרות בחודש של תעודת הזיכוי ולא בחודש שנשלחו — שורת מידע, כדי שלא יחפשו אותן:
@@ -23895,36 +23894,37 @@ function moneyRow(label, amount, cls, prefix) {
   return '<div class="flex items-center justify-between gap-3 py-1 text-sm font-bold ' + (cls || 'text-slate-700') + '"><span>' + label + '</span><span class="shrink-0">' + prefix + '₪' + fmtMoney(amount) + '</span></div>';
 }
 
-// הכרטיס הראשי: מה שהחשבונית אמורה להראות, ולידו מה שבאמת מגיע
+// v195: כרטיס אחד, "לתשלום" — הסכום כולל מע״מ בגדול (כמו בתנובה 173 וביטבתה 427). אותם מספרים בדיוק: netInc, netEx, fairEx.
+// בברמן החוסר שמחכה לזיכוי עוד בתוך הסכום (הוא בחשבונית עד שיזוכה) — ולכן השורה הקטנה אומרת כמה יהיה אחרי הזיכוי.
 function supplierPaymentModeCardsHtml(d) {
   const claims = d.openClaimsEx > 0.005;
-  return '<div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-4 mb-3 text-emerald-900">' +
-      '<div class="font-black text-base flex items-center gap-2"><i class="fa-solid fa-file-invoice"></i> צפוי בחשבונית ברמן</div>' +
-      '<div class="text-xs font-bold mt-1">כמות שחויבה בתעודות פחות מה שזוכה, × מחיר הלקוח ומבצעי המרכזת. הסכומים המודפסים בתעודות המשלוח אינם משתתפים.</div>' +
-      '<div class="font-black text-3xl mt-2">₪' + fmtMoney(d.netEx) + '</div>' +
-      '<div class="text-xs font-bold">לפני מע״מ · כולל מע״מ: ₪' + fmtMoney(d.netInc) + '</div>' +
-      (claims ? '<div class="mt-3 bg-white/80 border border-rose-200 rounded-xl p-2 text-xs font-black text-rose-800"><i class="fa-solid fa-triangle-exclamation"></i> מתוך זה ₪' + fmtMoney(d.openClaimsEx) + ' על ' + mtxQty(d.openClaimUnits - (d.swapShort || 0)) + ' יח׳ שחסרו ועדיין לא זוכו. אם הן בחשבונית — זו דרישת זיכוי. מה שבאמת מגיע: ₪' + fmtMoney(d.fairEx) + '</div>' : '') +
-      // v141: בלי היחידות שזוכו במקום מוצר אחר (החלפה שנסגרה) — הן לא "התקבלו מעבר למה שחויב"
-      (d.overUnits - (d.swapOver || 0) > 0 ? '<div class="mt-2 text-[11px] font-bold text-amber-800">' + mtxQty(d.overUnits - (d.swapOver || 0)) + ' יח׳ התקבלו מעבר למה שחויב — לא נדרש לשלם עליהן עד שתגיע חשבונית</div>' : '') +
+  const over = d.overUnits - (d.swapOver || 0); // v141: בלי היחידות שזוכו במקום מוצר אחר (החלפה שנסגרה)
+  return '<div class="' + (claims ? 'bg-orange-50 border-orange-300 text-orange-900' : 'bg-emerald-50 border-emerald-200 text-emerald-900') + ' border-2 rounded-2xl p-4 mb-3">' +
+      '<div class="font-black text-base flex items-center gap-2"><i class="fa-solid fa-hand-holding-dollar"></i> לתשלום</div>' +
+      '<div class="font-black text-3xl mt-1">₪' + fmtMoney(d.netInc) + '</div>' +
+      '<div class="text-xs font-bold">כולל מע״מ · לפני מע״מ: ₪' + fmtMoney(d.netEx) + '</div>' +
+      (claims ? '<div class="mt-2 bg-white/80 border border-orange-200 rounded-xl p-2 text-xs font-black">אחרי זיכוי החוסר: ₪' + fmtMoney(d.fairEx) + ' לפני מע״מ</div>' : '') +
+      (d.promoEx !== 0 ? '<div class="mt-2 text-xs font-bold">כולל הנחת מבצעי המרכזת: ₪' + fmtMoney(Math.abs(d.promoEx)) + ' לפני מע״מ</div>' : '') +
+      (over > 0 ? '<div class="mt-2 text-xs font-bold">עודף ' + mtxQty(over) + ' יח׳ — לא נוסף לתשלום</div>' : '') +
     '</div>';
 }
 
 function supplierCalculationStepsHtml(d) {
   const vatLabel = d.vatRates && d.vatRates.length === 1
     ? 'מע״מ (' + d.vatRates[0] + '%)'
-    : 'מע״מ משוקלל לפי התעודות' + (d.vatRates && d.vatRates.length ? ' (' + d.vatRates.join('% / ') + '%)' : '');
+    : 'מע״מ לפי התעודות' + (d.vatRates && d.vatRates.length ? ' (' + d.vatRates.join('% / ') + '%)' : '');
   return '<div class="bg-white border-2 border-slate-200 rounded-2xl p-4 mb-3">' +
     '<div class="font-black text-slate-800 mb-2 flex items-center gap-2"><i class="fa-solid fa-list-check text-blue-600"></i> איך הגענו לסכום?</div>' +
-    '<div class="text-[11px] text-slate-500 font-bold mb-2">הפירוט כאן ללא מע״מ, במחירי הלקוח. הסכום הסופי מוצג גם כולל מע״מ.</div>' +
-    moneyRow('אספקות שחויבו — תעודות משלוח וניירות חיוב — × מחיר הלקוח', d.billedEx, 'text-slate-800', '') +
-    moneyRow('פחות זיכויים — החזרות שאומתו, חוסרים שזוכו וניירות זיכוי', d.creditedEx, 'text-emerald-700', '− ') +
-    (d.promoEx !== 0 ? '<div class="text-[11px] text-rose-700/80 font-bold bg-rose-50 rounded-lg px-2 py-1.5 my-1"><i class="fa-solid fa-tag"></i> מבצעי המרכזת כבר בתוך המחירים: ₪' + fmtMoney(Math.abs(d.promoEx)) + ' פחות ממחיר הלקוח הרגיל</div>' : '') +
+    '<div class="text-[11px] text-slate-500 font-bold mb-2">לפני מע״מ</div>' +
+    moneyRow('אספקות שחויבו', d.billedEx, 'text-slate-800', '') +
+    moneyRow('פחות זיכויים', d.creditedEx, 'text-emerald-700', '− ') +
+    (d.promoEx !== 0 ? '<div class="text-[11px] text-rose-700/80 font-bold bg-rose-50 rounded-lg px-2 py-1.5 my-1"><i class="fa-solid fa-tag"></i> הנחת מבצעי המרכזת כבר בפנים: ₪' + fmtMoney(Math.abs(d.promoEx)) + '</div>' : '') +
     '<div class="border-t border-slate-200 mt-2 pt-2">' +
-      moneyRow('צפוי בחשבונית, ללא מע״מ', d.netEx, 'text-slate-900', '') +
+      moneyRow('סה״כ לפני מע״מ', d.netEx, 'text-slate-900', '') +
       moneyRow(vatLabel, d.vatAmount, 'text-slate-700', '') +
       '<div class="flex items-center justify-between gap-3 mt-2 pt-2 border-t border-slate-200 text-xl font-black text-slate-900"><span>סה״כ כולל מע״מ</span><span>₪' + fmtMoney(d.netInc) + '</span></div>' +
     '</div>' +
-    (d.openClaimsEx > 0.005 ? '<div class="mt-2 text-[11px] font-bold text-rose-700 bg-rose-50 rounded-lg px-2 py-1.5">לפי מה שבאמת התקבל: ₪' + fmtMoney(d.fairEx) + ' — ההפרש (₪' + fmtMoney(d.openClaimsEx) + ') הוא חוסרים שטרם זוכו, מסומנים בתמונה להדפסה ובטבלה המלאה</div>' : '') +
+    (d.openClaimsEx > 0.005 ? '<div class="mt-2 text-[11px] font-bold text-rose-700 bg-rose-50 rounded-lg px-2 py-1.5">חוסר שמחכה לזיכוי: ' + mtxQty(d.openClaimUnits - (d.swapShort || 0)) + ' יח׳ · ₪' + fmtMoney(d.openClaimsEx) + ' — מסומן בתמונה להדפסה</div>' : '') +
   '</div>';
 }
 
@@ -24046,7 +24046,7 @@ function ledgerOwedText(q, lg) {
   const pre = q.it && q.it.kind === 'carriedShort' ? 'עבר מ' + ledgerMonthName(q.day) + ': ' : '';
   if (q.of === 'receipt') return pre + (q.it && q.it.kind === 'chargedTwice' ? 'חויבת פעמיים על ' + what + ' (בקליטה של ' + d + ')' : 'חוסר בקליטה של ' + d + ': ' + what);
   // החזרה שעוד ממתינה לתעודת זיכוי (לא עברו 4 משלוחים) — כמו במאזן: "ממתינה", לא "חסר"
-  if (q.of === 'return') return pre + (q.it && q.it.state === 'pending' ? 'ההחזרה מ-' + d + ' (' + what + ') — ממתינה לתעודת זיכוי' : 'חסר זיכוי על ' + what + ' מההחזרה של ' + d);
+  if (q.of === 'return') return pre + (q.it && q.it.state === 'pending' ? 'ההחזרה מ-' + d + ' (' + what + ') — מחכה לתעודת זיכוי' : 'חסר זיכוי על ' + what + ' מההחזרה של ' + d);
   return pre + paperLabel((paperFind(q.id) || {}).paper) + ' מחייב ' + what + ' שלא קיבלת';
 }
 // החלון: לכל חוסר — "זוכה" או "עובר ל<החודש הבא>"; "סגור" רק אחרי שכל חוסר קיבל תשובה. "זוכה" — ברמן זיכתה בחשבונית של
@@ -25887,7 +25887,7 @@ function promoImportPrepareItem(item) {
 async function promoImportFromFiles(files) {
   if (!files || !files.length || !promoImportAvailable()) return;
   if (promoImportState && promoImportState.busy) return;
-  promoImportState = { busy: true, phase: 'קורא את מכתב המבצעים ב-AI…', error: '', items: [], warnings: [] };
+  promoImportState = { busy: true, phase: 'קורא את מכתב המבצעים…', error: '', items: [], warnings: [] };
   if (currentView === 'promos') renderPromos();
   try {
     const pages = [];
@@ -25903,8 +25903,8 @@ async function promoImportFromFiles(files) {
       const code = payload.error || '';
       throw new Error(code === 'rate_limited' ? 'בוצעו יותר מדי ניסיונות. המתן 10 דקות ונסה שוב.'
         : (code === 'invalid_auth' || code === 'auth_required') ? 'האימות המאובטח נכשל. רענן את האפליקציה ונסה שוב.'
-        : (code === 'incomplete_model_output' || code === 'model_refusal' || code === 'invalid_model_output') ? 'ה-AI לא החזיר קריאה מלאה ובטוחה של המכתב. צלם שוב.'
-        : (code === 'openai_error' && payload.message) ? 'שירות ה-AI החזיר שגיאה: ' + payload.message
+        : (code === 'incomplete_model_output' || code === 'model_refusal' || code === 'invalid_model_output') ? 'המכתב לא נקרא עד הסוף. צלם שוב.'
+        : (code === 'openai_error' && payload.message) ? 'שירות הקריאה החזיר שגיאה: ' + payload.message
         : 'קריאת מכתב המבצעים לא הצליחה. נסה לצלם שוב.');
     }
     const sheet = payload.promoSheet && typeof payload.promoSheet === 'object' ? payload.promoSheet : {};
@@ -26603,7 +26603,7 @@ function anAgoText(d) {
 function anRetStatusHtml(st) {
   if (st === 'full') return '<span class="text-emerald-600">זוכתה ✓</span>';
   if (st === 'partial') return '<span class="text-amber-600">זוכתה חלקית</span>';
-  return '<span class="text-amber-600">ממתינה לזיכוי</span>';
+  return '<span class="text-amber-600">מחכה לזיכוי</span>';
 }
 function anUnitProfit(r) { return (r.posNet != null && r.cost != null) ? r2(r.posNet - r.cost) : null; }
 function anHasPrev() { return !!(anData && anData.prevTotals && (anData.prevTotals.rcCount > 0 || anData.prevTotals.retCount > 0)); }
@@ -27665,7 +27665,7 @@ app.addEventListener('click', (e) => {
   else if (role === 're-remove') { const rl = (returnEdit && returnEdit.items) ? returnEdit.items[parseInt(id, 10)] : null; showConfirm('מחיקת שורה', 'למחוק את "' + ((rl && rl.name) || 'הפריט') + '" מהתעודה?', 'מחק', () => retEditRemove(parseInt(id, 10))); }
   else if (role === 're-cancel') { const o = returnEdit ? returnEdit.origin : 'receiptsHistory'; returnEdit = null; setView(o); }
   else if (role === 're-save') saveReturnItemsEdit();
-  else if (role === 'uncredit') showConfirm('ביטול אימות', 'לפתוח מחדש את התעודה לאימות? מה שסימנת בשורות נשמר כנקודת התחלה, וסכום התעודה שהוקלד יימחק.', 'בטל אימות', () => clearReturnVerification(id));
+  else if (role === 'uncredit') showConfirm('פתיחה מחדש', 'לפתוח את התעודה מחדש? מה שסימנת בשורות נשמר. הסכום שהוקלד יימחק.', 'פתח מחדש', () => clearReturnVerification(id));
   else if (role === 'clear-history') showConfirm('ניקוי היסטוריה', 'למחוק את כל היסטוריית ההזמנות? יישמר גיבוי בסל מחזור.', 'מחק הכל', () => clearAllDocs('history'));
   else if (role === 'clear-returns-history') showConfirm('ניקוי היסטוריה', 'למחוק את כל היסטוריית החזרות? יישמר גיבוי בסל מחזור.', 'מחק הכל', () => clearAllDocs('returns'));
   else if (role === 'rc-scan') openReceivingScanner();
@@ -28041,7 +28041,7 @@ function renderSharedReceivingBanner() {
   const scanExpiresAt = st.scan?.expiresAt || (Number(st.head?.updatedAt) || Date.now()) + 180000;
   const interrupted = aiScanBusy && !sharedReceiptScanToken && scanExpiresAt < Date.now();
   // v126: אין תמונות בקליטה (הניירות נקראו בקליטת הניירות) — ממשיכים בלי הקריאה, בלי לשלם שוב
-  const retryScan = interrupted ? '<button data-shared-receiving="scan-retry" class="underline font-bold block mt-1">' + (aiTotalPages() === 0 ? 'קריאת הניירות בטלפון השני נקטעה — המשך בלעדיה' : 'הפענוח נקטע — הפעל שוב מהתמונות השמורות') + '</button>' : '';
+  const retryScan = interrupted ? '<button data-shared-receiving="scan-retry" class="underline font-bold block mt-1">' + (aiTotalPages() === 0 ? 'קריאת הניירות בטלפון השני נקטעה — המשך בלעדיה' : 'הקריאה נקטעה — הפעל שוב מהתמונות השמורות') + '</button>' : '';
   el.innerHTML = '<div class="text-[11px] font-bold ' + (failed || !navigator.onLine ? 'text-amber-700' : 'text-slate-500') + '">' + message + action + why + legacy + retryScan + solo + '</div>';
 }
 function setSharedReceiptControlsReadOnly() {
@@ -28123,7 +28123,7 @@ function applySharedReceipt(payload, meta = {}) {
       let paper = null;
       try { paper = aiScanResponse ? bermanPaperAnchorsFromScan(aiScanResponse) : null; } catch (e) { paper = null; }
       if (paper && paper.ok && paper.notes.length === aiScanDocuments.length) bermanSetPaperAnchors(paper);
-      else { receiptPaperScanState = aiScanResponse ? 'failed' : ''; receiptPaperScanProblems = paper && paper.problems && paper.problems.length ? paper.problems : (aiScanResponse ? ['הפענוח השמור אינו תואם לכל נתוני התעודות'] : []); }
+      else { receiptPaperScanState = aiScanResponse ? 'failed' : ''; receiptPaperScanProblems = paper && paper.problems && paper.problems.length ? paper.problems : (aiScanResponse ? ['הקריאה השמורה לא תואמת לנתוני התעודות'] : []); }
     }
     recomputeNoteTotal();
     sharedReceiptLastUI = incoming.ui;
@@ -28761,9 +28761,9 @@ aiRunInvoiceScan = async function (...args) {
     return await sharedOriginalInvoiceScan.apply(this, args);
   } catch (error) {
     if (error.code === 'scan-busy') {
-      aiScanBusy = true; receiptPaperScanState = 'running'; aiScanProgressText = 'הפענוח מתבצע במכשיר אחר…';
+      aiScanBusy = true; receiptPaperScanState = 'running'; aiScanProgressText = 'התעודה נקראת במכשיר אחר…';
       showToast(error.message, null, null, 4000);
-    } else { aiScanError = error.message || 'לא ניתן להתחיל את הפענוח'; sharedReceiptSyncError(error); }
+    } else { aiScanError = error.message || 'לא ניתן להתחיל את הקריאה'; sharedReceiptSyncError(error); }
   } finally {
     if (token) { try { await sharedReceiving.releaseScan(token); } catch (e) {} }
     if (sharedReceiptScanToken === token) sharedReceiptScanToken = null;
