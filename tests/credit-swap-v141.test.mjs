@@ -17,6 +17,8 @@ import fs from 'node:fs';
 import { runtime, fixture } from './receipt-scan-harness.mjs';
 
 const L = JSON.parse(fs.readFileSync(new URL('./ledger-2026-10.json', import.meta.url), 'utf8'));
+// v198: בבדיקות האישור הידני נדרש פער גדול מ־20 אגורות. בקטלוג המקורי 100 ו־101 נבדלים ב־9.1 אגורות.
+L.products.find(p => p.id === 'code_100').price = 5.40;
 const strip = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&#039;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ');
 const name = code => (L.products.find(p => p.id === 'code_' + code) || {}).name || code;
 
@@ -86,7 +88,7 @@ test('מחיר שונה: אותה החלפה — לטיפול, אומרת למה
   assert.deepEqual(open.map(i => [i.kind, i.key, i.units]), [['swap', 'code_101', 2]], 'פריט אחד — לא "עודף" ו"חסר" נפרדים');
   assert.deepEqual(open[0].swap, { a: 'code_101', b: 'code_100', q: 2, over: true, price: 'diff' });
   assert.equal(open[0].text, 'ברמן זיכתה לחם אחיד ברמן ×2 במקום אחיד פרוס ברמן שהחזרת ב-3.10');
-  assert.match(open[0].detail, /המחיר של שני המוצרים שונה, ולכן זה לא נסגר לבד\. אם הכמות בנייר נקראה לא נכון — פתח ותקן\.$/);
+  assert.match(open[0].detail, /נדרש אישור לפי מחירי החשבונית אחרי הנחות והפיקדון\. אם הכמות בנייר נקראה לא נכון — פתח ותקן\.$/);
   assert.equal(r.state(), 'open');
   assert.match(r.run('pendingReturnsBannerHtml()'), /bg-rose-600[\s\S]*חזרה אחת עם פער בזיכוי[\s\S]*לפרטים ←/);
   const card = strip(r.card());
@@ -415,4 +417,64 @@ test('סבב 2: החזרה שזוכתה ויש לה זיכוי על מוצר ש�
   assert.ok(u.j(`ledgerDocStatus('${V.id}') !== null`));
   assert.match(strip(u.card()), /עודף זיכוי: ברמן זיכתה לחם אחיד ברמן ×2 שלא החזרת/);
   assert.match(strip(u.run('returnsBalanceBannerHtml()')), /זוכו 2 יח׳ יותר ממה שהחזרת/);
+});
+
+// v198: סגירה לפי מחיר החשבונית ליחידה. המחיר המוצג לצד כל מוצר הוא מחיר הבסיס מהקטלוג.
+function pricedSwap(a, b, options = {}) {
+  const r = app([SAME_PAPER(), ...(options.extra || [])], { returns: [SAME()] });
+  r.context.pricedPair = [{ price: a, listPrice: 15.75, ...options.a }, { price: b, listPrice: 15.91, ...options.b }];
+  r.run(`['code_451', 'code_450'].forEach((id, i) => Object.assign(products.find(p => p.id === id), pricedPair[i])); ledgerInvalidate();`);
+  return r;
+}
+
+test('v198: עד 20 אגורות ליחידה כולל, בשני הכיוונים ובכמות 2. אלפית שקל מעל הסף דורשת אישור', () => {
+  for (const b of [9.8, 9.801, 10.007, 10.2]) {
+    const r = pricedSwap(10, b);
+    assert.deepEqual(kinds(r), ['autoSwap:near'], String(b));
+    assert.deepEqual(r.open(), []);
+    assert.equal(r.state(), 'done');
+    assert.equal(r.j('testWrites.length'), 0);
+    assert.doesNotMatch(r.card(), /ledger-accept-swap/);
+  }
+  for (const b of [9.799, 10.201, 10.21]) {
+    const r = pricedSwap(10, b);
+    assert.deepEqual(kinds(r), ['swap:diff'], String(b));
+    assert.match(r.card(), /ledger-accept-swap/);
+  }
+});
+
+test('v198: מחירי הבסיס בכרטיס ובמאזן מוצגים גם אחרי סגירה, בלי סכום הפרש ובלי טענת מחיר זהה', () => {
+  for (const b of [10.12, 10.33]) {
+    const r = pricedSwap(10, b);
+    const card = strip(r.card());
+    const ledgerCard = strip(r.run('ledgerItemCardHtml(currentLedger().items.find(i => i.swap), currentLedger(), papers)'));
+    assert.match(card, /חלה קלועה ברמן 2 0 [^]*?מחיר בסיס ליחידה 15\.75 ₪/);
+    assert.match(card, /חלה מרובעת ברמן 1 3 [^]*?מחיר בסיס ליחידה 15\.91 ₪/);
+    assert.match(ledgerCard, /מחיר בסיס ליחידה הוחזר 15\.75 ₪ זוכה 15\.91 ₪/);
+    assert.doesNotMatch(card + ledgerCard, /אותו מחיר|הפרש|0\.12 ₪|0\.33 ₪|10\.12 ₪|10\.33 ₪/);
+    if (b === 10.12) {
+      assert.match(card, /ההחלפה אושרה אוטומטית/);
+      const flags = r.run("receiptRangeData('2026-10-01','2026-10-31').matrix.list.map(mtxSwapFlags).join(' ')");
+      assert.match(flags, /הוחלף/);
+      assert.doesNotMatch(flags, /אותו מחיר/);
+    } else {
+      assert.match(card, /מה לעשות .*הוחזר 15\.75 ₪ זוכה 15\.91 ₪ .*מקבל את ההחלפה/);
+    }
+  }
+  const same = app([SAME_PAPER()], { returns: [SAME()] });
+  assert.doesNotMatch(strip(same.card()), /מחיר בסיס/);
+});
+
+test('v198: בשני התאריכים דרוש מחיר מאומת בתחום, פיקדון תואם ונייר ודאי', () => {
+  const history = price => [{ from: '2026-10-04', price }];
+  assert.deepEqual(kinds(pricedSwap(10, 10.1, { b: { priceHistory: history(10.201) } })), ['swap:diff']);
+  assert.deepEqual(kinds(pricedSwap(10, 10.21, { b: { priceHistory: history(10.1) } })), ['swap:diff']);
+  assert.deepEqual(kinds(pricedSwap(10, 10.1, { a: { discountSet: false } })), ['swap:unknown']);
+  assert.deepEqual(kinds(pricedSwap(10, 0, { b: { priceHistory: history(10.1) } })), ['swap:unknown']);
+  assert.deepEqual(kinds(pricedSwap(10, 10.1, { a: { deposit: 0.1 } })), ['swap:diff']);
+  const extra = [{ ...credit('290099171', [['2381', 1]]), state: 'review' }];
+  assert.deepEqual(kinds(pricedSwap(10, 10.1, { extra })), ['swap:near']);
+  const missing = pricedSwap(10, 10.5, { b: { listPrice: null } });
+  assert.match(strip(missing.card()), /זוכה לא ידוע/);
+  assert.doesNotMatch(strip(missing.card()), /מחיר בסיס ליחידה 0\.00/);
 });

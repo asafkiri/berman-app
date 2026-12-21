@@ -955,7 +955,7 @@ let sharedReceiptScanToken = null;
 
 let receivingDigitsMissTimer = null;
 let receivingDigitsMissNotified = '';
-const APP_VERSION = '197'; // מוצר לא מזוהה
+const APP_VERSION = '198'; // החלפות בזיכוי עד 20 אגורות ליחידה
 // מאותחל לפני ההתחברות: גם נפילה מיידית לעבודה מקומית יכולה לצייר את המסך.
 let ledgerLoadingSources = null;
 let ledgerFailedSources = new Set();
@@ -17660,14 +17660,14 @@ function paperLedger(opts) {
     if (ra) { ra.gap -= s.q; ra.papers = (ra.papers || []).concat([p.id]); } else push(s.a, { type: 'declared', id: p.id, day: String(p.docDay || ''), gap: -s.q, papers: [p.id] });
     if (pb) { pb.gap += s.q; pb.papers = (pb.papers || []).concat([p.id]); } else push(s.b, { type: 'declared', id: p.id, day: String(p.docDay || ''), gap: s.q, papers: [p.id] });
   });
-  // v141: החלפה באותו מחיר — אין הפרש כסף ואין מה לבקש: מתקזזת לבד ומוצגת "לידיעה" (כמו תיקון שזוהה לבד).
+  // v198: החלפה שזוהתה, במחיר זהה או עד 20 אגורות ליחידה, מתקזזת לבד ומוצגת לידיעה.
   // המחיר כמו במרכזת: מחיר החשבונית (כולל מבצע) ביום ההחזרה וביום הנייר; מחיר חסר או שלא אומת — לא "אותו מחיר",
   // וההחלפה נשארת לטיפול. לא כשיש ספק באותו יום (נייר שממתין לבחירה או שלא נקרא עד הסוף). רק ה-gap משתנה —
   // המרכזת נשארת לפי הנייר (בחשבונית זוכה המוצר שבנייר)
   swaps.forEach(s => {
     const P0 = placed.find(x => x.id === s.paperId), R = byId.get('return:' + s.returnId);
     s.price = ledgerSwapPrice(s.a, s.b, [R && R.day, P0 && String(P0.docDay || '')]);
-    if (s.accepted || s.price !== 'same' || pendingRets.has(s.returnId) || (P0 && unsureDays.has(String(P0.docDay || '')))) return;
+    if (s.accepted || (s.price !== 'same' && s.price !== 'near') || pendingRets.has(s.returnId) || (P0 && unsureDays.has(String(P0.docDay || '')))) return;
     const ra = (gaps[s.a] || []).find(x => x.type === 'return' && x.id === s.returnId && x.gap > 0), pb = swapOwnB(s);
     if (!ra || !pb || r3(ra.gap) < r3(s.q) || r3(-pb.gap) < r3(s.q)) return;
     // בלי לגעת ב-papers: המרכזת קובעת לפיהם באיזה חודש נרשם הזיכוי (נייר מחודש אחר — בחודש שלו)
@@ -18010,10 +18010,10 @@ function ledgerMatrixAdjust(lg, from, to, allPapers) {
   });
   return out;
 }
-// v141: האם להחלפה בזיכוי (ברמן זיכתה b במקום a) יש הפרש כסף — לפי מחיר החשבונית שברמן מזכה בו (כולל מבצע, כמו
-// במרכזת), בכל אחד מהימים (ההחזרה, והנייר). 'same' — זהה בכולם; 'diff' — שונה; 'unknown' — מוצר שאינו בקטלוג,
-// מחיר 0, מחיר שעוד לא אומת מול חשבונית, או שגיאה. רק 'same' נסגר לבד.
+// v198: משווים מחיר חשבונית ליחידה כולל מבצע, באלפיות שקל, גם ביום ההחזרה וגם ביום הזיכוי.
+// 'near' מאפשר לסגור החלפה מזוהה. רק 'same' נותן עדיפות למוצר כשיש כמה מועמדים לשיוך.
 function ledgerSwapPrice(a, b, days) {
+  const SWAP_LIMIT_MILLS = 200;
   try {
     const pa = products.find(x => x.id === a), pb = products.find(x => x.id === b);
     const ds = (days || []).filter(Boolean);
@@ -18021,10 +18021,30 @@ function ledgerSwapPrice(a, b, days) {
     if (productInvoicePriceUnverified(pa) || productInvoicePriceUnverified(pb)) return 'unknown';
     if ((Number(pa.deposit) || 0) !== (Number(pb.deposit) || 0)) return 'diff';
     const unit = (p, d) => Math.round((Number(invoiceUnitAt(p, d).unit) || 0) * 1000);
-    let out = 'same';
-    ds.forEach(d => { const x = unit(pa, d), y = unit(pb, d); if (!(x > 0) || !(y > 0)) { if (out === 'same') out = 'unknown'; } else if (x !== y) out = 'diff'; });
-    return out;
+    let maxGap = 0;
+    for (const d of ds) {
+      const x = unit(pa, d), y = unit(pb, d);
+      if (!Number.isFinite(x) || !Number.isFinite(y) || x <= 0 || y <= 0) return 'unknown';
+      maxGap = Math.max(maxGap, Math.abs(x - y));
+    }
+    return maxGap === 0 ? 'same' : maxGap <= SWAP_LIMIT_MILLS ? 'near' : 'diff';
   } catch (e) { return 'unknown'; }
+}
+// מחירי בסיס מהמחירון בכרטיס המוצר, לפני הנחות. לא מציגים מחיר חסר כאפס.
+function swapBasePrices(s) {
+  if (!s) return null;
+  const base = id => productListPrice(products.find(p => p.id === id));
+  const a = base(s.a), b = base(s.b);
+  if (s.price !== 'near' && s.price !== 'diff' && a === b) return null;
+  const label = v => Number.isFinite(v) && v > 0 ? fmt3(v) + ' ₪' : 'לא ידוע';
+  return { a: label(a), b: label(b) };
+}
+function swapBasePricesHtml(s) {
+  const prices = swapBasePrices(s);
+  if (!prices) return '';
+  return '<div class="text-xs font-bold text-slate-700 mt-1 flex flex-wrap gap-x-3 gap-y-1">' +
+    '<span>מחיר בסיס ליחידה</span><span>הוחזר <bdi>' + htmlEscape(prices.a) + '</bdi></span>' +
+    '<span>זוכה <bdi>' + htmlEscape(prices.b) + '</bdi></span></div>';
 }
 function ledgerClassify(k, x, units, sign, c) {
   const base = { id: k + '|' + x.type + '|' + (x.type === 'carried' ? x.of + ':' : '') + x.id, key: k, units, part: x };
@@ -18218,15 +18238,16 @@ function ledgerItemText(it, lg, papers) {
     case 'swap': {
       const R = (lg.products[it.swap.a].parts || []).find(o => o.type === 'return' && o.id === it.swap.returnId);
       // v141: למה זה לא נסגר לבד — מחיר שונה, או מחיר שלא ידוע
-      const why = it.swap.price === 'diff' ? ' המחיר של שני המוצרים שונה, ולכן זה לא נסגר לבד.' : it.swap.price === 'unknown' ? ' אין מחיר מאומת לאחד המוצרים, ולכן זה לא נסגר לבד.' : '';
+      const why = it.swap.price === 'diff' ? ' נדרש אישור לפי מחירי החשבונית אחרי הנחות והפיקדון.' : it.swap.price === 'unknown' ? ' אין מחיר מאומת לאחד המוצרים, ולכן זה לא נסגר לבד.' : '';
       return { text: 'ברמן זיכתה ' + q(it.swap.b, it.units) + ' במקום ' + nm(it.swap.a) + ' שהחזרת ב-' + ledgerDayShort(R && R.day),
         detail: 'כשיגיע נייר תיקון זה ייסגר לבד.' + why + (it.swap.over ? ' אם הכמות בנייר נקראה לא נכון — פתח ותקן.' : ''),
         actions: [{ role: 'ledger-accept-swap', label: 'מקבל את ההחלפה' }, open(it.swap.paperId)] };
     }
-    // v141: החלפה באותו מחיר — התקזזה לבד
+    // v198: גם כשיש פער קטן, מציגים את ההחלפה לידיעה.
     case 'autoSwap': {
       const R = ((lg.products[it.swap.a] && lg.products[it.swap.a].parts) || []).find(o => o.type === 'return' && o.id === it.swap.returnId);
-      return { text: 'ברמן זיכתה ' + q(it.swap.b, it.units) + ' במקום ' + nm(it.swap.a) + ' שהחזרת ב-' + ledgerDayShort(R && R.day) + ' — אותו מחיר, התקזז. אין מה לבקש',
+      const status = swapBasePrices(it.swap) ? 'ההחלפה אושרה אוטומטית' : 'אותו מחיר, התקזז. אין מה לבקש';
+      return { text: 'ברמן זיכתה ' + q(it.swap.b, it.units) + ' במקום ' + nm(it.swap.a) + ' שהחזרת ב-' + ledgerDayShort(R && R.day) + ' — ' + status,
         detail: 'בחשבונית של ברמן הזיכוי יופיע על ' + nm(it.swap.b) + ', כמו בנייר. אם הכמות בנייר נקראה לא נכון — פתח ותקן.', actions: [open(it.swap.paperId)] };
     }
     case 'creditedNotReturned': {
@@ -18255,7 +18276,7 @@ function ledgerItemText(it, lg, papers) {
       const credited = rowsOf.map(r => paperRowKey(r).name + ' ×' + mtxQty(Number(r.qty) || 0)).join(', ');
       return { text: paperLabel(it.paper) + (it.why === 'registered' ? ' — לא ברור על מה הזיכוי (כבר רשום זיכוי כזה) — לא נספר עד שתבחר'
         : sub ? ' זיכה ' + credited + ' — מוצר שלא החזרת. של איזו החזרה הוא? (לא נספר עד שתבחר)' : ' מתאים לכמה החזרות — לא נספר עד שתבחר לאיזו'),
-      detail: sub ? 'אולי הנהג זיכה מוצר אחר במקום מה שהחזרת. בחר את ההחזרה — באותו מחיר זה ייסגר לבד; במחיר שונה תתבקש לאשר את ההחלפה.'
+      detail: sub ? 'אולי הנהג זיכה מוצר אחר במקום מה שהחזרת. בחר את ההחזרה. אם יידרש אישור להחלפה, תופיע בקשה במאזן.'
         : 'כדי לא לספור זיכוי פעמיים, נייר שלא ברור על מה הוא לא נספר. אפשר לבחור כאן.', actions: (it.ask || []).filter(id => (lg.docDays || {})[id]).map(id => {
       const prod = Object.keys(lg.products).map(k => lg.products[k]).map(pr => ({ pr, part: pr.parts.find(z => z.type === 'return' && z.id === id) })).filter(z => z.part);
       const lines = prod.length, top = prod.slice().sort((a, b) => (b.part.sent || 0) - (a.part.sent || 0))[0];
@@ -20598,6 +20619,7 @@ function ledgerItemCardHtml(it, lg, all) {
   const icon = it.state === 'problem' ? 'fa-circle-exclamation text-rose-600' : it.state === 'question' ? 'fa-circle-question text-amber-600' : it.state === 'pending' ? 'fa-hourglass-half text-slate-400' : 'fa-circle-info text-slate-400';
   return '<div class="rounded-2xl border ' + tone + ' p-3"><div class="flex gap-2"><i class="fa-solid ' + icon + ' mt-1" aria-hidden="true"></i><div class="flex-1 min-w-0">' +
     '<div class="font-black text-slate-800 text-sm leading-snug">' + htmlEscape(t.text) + '</div>' +
+    swapBasePricesHtml(it.swap) +
     (t.detail ? '<details class="mt-1"><summary class="text-[11px] font-bold text-slate-500 cursor-pointer py-3.5">למה?</summary><div class="text-[11px] text-slate-600 font-bold mt-1">' + htmlEscape(t.detail) + '</div></details>' : '') +
     ledgerItemActionsHtml(it, t) + '</div></div></div>';
 }
@@ -20918,9 +20940,11 @@ function returnCreditView(r, ls) {
   const closedMonth = !!ls.closedMonth;
   (lg.swaps || []).filter(s => s.returnId === r.id).forEach(s => {
     const isOpen = open.has(s.returnId + '|' + s.a + '|' + s.b);
-    const how = isOpen ? 'open' : s.settled ? 'same' : s.accepted ? 'accepted' : closedMonth ? 'month' : '';
+    const prices = swapBasePrices(s);
+    const how = isOpen ? 'open' : s.settled ? (prices ? 'auto' : 'same') : s.accepted ? 'accepted' : closedMonth ? 'month' : '';
     if (!how) return;
     const a = at(s.a), b = at(s.b), q = Number(s.q) || 0;
+    if (prices) { a.swapBase = prices.a; b.swapBase = prices.b; }
     a.swaps.push({ role: 'a', other: nameOf(s.b), q, how, price: s.price }); b.swaps.push({ role: 'b', other: nameOf(s.a), q, how, price: s.price });
     if (b.credit == null) b.credit = q;
     if (isOpen) { a.short += q; b.over += q; a.state = worst(a.state, 'problem'); b.state = worst(b.state, 'problem'); }
@@ -21018,11 +21042,11 @@ function retCreditNoteHtml(v, sent, closedMonth, carried) {
     : ['rose', 'fa-circle-exclamation', 'חסר ' + q(short) + (credit ? '' : ' — לא בנייר הזיכוי')]);
   v.swaps.forEach(s => {
     const ok = s.how !== 'open';
-    const why = s.how === 'same' ? 'אותו מחיר, אין מה לבקש' : s.how === 'accepted' ? 'קיבלת את ההחלפה' : s.how === 'month' ? 'החודש נסגר מול החשבונית'
+    const why = s.how === 'same' ? 'אותו מחיר, אין מה לבקש' : s.how === 'auto' ? 'ההחלפה אושרה אוטומטית' : s.how === 'accepted' ? 'קיבלת את ההחלפה' : s.how === 'month' ? 'החודש נסגר מול החשבונית'
       : 'לא נסגר לבד' + (s.price === 'diff' ? ' (מחיר שונה)' : s.price === 'unknown' ? ' (אין מחיר מאומת)' : '');
     out.push([ok ? 'emerald' : 'rose', ok ? 'fa-check' : 'fa-circle-exclamation', s.role === 'a'
       ? (ok ? 'זוכו כ״' + s.other + '״ ×' + q(s.q) : 'במקומן זוכו ' + s.other + ' ×' + q(s.q)) + ' — ' + why
-      : (!sent && credit === Number(s.q) ? 'במקום ' : q(s.q) + ' מהן במקום ') + s.other + (s.how === 'same' ? '' : ' — ' + why)]);
+      : (!sent && credit === Number(s.q) ? 'במקום ' : q(s.q) + ' מהן במקום ') + s.other + (s.how === 'same' || s.how === 'auto' ? '' : ' — ' + why)]);
   });
   // v182: עודף "לידיעה" — הנייר נקרא נכון ואין מה לבקש: באפור, בלי "לבדוק"
   if (over) out.push(v.state === 'info' ? ['slate', 'fa-circle-info', 'עודף ' + q(over) + ' — לטובתך, אין מה לבקש']
@@ -21034,7 +21058,8 @@ function retCreditNoteHtml(v, sent, closedMonth, carried) {
     if (here < carried) out.push(['slate', 'fa-forward', 'מפער קודם: ' + q(carried - here) + ' — החוסר רשום בהחזרה שממנה הועבר']);
   }
   if (rest) out.push(['slate', 'fa-scale-balanced', closedMonth ? 'החודש נסגר מול החשבונית' : q(Math.abs(rest)) + ' התקזזו מול תעודה אחרת']);
-  return out.map(([tone, icon, text]) => '<div class="text-[11px] font-black mt-0.5 leading-snug ' + retTone(tone) + '"><i class="fa-solid ' + icon + '" aria-hidden="true"></i> ' + htmlEscape(text) + '</div>').join('');
+  const base = v.swapBase ? '<div class="text-xs font-bold text-slate-700 mt-1">מחיר בסיס ליחידה <bdi>' + htmlEscape(v.swapBase) + '</bdi></div>' : '';
+  return out.map(([tone, icon, text]) => '<div class="text-[11px] font-black mt-0.5 leading-snug ' + retTone(tone) + '"><i class="fa-solid ' + icon + '" aria-hidden="true"></i> ' + htmlEscape(text) + '</div>').join('') + base;
 }
 // טבלת "הוחזרו / זוכו" — שורה לכל מוצר (כמה שורות של אותו מוצר — יחד); קודם מה שקרה בו משהו, ואחריו מה שזוכה במלואו
 // v180: מוצר שזוכה במלואו מוצג בשמו. 4.12.2026: בהחזרה של שלושה מוצרים הטבלה הראתה שניים (חסר בהם), והשלישי — "פיתות
@@ -21105,6 +21130,7 @@ function retTodoHtml(r, ls, hasMain) {
     }
     const waiting = it.waitPaper ? retWaitingPaper(r.id) : null;
     return '<div class="text-sm text-slate-800 font-bold leading-snug">' + (it.state === 'pending' ? '<i class="fa-solid fa-hourglass-half text-slate-400" aria-hidden="true"></i> ' : '') + htmlEscape(t.text) + '</div>' +
+      swapBasePricesHtml(it.swap) +
       (t.detail ? '<div class="text-xs text-slate-500 font-bold mt-1 leading-snug">' + htmlEscape(t.detail) + '</div>' : '') +
       (waiting ? '<div class="flex gap-1.5 mt-2 flex-wrap">' + (waiting.attach ? btn('ledger-open', 'לענות במאזן', '') : btn('ledger-paper-open', 'לבדיקה', ' data-paper="' + htmlEscape(waiting.paper.id) + '"')) + '</div>' : ledgerItemActionsHtml(it, t));
   }).filter(Boolean);
@@ -23738,7 +23764,7 @@ function rangePaperAdjust(from, to) {
       // v153: המוצר שהוחזר (a) נספר ביום שבו זוכה במקומו — אותו יום כמו בשורת ההחזרה (ledgerReturnLineDays)
       // v189: החלפה מחודש אחר מזה של שאר השורה — ביום שבו נספרות היחידות שלה
       const ad = cut.swaps[s.returnId + '|' + s.a + '|' + s.paperId] || (retDays[s.returnId] || {})[s.a] || rd;
-      return { a: s.a, b: s.b, q: Number(s.q) || 0, same: !!s.settled, aIn: inR(ad), bIn: inR(bd) };
+      return { a: s.a, b: s.b, q: Number(s.q) || 0, same: !!s.settled && s.price === 'same', aIn: inR(ad), bIn: inR(bd) };
     }).filter(s => s.aIn || s.bIn);
     // {returnId: {productKey: [{day, units}]}} — ה"הוחזר" שיוצא משורת ההחזרה לחודש של הנייר שזיכה אותו (receiptRangeData)
     const retCuts = {};

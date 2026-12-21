@@ -19,6 +19,8 @@ import fs from 'node:fs';
 import { runtime, fixture } from './receipt-scan-harness.mjs';
 
 const L = JSON.parse(fs.readFileSync(new URL('./ledger-2026-10.json', import.meta.url), 'utf8'));
+// v198: בבדיקות האישור הידני נדרש פער גדול מ־20 אגורות. בקטלוג המקורי 100 ו־101 נבדלים ב־9.1 אגורות.
+L.products.find(p => p.id === 'code_100').price = 5.40;
 const strip = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&#039;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ');
 const name = code => (L.products.find(p => p.id === 'code_' + code) || {}).name || code;
 
