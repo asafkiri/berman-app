@@ -17,7 +17,7 @@ const FNS = ['r2', 'todayStr', 'storedReceiptDate', 'productCode', 'productListP
   'monthEndUnitRebate', 'mtxQty', 'mtxPromoUnit', 'vatRateForDoc', 'priceAt', 'invoiceUnitAt', 'receiptCreditedShortUnits', 'lineOwnCode', 'rangeProductMatrixData',
   'receiptPaperNumber', 'storedReceiptPaperNumbers', 'priceAuditDate', 'ledgerAddDays', 'ledgerReturnDay', 'ledgerLineKey', 'ledgerDocBase', 'paperRowKey',
   'paperUnits', 'paperRowSplit', 'paperQtyOn', 'paperReturnsOf', 'paperReturnRole', 'paperPrintTs', 'paperReturnCover', 'paperFingerprint', 'bermanScanDateDoubt', 'bermanScanReadDay', 'bermanScanDocDay', 'receiptScanFingerprints', 'paperNumbers', 'paperNumerator', 'paperSameSheet', 'ledgerOffsetIdMatches', 'ledgerPaperStates', 'ledgerDeliveriesSince', 'paperAttach',
-  'productInvoicePriceUnverified', 'ledgerSwapPrice', 'paperLedger', 'ledgerClassify', 'ledgerCorrectionCandidates', 'ledgerDayShort', 'ledgerRowsText', 'paperLabel', 'ledgerItemText', 'paperDayDefaulted', 'paperSameContent', 'receiptPaperIds', 'ledgerPartDay', 'ledgerReturnLineDays', 'ledgerPartCuts', 'ledgerMatrixAdjust',
+  'productInvoicePriceUnverified', 'ledgerSwapPrice', 'swapBasePrices', 'fmt3', 'paperLedger', 'ledgerClassify', 'ledgerCorrectionCandidates', 'ledgerDayShort', 'ledgerRowsText', 'paperLabel', 'ledgerItemText', 'paperDayDefaulted', 'paperSameContent', 'receiptPaperIds', 'ledgerPartDay', 'ledgerReturnLineDays', 'ledgerPartCuts', 'ledgerMatrixAdjust',
   // v173: שורות במחיר אפסי (p.nominal) — בטביעה של הנייר, במצב שלו ובמשפט "חסר זיכוי"
   'paperNominalRows', 'paperNominalUnits', 'paperNominalRowText', 'paperNominalText', 'paperNominalNote',
   // v181: שעת הנייר גם לפי הקליטה של אותו יום
@@ -131,11 +131,12 @@ test('בלי נייר הצד: 119 ו-339 חסרים בתעודת הזיכוי �
   assert.deepEqual(brief(ledger([...papers, P.pSide])), [['chargedTwice', 'code_1231', 2, 'problem']], 'נייר הצד צולם — החוסר נסגר לבד');
 });
 
-test('רק הזיכוי הראשון צולם: "ברמן זיכתה לחם אחיד במקום אחיד פרוס" עם "מקבל"; התיקון שמגיע אחר כך סוגר', () => {
+test('v198: 100 במקום 101 (9.1 אגורות ליחידה) נסגר לבד גם בכמות 13, ונייר תיקון מחליף אישור ישן', () => {
   let lg = ledger([P.p123]);
-  const sw = lg.items.find(i => i.kind === 'swap');
-  assert.ok(sw); assert.equal(sw.state, 'problem');
-  assert.equal(ledgerItemText(sw, lg, [P.p123]).text, 'ברמן זיכתה לחם אחיד ברמן ×13 במקום אחיד פרוס ברמן שהחזרת ב-4.10');
+  const sw = lg.items.find(i => i.kind === 'autoSwap');
+  assert.ok(sw); assert.equal(sw.state, 'info');
+  assert.equal(sw.swap.price, 'near');
+  assert.equal(ledgerItemText(sw, lg, [P.p123]).text, 'ברמן זיכתה לחם אחיד ברמן ×13 במקום אחיד פרוס ברמן שהחזרת ב-4.10 — ההחלפה אושרה אוטומטית');
   const accept = declared({ id: 'decl_swap', declare: 'accept-swap', pair: { a: 'code_101', b: 'code_100', q: 13 } });
   lg = ledger([P.p123, accept]);
   assert.ok(!lg.items.some(i => i.kind === 'swap'));
@@ -378,7 +379,8 @@ test('החלפה (100 במקום 101) לא בולעת חוסר אחר של 101 �
   const recs = F.receipts.map(r => r === rc ? { ...rc, items: rc.items.concat([{ productId: 'code_101', code: '101', name: 'x', qty: 3, noteQty: 5 }]) } : r);
   const run = ps => paperLedger({ recs, rets: F.returns, papers: ps, from: '2026-09-01', asOf: '2026-10-05' });
   let lg = run([P.p123, P.pSide]);
-  assert.deepEqual(brief(lg).filter(b => b[1] === 'code_101'), [['swap', 'code_101', 13, 'problem'], ['chargedNotReceived', 'code_101', 2, 'problem']]);
+  assert.ok(lg.items.some(i => i.kind === 'autoSwap' && i.key === 'code_101' && i.units === 13));
+  assert.deepEqual(brief(lg).filter(b => b[1] === 'code_101'), [['chargedNotReceived', 'code_101', 2, 'problem']]);
   const accept = declared({ id: 'decl_swap', declare: 'accept-swap', pair: { a: 'code_101', b: 'code_100', q: 13 }, standsFor: { returnId: R1004 } });
   lg = run([P.p123, P.pSide, accept]);
   const it = lg.items.find(i => i.key === 'code_101');
@@ -452,13 +454,14 @@ test('נייר זיכוי לחוסרים בקליטה, כשרק החזרות מ�
   assert.deepEqual(Object.values(lg.products).filter(x => x.net).map(x => [x.key, x.net]), Object.values(base.products).filter(x => x.net).map(x => [x.key, x.net]));
 });
 
-test('תיקון שמזוהה לבד סוגר את ההחזרה; החלפה פתוחה גם על ההחזרה שהיא מדברת עליה (כרטיס ההחזרה לא אומר "מוסבר")', () => {
+test('תיקון שמזוהה לבד סוגר את ההחזרה; החלפה עד 20 אגורות נסגרת והחוסר הנפרד נשאר פתוח בכרטיס ההחזרה', () => {
   const lg = ledger([P.p141, P.p142]);
   assert.deepEqual([lg.docViews[R1004].open, lg.docViews[R1004].gap], [[], 0], 'התיקון התקזז — אין מה לבקש על ההחזרה');
   const rets = F.returns.map(r => r.id === R1004 ? { ...r, credited: false } : r);
   const lg2 = paperLedger({ recs: F.receipts, rets, papers: [P.p123, P.pSide], from: '2026-09-01', asOf: '2026-10-05' });
-  const sw = lg2.items.find(i => i.kind === 'swap');
-  assert.ok(sw && lg2.docViews[R1004].open.indexOf(sw.id) !== -1);
+  const sw = lg2.items.find(i => i.kind === 'autoSwap');
+  assert.ok(sw && sw.swap.returnId === R1004);
+  assert.deepEqual(lg2.docViews[R1004].open.map(id => lg2.items.find(i => i.id === id).kind), ['returnedNotCredited']);
   assert.deepEqual(lg2.docViews[R1004].mainIds, [P.p123.id], 'הנייר הראשי לפי התפקיד, לא לפי הסדר');
 });
 
