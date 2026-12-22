@@ -55,11 +55,10 @@
       .ocr-review-notice p { margin:4px 0 0; font-size:14px; line-height:1.6; }
       .ocr-review-products { display:grid; gap:16px; margin-top:16px; }
       .ocr-review-card { min-width:0; margin:0; padding:0; border:2px solid #cbd5e1; border-radius:14px; background:#fff; overflow:hidden; box-shadow:0 2px 5px rgb(15 23 42 / .06); }
-      .ocr-review-card-heading { padding:12px; border-bottom:1px solid #cbd5e1; background:#f1f5f9; }
-      .ocr-review-card-name { font-size:17px; font-weight:900; line-height:1.5; overflow-wrap:anywhere; }
-      .ocr-review-location { display:inline-block; margin-top:5px; padding:2px 8px; border:1px solid #cbd5e1; border-radius:6px; background:#fff; color:#475569; font-size:12px; font-weight:700; }
-      .ocr-review-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding:12px; }
+      .ocr-review-card-heading { float:right; width:100%; box-sizing:border-box; padding:12px; border-bottom:1px solid #cbd5e1; background:#f1f5f9; font-size:17px; font-weight:900; line-height:1.5; overflow-wrap:anywhere; }
+      .ocr-review-fields { clear:both; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding:12px; }
       .ocr-review-field { display:flex; min-width:0; flex-direction:column; gap:6px; font-size:14px; font-weight:700; }
+      .ocr-review-field bdi { font-size:18px; overflow-wrap:anywhere; }
       .ocr-review-field-wide { grid-column:1 / -1; }
       .ocr-review-field input { box-sizing:border-box; width:100%; min-width:0; min-height:48px; margin-top:auto; padding:10px; border:1px solid #94a3b8; border-radius:9px; background:#fff; color:#0f172a; font:800 18px 'Heebo',sans-serif; }
       .ocr-review-field input:focus { border-color:#2563eb; outline:2px solid #93c5fd; outline-offset:1px; }
@@ -67,7 +66,6 @@
       html.dark .ocr-review-notice { background:#422f13; border-color:#b45309; }
       html.dark .ocr-review-card { background:#1e293b; border-color:#64748b; }
       html.dark .ocr-review-card-heading { background:#334155; border-color:#64748b; }
-      html.dark .ocr-review-location { background:#1e293b; border-color:#64748b; color:#cbd5e1; }
       html.dark .ocr-review-summary .ocr-review-card-heading { background:#1e3a5f; }
 
       /* ===== מצב כהה ===== */
@@ -955,7 +953,7 @@ let sharedReceiptScanToken = null;
 
 let receivingDigitsMissTimer = null;
 let receivingDigitsMissNotified = '';
-const APP_VERSION = '198'; // החלפות בזיכוי עד 20 אגורות ליחידה
+const APP_VERSION = '199'; // בדיקת שורה לפי מספר השורה, קוד הפריט והכמות
 // מאותחל לפני ההתחברות: גם נפילה מיידית לעבודה מקומית יכולה לצייר את המסך.
 let ledgerLoadingSources = null;
 let ledgerFailedSources = new Set();
@@ -12095,8 +12093,7 @@ function bermanOcrReviewFields(doc) {
       const key = index + ':' + field;
       if (seen.has(key)) continue;
       seen.add(key);
-      fields.push({ key, field, rowIndex: row ? index : -1, value: (row || raw)[field] ?? '',
-        name: row ? row.description : 'סיכום התעודה', line: row && row.lineNumber });
+      fields.push({ key, field, rowIndex: row ? index : -1, value: (row || raw)[field] ?? '' });
     }
   }
   return fields;
@@ -12122,14 +12119,16 @@ function bermanOcrReviewHtml() {
     // must keep their own inputs and the existing correction keys.
     const cards = [...groups].sort(([a], [b]) => (a < 0 ? Infinity : a) - (b < 0 ? Infinity : b)).map(([rowIndex, fields]) => {
       const row = rowIndex < 0 ? null : raw.rows[rowIndex];
-      const name = row ? row.description || 'מוצר ללא שם' : 'סיכום התעודה';
-      const location = row ? [aiRowPageText(doc, row),
-        row.lineNumber != null ? 'שורה ' + row.lineNumber : 'מוצר ' + (rowIndex + 1)].filter(Boolean).join(' · ') : '';
+      const heading = !row ? 'סיכום התעודה' : row.lineNumber != null ? 'שורה ' + row.lineNumber : 'שורה ללא מספר';
+      // כשסומן רק הקוד או רק הכמות, המספר השני מוצג להשוואה בלבד ואינו נשלח כתיקון.
+      const cells = row && fields.every(f => f.field === 'itemCode' || f.field === 'quantity')
+        ? ['itemCode', 'quantity'].map(field => fields.find(f => f.field === field) || { field, value: row[field] })
+        : fields;
       return '<fieldset class="ocr-review-card' + (row ? '' : ' ocr-review-summary') + '">'
-        + '<legend class="sr-only">' + htmlEscape(name + (location ? ' · ' + location : '')) + '</legend>'
-        + '<div class="ocr-review-card-heading" aria-hidden="true"><div class="ocr-review-card-name">' + htmlEscape(name) + '</div>'
-        + (location ? '<span class="ocr-review-location">' + htmlEscape(location) + '</span>' : '') + '</div>'
-        + '<div class="ocr-review-fields">' + fields.map(f => {
+        + '<legend class="ocr-review-card-heading">' + htmlEscape(heading) + '</legend>'
+        + '<div class="ocr-review-fields">' + cells.map(f => {
+          if (!f.key) return '<div class="ocr-review-field ocr-review-field-wide"><span>' + labels[f.field] + '</span>'
+            + '<bdi dir="ltr">' + htmlEscape(String(f.value ?? '—')) + '</bdi></div>';
           const wide = !['quantity', 'totalUnits', 'printedLines'].includes(f.field);
           const inputMode = f.field === 'docNumber' ? 'text' : 'numeric';
           return '<label class="ocr-review-field' + (wide || fields.length === 1 ? ' ocr-review-field-wide' : '') + '"><span>' + labels[f.field] + '</span>'
