@@ -52,12 +52,34 @@ test('a row issue asks for the code and the quantity of that row only', async ()
   assert.equal(r.run('bermanOcrPendingDocs().length'), 1);
 });
 
+test('review cards use the printed line number, never the scanned name or image part', async () => {
+  const r = flagged([rowIssue(2, 'row'), rowIssue(0, 'row')]);
+  await r.scan();
+  r.run(`aiScanResponse.perDocument = [{ docIndex: 0, splitReasons: ['split', 'split'] }];
+    aiScanResponse.scan.documents[0].__pricePaper.rows.forEach(row => {
+      row.description = 'שם משובש'; row.sourcePage = 2;
+    });`);
+  const html = r.run('ocrReviewPanelHtml()');
+  assert.doesNotMatch(html, /שם משובש|מוצר ללא שם|חלק 2|עמוד 2/);
+  const cards = html.match(/<fieldset[\s\S]*?<\/fieldset>/g);
+  assert.equal(cards.length, 2);
+  for (const [card, index, code, qty] of [[cards[0], 0, '649', 2], [cards[1], 2, '339', 8]]) {
+    assert.match(card, new RegExp(`<legend[^>]*>שורה ${index + 10}</legend>`));
+    assert.match(card, new RegExp(`קוד פריט[\\s\\S]*data-ocr-key="${index}:itemCode" value="${code}"`));
+    assert.match(card, new RegExp(`כמות[\\s\\S]*data-ocr-key="${index}:quantity" value="${qty}"`));
+  }
+});
+
 test('an identity issue asks for the code; a quantity issue for the quantity; a row found by line number too', async () => {
   const byField = {};
   for (const field of ['identity', 'quantity', 'itemCode']) {
     const r = flagged([rowIssue(1, field)]);
     await r.scan();
     byField[field] = fields(r);
+    const html = r.run('bermanOcrReviewHtml()');
+    assert.doesNotMatch(html, /לחמניות עשרייה בדיקה/);
+    assert.match(html, /שורה 11[\s\S]*קוד פריט[\s\S]*1231[\s\S]*כמות[\s\S]*8/);
+    assert.equal((html.match(/<input/g) || []).length, 1);
   }
   assert.deepEqual(byField, { identity: [[1, 'itemCode']], quantity: [[1, 'quantity']], itemCode: [[1, 'itemCode']] });
   const r = flagged([{ noteIndex: 0, sourcePage: 1, lineNumber: 12, field: 'identity', reason: 'disagreement' }]);
@@ -91,6 +113,7 @@ test('a document-level issue offers the two printed anchors — never a money fi
   assert.deepEqual(fields(r), [[-1, 'totalUnits'], [-1, 'printedLines']]);
   const html = r.run('bermanOcrReviewHtml()');
   assert.equal((html.match(/<input/g) || []).length, 2);
+  assert.match(html, /<legend[^>]*>סיכום התעודה<\/legend>/);
   assert.ok(html.includes('סה"כ כללי') && html.includes('סה"כ שורות'));
   assert.ok(!html.includes('נטו לחיוב'));
 });
