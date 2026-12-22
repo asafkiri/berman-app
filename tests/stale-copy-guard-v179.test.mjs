@@ -186,7 +186,7 @@ test('עותק ישן יותר מהגרסה שכבר נפתחה מול הענן:
   assert.match(r.node('minVersionBanner').innerHTML, /יש גרסה חדשה של האפליקציה — <button[^>]*>רענן עכשיו<\/button>/);
   // minAppVersion שהוגדר ביד ממשיך לעבוד כמו קודם
   const manual = app();
-  manual.run('minAppVersion = 200; refreshMinVersionBanner();');
+  manual.run(`minAppVersion = ${NEWER}; refreshMinVersionBanner();`);
   assert.match(manual.node('minVersionBanner').innerHTML, /יש גרסה חדשה/);
 });
 

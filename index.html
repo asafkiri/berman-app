@@ -953,7 +953,7 @@ let sharedReceiptScanToken = null;
 
 let receivingDigitsMissTimer = null;
 let receivingDigitsMissNotified = '';
-const APP_VERSION = '199'; // בדיקת שורה לפי מספר השורה, קוד הפריט והכמות
+const APP_VERSION = '200'; // אימות סך יחידות במחלוקת ותיקון קריאת כמות מול הנייר
 // מאותחל לפני ההתחברות: גם נפילה מיידית לעבודה מקומית יכולה לצייר את המסך.
 let ledgerLoadingSources = null;
 let ledgerFailedSources = new Set();
@@ -7905,6 +7905,98 @@ function receiptLineRowTone(di, li, l) {
     b.setAttribute('aria-pressed', shown === m ? 'true' : 'false'); b.className = receiptLineBtnClass(m, shown === m);
   });
 }
+// v200: תיקון ההדפסה שנקראה, בנפרד מהספירה הפיזית. הכמות והסך מוזנים מהנייר.
+function receiptLineCorrectionButton(g) {
+  const got = receiptLineGroupGot(g);
+  if (got == null || got === g.paperQty) return '';
+  return '<button type="button" data-line-correct="' + g.key + '" class="btn-tap min-h-[44px] text-sm font-bold text-blue-700 underline">טעות בקריאת התעודה</button>';
+}
+function receiptLineCorrectionDialog(g) {
+  const review = receiptQuantityReview, dialog = document.createElement('dialog');
+  dialog.dir = 'rtl';
+  dialog.setAttribute('aria-labelledby', 'paperCorrectionTitle');
+  dialog.className = 'm-auto w-11/12 max-w-sm rounded-2xl bg-white text-slate-800 p-4 shadow-xl backdrop:bg-black/50';
+  const source = x => 'שורה ' + x.l.line + ' · ' + receiptLineDocName(review.docs[x.di]) + ' · נקראו ' + x.l.paperQty;
+  const field = 'block w-full mt-1 mb-3 bg-white border-2 border-slate-300 rounded-xl p-2 text-lg font-black';
+  dialog.innerHTML = '<form class="text-sm font-bold"><h2 id="paperCorrectionTitle" class="font-black text-lg">תיקון קריאת התעודה</h2>' +
+    '<p class="mt-1 mb-3">הקלד מה שכתוב בנייר. הכמות שהגיעה נשארת כפי שסימנת.</p>' +
+    (g.lines.length > 1 ? '<label>באיזו שורה הטעות?<select name="line" class="' + field + '">' +
+      g.lines.map((x, i) => '<option value="' + i + '">' + htmlEscape(source(x)) + '</option>').join('') + '</select></label>'
+      : '<p class="mb-3 text-blue-700">' + htmlEscape(source(g.lines[0])) + '</p>') +
+    '<label>כמות בשורה<input name="quantity" dir="ltr" inputmode="numeric" autocomplete="off" class="' + field + '"></label>' +
+    '<label>סה״כ כללי בתחתית הנייר (יחידות)<input name="total" dir="ltr" inputmode="numeric" autocomplete="off" class="' + field + '"></label>' +
+    '<div role="alert" class="text-rose-700 mb-2"></div><div class="flex gap-2">' +
+    '<button type="submit" class="btn-tap flex-1 rounded-xl p-3 bg-blue-600 text-white font-black">שמור תיקון</button>' +
+    '<button type="button" class="btn-tap rounded-xl p-3 bg-slate-100 text-slate-700">ביטול</button></div></form>';
+  const form = dialog.querySelector('form'), error = dialog.querySelector('[role="alert"]');
+  form.querySelector('[type="button"]').onclick = () => dialog.close();
+  if (form.elements.line) form.elements.line.onchange = () => {
+    form.elements.quantity.value = form.elements.total.value = error.textContent = '';
+  };
+  form.onsubmit = e => {
+    e.preventDefault();
+    const x = g.lines[form.elements.line?.selectedIndex ?? 0];
+    if (review !== receiptQuantityReview) { dialog.close(); return; }
+    if (receiptLineCorrectPaper(x.di, x.li, form.elements.quantity.value, form.elements.total.value,
+      message => { error.textContent = message; })) dialog.close();
+  };
+  dialog.onkeydown = e => e.stopPropagation(); // Escape ו-Tab שייכים לחלון התיקון
+  dialog.onclose = () => dialog.remove();
+  document.body.appendChild(dialog);
+  dialog.showModal();
+}
+function receiptLineCorrectPaper(di, li, quantity, total, report = () => {}) {
+  const fail = msg => { report(msg); return false; };
+  const stale = 'התעודה השתנתה. חזור לבדיקה ופתח את השורה מחדש.';
+  const r = receiptQuantityReview;
+  if (!canEditSharedReceipt() || !r || r.mode !== 'lines' || r.pending || pendingReceipt || aiScanBusy ||
+      !aiScanResponse || r.key !== receiptQuantityPaperKey() || r.itemsKey !== JSON.stringify(receiptList)) return fail(stale);
+  const g = receiptLineGroupOf(r, di, li), got = g && receiptLineGroupGot(g);
+  const found = receiptLineCheckDocs(), source = found?.docs[di]?.lines[li];
+  if (!source || !g || got == null || got === g.paperQty || source.productId !== g.productId ||
+      source.paperQty !== r.docs[di].lines[li].paperQty || r.paperRows !== receiptQuantityRowsSignature(found.paperRows)) return fail(stale);
+  const qty = Number(quantity), units = Number(total);
+  if (!/^\d{1,5}$/.test(String(quantity).trim()) || !/^\d{1,6}$/.test(String(total).trim()) || qty < 1 || units < 1)
+    return fail('הקלד כמות וסך יחידות במספרים שלמים וחיוביים.');
+  if (qty === source.paperQty) return fail('זו הכמות שכבר נקראה. אם היא נכונה, לחץ ביטול.');
+  const scan = aiScanResponse.scan, doc = scan.documents.find(d => Number(d.noteIndex) === di);
+  const product = r.products?.find(p => p.productId === g.productId);
+  if (!product || product.paperQty !== g.paperQty || !doc?.__pricePaper?.rows) return fail(stale);
+  // אותו סדר כמו receiptLineCheckDocs. מספר שורה מודפס אינו בהכרח המיקום במערך.
+  const idx = doc.rows.map((row, i) => i).filter(i => !/פ.?קדון/.test(doc.rows[i].description || '') && Number(doc.rows[i].quantity) > 0)[li];
+  if (idx == null || Number(doc.rows[idx].quantity) !== source.paperQty || !doc.__pricePaper.rows[idx]) return fail(stale);
+  const next = cloneSafe(doc);
+  next.__bermanOcrOriginalPaper = doc.__bermanOcrOriginalPaper || doc.__pricePaper;
+  next.__bermanOcrCorrections = (doc.__bermanOcrCorrections || []).concat([
+    { field: 'quantity', rowIndex: idx, before: source.paperQty, after: qty },
+    { field: 'totalUnits', rowIndex: -1, before: doc.printedUnits, after: units }
+  ]);
+  next.__bermanOcrVerification = { ...bermanOcrVerification(doc), status: 'user_confirmed', confirmedAt: Date.now() };
+  next.rows[idx].quantity = next.__pricePaper.rows[idx].quantity = qty;
+  next.printedUnits = next.totalUnits = next.__pricePaper.totalUnits = units;
+  const sum = aiDocRowUnits(next);
+  if (sum !== units) return fail('אחרי התיקון יש בשורות ' + sum + ' יח׳ והקלדת ' + units + '. בדוק שוב מול הנייר.');
+  const documents = scan.documents.map(d => d === doc ? next : d);
+  const paper = bermanPaperAnchorsFromScan({ scan: { documents } });
+  if (!paper.ok || paper.notes.length !== aiScanDocuments.length) return fail(stale);
+  // משנים רק את הנייר שבחר העובד. מחלקים מחדש את אותה ספירה אם המוצר מופיע בכמה תעודות.
+  scan.documents = documents;
+  bermanSetPaperAnchors(paper);
+  r.docs[di].lines[li].paperQty = qty;
+  product.paperQty += qty - source.paperQty;
+  receiptLineGroupSet(g, 'qty', String(got));
+  receiptLineSettle(r);
+  r.paperRows = receiptQuantityRowsSignature(r.products);
+  r.key = receiptQuantityPaperKey();
+  receiptLineOpen.delete(g.key);
+  receiptLineNotice = null;
+  bermanSyncLocalPaperCorrection(next);
+  receiptLineCheckChanged();
+  aiRefreshScanEvaluation();
+  renderReceiving();
+  renderReceiptLineRows();
+  return true;
+}
 // v164: הכרטיס הוא של הקבוצה (g) — המוצר בכל התעודות יחד; לשורה יחידה הקבוצה היא השורה עצמה, והכרטיס כמו קודם
 function receiptLineRowHtml(di, li, l, g) {
   g = g || receiptLineGroupOf(receiptQuantityReview, di, li) || { key: di + ':' + li, di, li, productId: l.productId, lines: [{ di, li, l }], paperQty: l.paperQty };
@@ -7944,6 +8036,7 @@ function receiptLineRowHtml(di, li, l, g) {
     '</div>' +
     (gmark === 'qty' ? '<label class="flex items-center gap-2 mt-3 text-sm font-bold text-slate-700">כמה הגיע?<input data-line-got="' + id + '" type="text" inputmode="numeric" autocomplete="off" value="' + htmlEscape(receiptLineGroupText(g)) + '" aria-label="כמה הגיע: ' + htmlEscape(l.name) + '" class="w-24 border-2 border-amber-400 rounded-xl p-2 text-xl text-center font-black bg-white tabular-nums"></label>' +
       '<div id="lineCheckSum_' + di + '_' + li + '" class="text-[15px] font-black mt-1 text-amber-800" aria-live="polite">' + receiptLineGroupSumText(g) + '</div>' : '') +
+    (gmark === 'qty' || shown === 'none' ? '<div id="lineCorrection_' + di + '_' + li + '">' + receiptLineCorrectionButton(g) + '</div>' : '') +
     // v170: "בטל סימון" — בשורה פתוחה שכבר סומנה (אחרי "שנה", או "אחרת"): השורה חוזרת ל"עוד לא נבדקה", בלי לבחור סימון אחר בינתיים
     (g.lines.some(x => x.l.mark) ? '<button type="button" data-line-clear="' + id + '" class="btn-tap min-h-[44px] w-full mt-2 rounded-xl bg-white border border-slate-300 text-slate-600 text-sm font-black flex items-center justify-center gap-1.5" aria-label="בטל סימון: ' + htmlEscape(l.name) + '"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> בטל סימון</button>' : '') +
   '</div>';
@@ -8101,8 +8194,13 @@ function startReceiptLineCheck() {
 function receiptLineCheckClick(e) {
   const r = receiptQuantityReview; if (!r || r.mode !== 'lines') return;
   if (receiptLineSettle(r)) receiptLineCheckChanged(); // v163: "אחרת" עם הכמות שבתעודה — "הגיע" (מתקפלת בציור שהלחיצה מביאה)
-  const t = e.target.closest('[data-line-mark], [data-line-clear], [data-line-open], [data-line-show], [data-line-drop], [data-line-drop-yes], [data-line-drop-no], [data-extra-add], [data-extra-remove], [data-line-paper]');
+  const t = e.target.closest('[data-line-mark], [data-line-clear], [data-line-open], [data-line-show], [data-line-drop], [data-line-drop-yes], [data-line-drop-no], [data-extra-add], [data-extra-remove], [data-line-paper], [data-line-correct]');
   if (!t) return;
+  if (t.dataset.lineCorrect) {
+    const [di, li] = t.dataset.lineCorrect.split(':').map(Number), g = receiptLineGroupOf(r, di, li);
+    if (g && receiptLineCorrectionButton(g)) receiptLineCorrectionDialog(g);
+    return;
+  }
   // v171: כרטיס המצב של בדיקה ממתינה — "צלם נייר מהנהג" (בלי נייר) / "מה אפשר לעשות — במסך הקליטה"
   if (t.dataset.linePaper) { receiptLinePaperAction(t.dataset.linePaper); return; }
   // v170 (בעל העסק, 12.11.2026: "קורה לי שאני לוחץ בטעות 'הגיע', ואז צריך ללחוץ 'לא הגיע' בינתיים עד שאני אגיע למוצר — וזה סתם
@@ -8153,6 +8251,8 @@ function receiptLineCheckInput(e) {
     // v163: גם אחרי שהשורה התיישבה ל"הגיע" — הקלדה בשדה היא שוב "אחרת" עם המספר. v164: המספר — של הקבוצה, מתחלק בין השורות
     receiptLineGroupSet(g, 'qty', el.value); receiptLineNotice = null; receiptLineCheckChanged();
     const sum = $('lineCheckSum_' + di + '_' + li); if (sum) sum.textContent = receiptLineGroupSumText(g);
+    const correction = $('lineCorrection_' + di + '_' + li);
+    if (correction) correction.innerHTML = receiptLineCorrectionButton(g);
     receiptLineRowTone(+di, +li, g.lines[0].l); // v163: הצבע והכפתור הדולק לפי המספר, בלי לצייר מחדש
     refreshReceiptLineProgress();
   } else if (el.dataset.extraGot != null) {
@@ -12066,10 +12166,48 @@ function bermanOcrIssueGates(issue) {
   const field = String((issue && issue.field) || '');
   return !issue || (!BERMAN_OCR_MONEY_FIELDS.has(field) && field !== 'docDate');
 }
+// v200: סכום שורות שגוי עלול להתאים לסיכום שגוי. מחלוקת מקורית על הסך
+// דורשת מספר עצמאי מהנייר גם כשהקריאה השלישית הצליחה. אין בקשת סריקה נוספת.
+const bermanOcrRetries = new WeakMap();
+function bermanOcrVerification(doc) {
+  return doc.__bermanOcrVerification || aiScanResponse?.perDocument?.find(p => p && p.docIndex === doc.noteIndex)?.verification;
+}
+function bermanOcrDisputedTotal(doc) {
+  const v = bermanOcrVerification(doc);
+  if (!v || v.status === 'user_confirmed' || doc.docType === 'credit') return false;
+  return Number(v.triggerSummary?.['disagreement:totalUnits']) > 0 ||
+    (Array.isArray(v.triggers) && v.triggers.some(t => t?.field === 'totalUnits' && t.reason === 'disagreement'));
+}
+// רק הצילום שעדיין ממתין לשמירה עם הטיוטה הזאת. הנייר והסריקה נכתבים
+// יחד עם הקליטה, ולכן שלושתם צריכים לשאת את אותה כמות גם אחרי פתיחה מחדש.
+function bermanSyncLocalPaperCorrection(doc) {
+  const entry = aiScanResponse.perDocument?.find(p => p && p.docIndex === doc.noteIndex);
+  if (!entry?.captureId || !entry.paperId || !receiptDraftId) return;
+  const store = paperLocalResults(), rec = store[entry.captureId];
+  if (!rec?.localOnlyReceiving || rec.localReceiptId !== receiptDraftId || rec.ackedAt || rec.discarded ||
+      rec.paper?.id !== entry.paperId || rec.paper.kind !== 'delivery' || !rec.scan?.doc ||
+      rec.scan.requestId !== entry.requestId || papers.some(p => p.id === entry.paperId && !p.deleted)) return;
+  const copy = cloneSafe(doc);
+  copy.noteIndex = copy.__pricePaper.noteIndex = 0; // בסריקה הבודדת אין תעודות אחרות
+  const scan = { ...rec.scan, doc: copy, verification: copy.__bermanOcrVerification };
+  const updated = bermanPaperRecord(scan, { captureId: entry.captureId, hash: rec.hash }).paper;
+  if (updated?.kind !== 'delivery' || updated.id !== rec.paper.id || updated.rows.length !== rec.paper.rows.length) return;
+  // זהות הצילום, תאריך הקליטה והשיוך נשארים כפי שהיו.
+  const { rows, anchors, proof, state, review } = updated;
+  Object.assign(rec.paper, { rows, anchors, proof, state });
+  if (review) rec.paper.review = review; else delete rec.paper.review;
+  rec.scan = scan;
+  paperLocalSave(store);
+  const item = paperIntake?.items?.find(x => x.captureId === entry.captureId && x.paperId === entry.paperId);
+  if (item) item.scan = scan;
+  ledgerInvalidate();
+}
 function bermanOcrPendingDocs() {
   return (aiScanResponse && aiScanResponse.scan && aiScanResponse.scan.documents || [])
     .filter(doc => {
-      const verification = doc && doc.__bermanOcrVerification;
+      if (!doc) return false;
+      if (bermanOcrDisputedTotal(doc)) return true;
+      const verification = doc.__bermanOcrVerification;
       if (!verification || verification.status !== 'needs_review') return false;
       const issues = Array.isArray(verification.issues) ? verification.issues : [];
       return !issues.length || issues.some(bermanOcrIssueGates);
@@ -12077,7 +12215,28 @@ function bermanOcrPendingDocs() {
 }
 function bermanOcrReviewFields(doc) {
   const raw = doc.__pricePaper || doc, fields = [], seen = new Set();
-  for (const issue of doc.__bermanOcrVerification.issues || []) {
+  const v = bermanOcrVerification(doc), disputed = bermanOcrDisputedTotal(doc);
+  const issues = v?.status === 'needs_review' && Array.isArray(v.issues) ? v.issues.slice() : [];
+  const retry = bermanOcrRetries.get(doc);
+  if (disputed) issues.unshift({ field: 'totalUnits' });
+  if (retry) {
+    // תחילה השורות החשודות בלבד. אם אין כאלה או שהפער נשאר, אפשר לתקן כל שורה.
+    const suspects = new Set();
+    const triggers = Array.isArray(v.triggers) ? v.triggers : [];
+    for (const candidates of [issues, triggers.filter(t => t?.field === 'quantity'), triggers]) {
+      for (const t of candidates) {
+        if (t?.field !== 'quantity' && t?.field !== 'row') continue;
+        const idx = t.rowIndex ?? raw.rows.findIndex(r => r.lineNumber === t.lineNumber && (t.sourcePage == null || r.sourcePage === t.sourcePage));
+        if (raw.rows[idx] && !/פ.?קדון/.test(raw.rows[idx].description || '')) suspects.add(Number(idx));
+      }
+      if (suspects.size) break;
+    }
+    raw.rows.forEach((row, rowIndex) => {
+      if ((retry.all || !suspects.size || suspects.has(rowIndex)) && !/פ.?קדון/.test(row.description || ''))
+        issues.push({ field: 'quantity', rowIndex });
+    });
+  }
+  for (const issue of issues) {
     const index = issue.rowIndex != null ? issue.rowIndex : issue.lineNumber != null
       ? raw.rows.findIndex(row => row.sourcePage === issue.sourcePage && row.lineNumber === issue.lineNumber) : -1;
     const row = index >= 0 ? raw.rows[index] : null;
@@ -12093,16 +12252,18 @@ function bermanOcrReviewFields(doc) {
       const key = index + ':' + field;
       if (seen.has(key)) continue;
       seen.add(key);
-      fields.push({ key, field, rowIndex: row ? index : -1, value: (row || raw)[field] ?? '' });
+      const value = disputed && field === 'totalUnits' ? '' : (row || raw)[field] ?? '';
+      fields.push({ key, field, rowIndex: row ? index : -1, value: retry?.values.get(key) ?? value });
     }
   }
   return fields;
 }
-function bermanOcrReviewHtml() {
+function bermanOcrReviewHtml(only) {
   const labels = { itemCode: 'קוד פריט', barcode: 'ברקוד', quantity: 'כמות',
     docNumber: 'מספר תעודה', totalUnits: 'סה"כ כללי (יחידות)', printedLines: 'סה"כ שורות' };
-  return bermanOcrPendingDocs().map(doc => {
+  return (only ? [only] : bermanOcrPendingDocs()).map(doc => {
     const raw = doc.__pricePaper || doc, groups = new Map();
+    const disputed = bermanOcrDisputedTotal(doc), retry = bermanOcrRetries.get(doc);
     const reviewFields = bermanOcrReviewFields(doc);
     // אין אף שדה להקלדה — אין מה לבקש מהמשתמש. עד כאן הוצג בלוק ריק עם כפתור
     // אישור; במקומו נאמר במפורש מה לא אומת, ומאשרים במשפט אחד.
@@ -12117,9 +12278,10 @@ function bermanOcrReviewHtml() {
     });
     // Group by the source row, not its name/code: repeated products and pages
     // must keep their own inputs and the existing correction keys.
-    const cards = [...groups].sort(([a], [b]) => (a < 0 ? Infinity : a) - (b < 0 ? Infinity : b)).map(([rowIndex, fields]) => {
+    const cards = [...groups].sort(([a], [b]) => disputed ? a - b : (a < 0 ? Infinity : a) - (b < 0 ? Infinity : b)).map(([rowIndex, fields]) => {
       const row = rowIndex < 0 ? null : raw.rows[rowIndex];
-      const heading = !row ? 'סיכום התעודה' : row.lineNumber != null ? 'שורה ' + row.lineNumber : 'שורה ללא מספר';
+      const summary = disputed && receiptPaperDocCount() > 1 ? 'סיכום תעודה ' + (doc.docNumber || (doc.noteIndex + 1)) : 'סיכום התעודה';
+      const heading = !row ? summary : row.lineNumber != null ? 'שורה ' + row.lineNumber : 'שורה ללא מספר';
       // כשסומן רק הקוד או רק הכמות, המספר השני מוצג להשוואה בלבד ואינו נשלח כתיקון.
       const cells = row && fields.every(f => f.field === 'itemCode' || f.field === 'quantity')
         ? ['itemCode', 'quantity'].map(field => fields.find(f => f.field === field) || { field, value: row[field] })
@@ -12131,14 +12293,19 @@ function bermanOcrReviewHtml() {
             + '<bdi dir="ltr">' + htmlEscape(String(f.value ?? '—')) + '</bdi></div>';
           const wide = !['quantity', 'totalUnits', 'printedLines'].includes(f.field);
           const inputMode = f.field === 'docNumber' ? 'text' : 'numeric';
-          return '<label class="ocr-review-field' + (wide || fields.length === 1 ? ' ocr-review-field-wide' : '') + '"><span>' + labels[f.field] + '</span>'
+          const label = disputed && f.field === 'totalUnits' ? 'סה״כ כללי בתחתית הנייר (יחידות)' : labels[f.field];
+          return '<label class="ocr-review-field' + (wide || fields.length === 1 ? ' ocr-review-field-wide' : '') + '"><span>' + label + '</span>'
             + '<input data-ocr-doc="' + doc.noteIndex + '" data-ocr-key="' + htmlEscape(f.key) + '" value="' + htmlEscape(String(f.value))
             + '" type="text" inputmode="' + inputMode + '" dir="ltr"></label>';
         }).join('') + '</div></fieldset>';
     }).join('');
-    return '<div data-ocr-review class="ocr-review"><div class="ocr-review-notice">'
-      + '<div class="font-black">נשארו מספרים לבדיקה מול התעודה</div><p>בדוק כל מספר מול התעודה ותקן אם צריך. הספירה שלך שמורה.</p></div>'
+    const notice = retry ? '<div role="alert" class="font-black">בשורות יש ' + retry.sum + ' יח׳ והקלדת ' + retry.total + '.</div><p>בדוק את הסך ואת הכמויות מול הנייר. הספירה שלך שמורה.</p>'
+      : disputed ? '<div class="font-black">כמה יחידות רשומות בתחתית התעודה?</div>' + (groups.size > 1 ? '<p>בדוק גם את השורות המסומנות מול הנייר.</p>' : '')
+      : '<div class="font-black">נשארו מספרים לבדיקה מול התעודה</div><p>בדוק כל מספר מול התעודה ותקן אם צריך. הספירה שלך שמורה.</p>';
+    const expand = retry && raw.rows.some((row, i) => !/פ.?קדון/.test(row.description || '') && !groups.get(i)?.some(f => f.field === 'quantity'));
+    return '<div data-ocr-review class="ocr-review"><div class="ocr-review-notice">' + notice + '</div>'
       + '<div class="ocr-review-products">' + cards + '</div>'
+      + (expand ? '<button type="button" data-role="berman-ocr-expand" data-id="' + doc.noteIndex + '" class="btn-tap w-full p-3 font-bold text-blue-700 underline">הצג את כל השורות</button>' : '')
       + '<button data-role="berman-ocr-confirm" data-id="' + doc.noteIndex + '" class="btn-tap w-full bg-amber-700 text-white rounded-xl p-3 mt-3 font-black">בדקתי מול התעודה — שמור את הנתונים</button></div>';
   }).join('');
 }
@@ -12166,20 +12333,22 @@ function refreshOcrReviewViews() {
     host.innerHTML = id === 'rcOcrReview' ? receivingOcrPanelHtml() : ocrReviewPanelHtml();
   });
 }
-function bermanConfirmOcr(index) {
+function bermanConfirmOcr(index, button) {
   const doc = bermanOcrPendingDocs().find(d => d.noteIndex === index);
-  if (!doc) return false;
+  if (!doc || !canEditSharedReceipt()) return false;
+  const disputed = bermanOcrDisputedTotal(doc);
   const original = cloneSafe(doc.__bermanOcrOriginalPaper || doc.__pricePaper || doc);
   const corrected = cloneSafe(doc.__pricePaper || doc), corrections = [];
   corrected.noteIndex = index;
-  const controls = Array.from(document.querySelectorAll('[data-ocr-doc]')).filter(input => Number(input.dataset.ocrDoc) === index);
+  const host = button?.closest?.('[data-ocr-review]');
+  const controls = Array.from((host || document).querySelectorAll('[data-ocr-doc]')).filter(input => Number(input.dataset.ocrDoc) === index);
   for (const field of bermanOcrReviewFields(doc)) {
     const input = controls.find(input => input.dataset.ocrKey === field.key);
     if (!input) return false;
     const text = String(input.value).trim().replace(',', '.');
     const numeric = !['docNumber', 'itemCode', 'barcode'].includes(field.field);
     const value = numeric ? Number(text) : text;
-    if (!text || (numeric && (!Number.isFinite(value) || value < 0))
+    if (!text || (disputed && numeric && !/^\d{1,6}$/.test(text)) || (numeric && (!Number.isFinite(value) || value < 0))
       || (['quantity', 'totalUnits', 'printedLines'].includes(field.field) && (!Number.isInteger(value) || value <= 0))
       || (['itemCode', 'barcode'].includes(field.field) && !/^\d{1,20}$/.test(text))) {
       showToast('יש להזין את המספר שמודפס בתעודה', null, null, 3000); return false;
@@ -12188,15 +12357,41 @@ function bermanConfirmOcr(index) {
     corrections.push({ field: field.field, rowIndex: field.rowIndex, before: target[field.field], after: value });
     target[field.field] = value;
   }
+  const expand = button?.dataset?.role === 'berman-ocr-expand';
+  if (disputed && (expand || aiDocRowUnits(corrected) !== corrected.totalUnits)) {
+    const sum = aiDocRowUnits(corrected), total = corrected.totalUnits;
+    bermanOcrRetries.set(doc, { sum, total, all: expand || bermanOcrRetries.get(doc)?.all,
+      values: new Map(controls.map(c => [c.dataset.ocrKey, c.value])) });
+    if (host) {
+      const panel = host.parentElement;
+      host.outerHTML = bermanOcrReviewHtml(doc);
+      panel?.querySelector('[data-ocr-doc="' + index + '"]')?.scrollIntoView({ block: 'center' });
+    } else refreshOcrReviewViews();
+    return false;
+  }
   const payload = { scan: { documents: [corrected] } };
   bermanAdaptScanPayload(payload);
   const next = payload.scan.documents[0];
   next.__bermanOcrOriginalPaper = original;
   next.__bermanOcrCorrections = (doc.__bermanOcrCorrections || []).concat(corrections);
-  next.__bermanOcrVerification = { ...doc.__bermanOcrVerification, status: 'user_confirmed', confirmedAt: Date.now() };
+  next.__bermanOcrVerification = { ...bermanOcrVerification(doc), status: 'user_confirmed', confirmedAt: Date.now() };
+  if (disputed) {
+    // אימות כמות בלבד לא מאפס שיוך שהעובד בחר מהקטלוג בטיוטה קיימת.
+    next.rows.forEach((row, i) => {
+      const old = doc.rows[i];
+      if (old && !corrections.some(c => c.rowIndex === i && ['itemCode', 'barcode'].includes(c.field) && String(c.before) !== String(c.after)))
+        next.rows[i] = { ...old, quantity: row.quantity };
+    });
+    for (const k of ['__bermanDocDateConfirmed', '__bermanDocDateRead', '__bermanDocDateDoubt', 'docType', '__bermanCreditDoc'])
+      if (doc[k] != null) next[k] = doc[k];
+    if (!corrections.some(c => c.field === 'docNumber')) {
+      for (const k of ['docNumber', 'invoiceNumber']) if (k in doc) next[k] = doc[k];
+    }
+  }
   aiScanResponse.scan.documents = aiScanResponse.scan.documents.map(d => d === doc ? next : d);
   if (!bermanOcrPendingDocs().length) aiScanResponse.scan.warnings = (aiScanResponse.scan.warnings || []).filter(w => !w.includes('לא ניתן לאמת את הקריאה:'));
-  aiRefreshScanEvaluation();
+  if (disputed) bermanSyncLocalPaperCorrection(next);
+  if (!disputed || receiptEntryMode !== 'photo') aiRefreshScanEvaluation();
   if (receiptEntryMode === 'photo') bermanAdoptPaperAnchors();
   saveReceiptDraft(); refreshScanHost(); refreshOcrReviewViews();
   // v122: סיכום שנפתח לפני שהקריאה חזרה (הסיום לא מחכה לקריאה שרצה ברקע) לא
@@ -27461,7 +27656,10 @@ app.addEventListener('input', (e) => {
 });
 
 // v122: אימות הקריאה מוצג גם בסיכום (rsOcrReview); הכפתור שלו נענה גם שם.
-$('rsBody').addEventListener('click', e => { const t = e.target && e.target.closest ? e.target.closest('[data-role="berman-ocr-confirm"]') : null; if (t) bermanConfirmOcr(Number(t.dataset.id)); });
+$('rsBody').addEventListener('click', e => {
+  const t = e.target?.closest?.('[data-role="berman-ocr-confirm"]') || e.target?.closest?.('[data-role="berman-ocr-expand"]');
+  if (t) bermanConfirmOcr(Number(t.dataset.id), t);
+});
 app.addEventListener('change', (e) => {
   const t = e.target;
   // v148: "קיבלתי בפועל" במסך החוסרים — בסיום ההקלדה (יציאה מהשדה / Enter) הכמות נכתבת והממצאים מחושבים מחדש
@@ -27508,7 +27706,7 @@ app.addEventListener('click', (e) => {
   const t = e.target.closest('[data-role]'); if (!t) return;
   const role = t.dataset.role, id = t.dataset.id;
   if ((role.indexOf('paper-') === 0 || role.indexOf('ledger-') === 0 || role.indexOf('review-') === 0) && paperUiClick(t)) return; // v125
-  if (role === 'berman-ocr-confirm') { bermanConfirmOcr(Number(id)); return; }
+  if (role === 'berman-ocr-confirm' || role === 'berman-ocr-expand') { bermanConfirmOcr(Number(id), t); return; }
   // v172: כרטיס הזיהוי של מוצר שבתעודה ואינו מזוהה במאגר — "זה המוצר", "בחר מוצר מהמאגר", "מוצר חדש", "בטל את הבחירה"
   if (role === 'gate-pick-search') { openReceiptGatePicker(parseInt(t.dataset.doc, 10), parseInt(t.dataset.row, 10), t.dataset.token); return; }
   if (role === 'gate-pick-new') { receiptGateOpenNewProduct(parseInt(t.dataset.doc, 10), parseInt(t.dataset.row, 10), t.dataset.token); return; }
