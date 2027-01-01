@@ -7,6 +7,14 @@ export const pad = n => String(n).padStart(2, '0');
 export const now = new Date();
 export const TODAY = now.toLocaleDateString('en-CA');
 export const days = n => { const d = new Date(now); d.setDate(d.getDate() + n); return d; };
+// בדיקות של נייר שנקלט אוטומטית מניחות שהנייר והקליטה באותו חודש.
+// קובעים גם את יום הבדיקה וגם את היום המודפס, בלי לשנות את שעון הבדיקות האחרות.
+export const inMonth = offset => new Date(2026, 9, 15 + offset, 12);
+class MidMonthDate extends Date {
+  constructor(...args) { super(...(args.length ? args : [MidMonthDate.now()])); }
+  static now() { return inMonth(0).getTime(); }
+}
+export const midMonth = { globals: { Date: MidMonthDate } };
 export const printed = d => pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear();
 export const tick = () => new Promise(res => setImmediate(res));
 export async function until(cond, n = 400) { for (let i = 0; i < n && !cond(); i++) await tick(); assert.ok(cond(), 'התנאי לא התקיים'); }

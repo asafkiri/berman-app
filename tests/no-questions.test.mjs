@@ -12,14 +12,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-import { app, credit, days, delivery, items, printed, readPapers, receive, state, until } from './one-button-helpers.mjs';
+import { app, credit, days, inMonth, midMonth, delivery, items, printed, readPapers, receive, state, until } from './one-button-helpers.mjs';
 import { runtime, fixture } from './receipt-scan-harness.mjs';
 
 // נייר "ת.משלוח" קטן כפי שהשרת (v7) מחזיר אותו
 const small = (number = '290095177', d = days(-3)) => delivery(number, { internalNumber: null, headerText: 'ת.משלוח', docDate: printed(d) });
 
 test('נייר "ת.משלוח" קטן — תעודת משלוח קטנה; בלי קליטה פתוחה הוא פותח קליטה לבד, גם מלפני 3 ימים', async () => {
-  const r = app(small());
+  const r = app(small('290095177', inMonth(-3)), midMonth);
   await readPapers(r);
   const p = JSON.parse(r.run(`JSON.stringify(paperFind('paper_290095177').paper)`));
   assert.equal(p.kind, 'delivery'); assert.equal(p.small, true);
@@ -30,21 +30,21 @@ test('נייר "ת.משלוח" קטן — תעודת משלוח קטנה; בלי
   assert.equal(state(r).st, 'ok'); assert.equal(state(r).docs.length, 1);
   assert.equal(r.requests.length, 1, 'בלי קריאה נוספת');
   // תעודה גדולה מאותו יום — עדיין שואלת (כמו קודם)
-  const b = app(delivery('77001234', { docDate: printed(days(-3)) }));
+  const b = app(delivery('77001234', { docDate: printed(inMonth(-3)) }), midMonth);
   await readPapers(b);
   assert.equal(b.run(`receivingDeliveryRoute(paperIntake.items[0].scan, paperFind('paper_77001234').paper, null, {}).reason`), 'date-new');
 });
 
 test('עם קליטה פתוחה מהיום — הנייר הקטן מלפני יומיים מתווסף לבד; נייר קטן מלפני 9 ימים — שאלה', async () => {
-  const r = app(delivery('77001234'));
+  const r = app(delivery('77001234', { docDate: printed(inMonth(0)) }), midMonth);
   await receive(r);
-  r.serve(small('290095180', days(-2)));
+  r.serve(small('290095180', inMonth(-2)));
   await readPapers(r, 1, 1);
   assert.equal(r.run('testConfirms.length'), 0, 'בלי שאלה');
   assert.deepEqual(state(r).nums, ['77001234', '290095180']);
-  const o = app(delivery('77001234'));
+  const o = app(delivery('77001234', { docDate: printed(inMonth(0)) }), midMonth);
   await receive(o);
-  o.serve(small('290095181', days(-9)));
+  o.serve(small('290095181', inMonth(-9)));
   await readPapers(o, 1, 1);
   assert.equal(o.run(`receivingDeliveryRoute(paperIntake.items.find(x => x.captureId === 'cap1').scan, paperFind('paper_290095181').paper, null, {}).reason`), 'other-receiving');
   assert.equal(state(o).docs.length, 1, 'מיום רחוק — לא נכנס לבד');

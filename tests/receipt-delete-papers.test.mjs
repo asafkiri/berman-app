@@ -10,7 +10,7 @@
 // הרצה: node --test tests/receipt-delete-papers.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { app, days, delivery, printed, readPapers } from './one-button-helpers.mjs';
+import { app, days, inMonth, midMonth, delivery, printed, readPapers } from './one-button-helpers.mjs';
 
 const small = (number = '290095141', d = days(0)) => delivery(number, { internalNumber: null, headerText: 'ת.משלוח', docDate: printed(d) });
 const PID = 'paper_290095141';
@@ -32,8 +32,8 @@ const isDeleted = r => r.run(`!papers.some(p => p.id === '${PID}' && !p.deleted)
 const trashWrites = r => json(r, `testWrites.filter(w => w.op === 'batch').flatMap(w => w.writes).filter(w => w.path && w.path[w.path.length - 2] === 'trash')`);
 
 // כמו אצל אסף: נייר מלפני יומיים (מהיום — "ממתין", ולא בשורה האדומה)
-async function photographed(d = days(-2)) {
-  const r = cloud(app(small('290095141', d)));
+async function photographed(d = inMonth(-2)) {
+  const r = cloud(app(small('290095141', d), midMonth));
   await readPapers(r);
   assert.equal(r.run('receiptPaperScanState'), 'ok', 'הנייר הקטן נכנס לקליטה');
   // Simulate the legacy already-uploaded delivery paper whose deletion/undo this suite protects.
@@ -149,7 +149,7 @@ test('מה שלא נמחק: נייר שנמצא גם בקליטה שמורה א�
   assert.equal(isDeleted(r), false, 'הנייר נשאר — הוא בקליטה השנייה');
   assert.equal(trashWrites(r).length, 0);
   // נייר זיכוי לא נוגע לקליטות — לא נמחק איתן
-  r.run(`papers = papers.concat([{ schema: 1, id: 'paper_cr', kind: 'credit', state: 'accepted', number: '290095142', docDay: '${days(0).toLocaleDateString('en-CA')}', rows: [] }]); ledgerInvalidate();`);
+  r.run(`papers = papers.concat([{ schema: 1, id: 'paper_cr', kind: 'credit', state: 'accepted', number: '290095142', docDay: '${inMonth(0).toLocaleDateString('en-CA')}', rows: [] }]); ledgerInvalidate();`);
   r.context.__twin = 1;
   assert.deepEqual(json(r, `receiptOwnDeliveryPapers({ ...receipts[0], id: 'other', paperDocs: [{ number: '290095142' }] }).map(p => p.id)`), [], 'לא נייר זיכוי');
   // טיוטה שהנייר שלה כבר בקליטה שמורה — הביטול לא מוחק אותו
